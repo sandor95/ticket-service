@@ -129,6 +129,16 @@ Store the expected JSON bodies as test resources (`src/test/resources/contract/<
 
 Exit: `all` green, R-1 to R-6 green, baseline numbers (test count, coverage, mutation score) written in the phase report.
 
+**Outcome of Phase 0 (2026-11-26), binding for the later phases**
+
+- Baseline on Java 17 / Boot 3.2.2: 159 unit tests and 22 ITs (1 skipped: the partner `EventQueryControllerIT` cannot start without a datasource and stays `@Disabled`); Pitest: core-api 62/64, partner 28/29, every other module 100%.
+- Testcontainers is already 2.0.5 (`testcontainers.version` in the root POM): no 1.x release works with Docker Engine 29. Step 3.8 only removes the version override once the Boot BOM manages 2.x.
+- The Testcontainers copy API (`withCopyFileToContainer`, `copyFileToContainer`) puts no file into the containers on this host. The IT base classes copy the SQL scripts and the RabbitMQ definitions with base64 through `exec`, then run `init.sql` and `rabbitmqctl import_definitions`. Keep that mechanism; in Phase 5 change only the image tags in the base classes (five places: one per module).
+- `ddl-auto=validate` is not usable: the `INT` ID columns do not match the `Long` IDs. The persistence ITs check round trips instead.
+- The IT JVM time zone is pinned to `Europe/Budapest`, the same as the database container.
+- Known defects pinned by the tests (do not fix during the upgrade): see the `// characterizes current behavior` comments; among them the one-hour shift of the seeded event times, the payment currency stored as an ordinal and unreadable on reload, `PAYMENT.CARD_ID` holding the `BANK_CARD` primary key, and the unhandled payment error when the transaction id is missing.
+- Builds with sockets (WireMock, Testcontainers) need the non-ASCII temp-directory guard of `build.sh` on this machine; `List.getFirst()` is not available before Phase 4 (Java 17).
+
 ### Phase 1 - Build tooling (Java 17, Boot 3.2.2)
 
 1.1 **Maven Wrapper:** from the repository root, in the environment the build script uses (machine variables removed, Windows certificate store for the download):
