@@ -5,59 +5,45 @@ description: "Steps: check, compile, unit, it, docs, release, all"
 
 # ticket-build
 
-All Maven work in this repository goes through `scripts/build.sh`. Never call `mvn` or `./mvnw` directly.
+All Maven work in this repository goes through `scripts/build.sh`, and the build always runs in a cheaper subagent. The main conversation sees only the subagent's short report, never the Maven output.
 
-## Why the script is mandatory
+## How to run it (main conversation)
 
-- **Project settings only:** `.mvn/maven.config` forces `.mvn/settings.xml` (Maven Central only, project-local repository). The script checks that this line is in place.
-- **No machine trust-store or Maven options:** the developer machine sets `javax.net.ssl.trustStore` and `javax.net.ssl.trustStorePassword` through `MAVEN_ARGS` and `MAVEN_OPTS`. They must never reach this build. The script removes both variables, skips `~/.mavenrc` (`MAVEN_SKIP_RC`), and stops if `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`, `_JAVA_OPTIONS` or `.mvn/jvm.config` carry `javax.net.ssl.*`. Extra arguments with `-s`, `-gs` or `javax.net.ssl.*` are rejected.
-- **Right JDK:** the JDK's major version must equal `<repo.java.version>` in the root `pom.xml` (currently 17). Pass `--java-home` or set `TS_JAVA_HOME`.
-- **Windows non-ASCII user home:** the script points JDK unix-domain sockets to an ASCII directory through `JAVA_TOOL_OPTIONS`, so the Spring context still starts in tests.
+1. **Command:** choose the steps from the user's request:
+   ```bash
+   bash .claude/skills/ticket-build/scripts/build.sh [--online] [--java-home DIR] <step>... [-- <extra Maven args>]
+   ```
+2. **Release:** confirm the release with the user here, before delegating.
+3. **Delegate:** call the Agent tool with `subagent_type: general-purpose`, `model: haiku`, a description such as `ticket-build all`, and this prompt:
+   ```
+   Read .claude/skills/ticket-build/references/runner.md and follow it.
+   Command: <the command from step 1>
+   ```
+   Wait for its report. Do not run the build yourself, and do not open the log.
+4. **Report:** relay the subagent's report to the user, briefly, in their language. Add your own assessment only where the conversation's context is needed. For more detail on one failure, ask the same subagent with SendMessage.
 
 ## Steps
 
-```bash
-bash .claude/skills/ticket-build/scripts/build.sh [options] <step>... [-- <extra Maven args>]
-```
+Each step is one `mvn -B -ntp -o clean <goals>` run; several steps run in the given order and stop at the first failure.
 
-Steps (several can be given; they run in the given order):
-
-- `check`: every `pom.xml` is in the reactor and every `<module>` exists, then `validate` (Enforcer, Checkstyle)
-- `compile`: `test-compile`, with OpenAPI client generation and main and test compilation
-- `unit`: `test`, with the unit tests (`*Test`) and the JaCoCo report and check
-- `it`: `verify -Dskip.unit.test=true`, integration tests (`*IT`) only
-- `docs`: `-pl docs generate-resources`, AsciiDoc HTML in `docs/target/docs`
+- `check`: `validate` (Enforcer, Checkstyle)
+- `compile`: `test-compile` (OpenAPI client generation, main and test code)
+- `unit`: `test` (unit tests, JaCoCo)
+- `it`: `verify -Dskip.unit.test=true` (integration tests only)
+- `docs`: `-pl docs generate-resources` (AsciiDoc HTML)
 - `release`: `release:prepare release:perform`, local only: no push, no deploy
-- `all`: module check, then one `clean verify` run from check to docs; never releases
+- `all`: `verify`, from check to docs; never releases
 
 Options:
 
-- `--clean`: `clean` before the first Maven step
-- `--offline`: Maven offline mode (`-o`)
-- `--java-home DIR`: the JDK to use
-- `--release-version V`, `--dev-version V`: release versions
-- `--release-dry-run`: `release` runs only `release:prepare -DdryRun=true`
-- `--dry-run`: prints the commands, runs nothing
-- `--verbose`: full Maven output instead of the summary
+- `--online`: allow downloads (the default is offline, `-o`)
+- `--java-home DIR`: build with this JDK instead of `JAVA_HOME`
 
-Examples:
+Logs: `.build-logs/<timestamp>-<step>.log` (Git-ignored).
 
-```bash
-bash .claude/skills/ticket-build/scripts/build.sh --java-home "$TS_JAVA_HOME" all
-bash .claude/skills/ticket-build/scripts/build.sh check compile unit
-bash .claude/skills/ticket-build/scripts/build.sh unit -- -pl app/core-api -am -Dtest='PaymentServiceImplTest' -Dsurefire.failIfNoSpecifiedTests=false
-```
+## Rules
 
-Run `all` and the test steps in the background; they take minutes.
-
-## Rules for the agent
-
-- **Release only on an explicit user request,** and only after `--release-dry-run` shows the expected versions. The script refuses a dirty working tree, a detached HEAD, a missing repository-local Git identity, and a root `pom.xml` without `<scm>`. It never pushes; pushing the release commits and tag is the user's decision.
-- **Environment failures stop the work.** On `ENVIRONMENT: ... PKIX` or a missing artifact, report it to the user. Do not add trust-store properties, a different trust-store type, or another repository to make it pass.
-- **Read the summary, not the raw log.** The script prints the reactor result, the test totals, the first errors and the log path (`target/build-logs/`). Open only the part of the log you need, with `grep`.
-- **No green-washing:** never skip tests, lower thresholds or disable Checkstyle or the Enforcer to get a passing build; report the failure and its cause.
-- Propose POM or plugin fixes; apply them only when the user asks.
-
-## Report (in the user's language)
-
-Steps run, OK or FAILED per step, test totals (executed, failures, errors, skipped), each failure group with its cause (code, pre-existing, or environment), and what was not run.
+- **No machine Maven options:** the machine's `MAVEN_ARGS` and `MAVEN_OPTS` carry `javax.net.ssl.trustStore*` settings that must not reach the build. The script removes both and skips `~/.mavenrc`; `.mvn/maven.config` (project settings) still applies. Never pass `javax.net.ssl.*` or `-s`/`-gs` as extra arguments.
+- **Release only on an explicit user request.** The script never pushes; pushing the release commits and tag is the user's decision.
+- **Environment failures stop the work.** On a PKIX error or a missing artifact, report it; do not work around it.
+- **No green-washing:** never skip tests, lower thresholds or disable Checkstyle or the Enforcer to get a passing build.
