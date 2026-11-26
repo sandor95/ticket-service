@@ -207,7 +207,7 @@ Commit `build: update mysql and rabbitmq images`.
 
 ### Phase 6 - CI
 
-`.github/workflows/master.yml`: `actions/checkout@v7`, `actions/setup-java@v6` with `distribution: temurin`, `java-version: '25'`, `cache: maven`; every job calls `./mvnw -B`; the integration-test job needs Docker (GitHub-hosted Ubuntu runners have it). Commit `ci: build on java 25 with the maven wrapper`. The workflow can only be verified after the user pushes; say so in the report.
+`.github/workflows/master.yml`: `actions/checkout@v7`, `actions/setup-java@v6` with `distribution: temurin`, `java-version: '25'`, `cache: maven`; every job calls `./mvnw -B`; the integration-test job keeps `-Pno-docker` (product-owner decision of 2026-11-26: the Testcontainers ITs, tagged `testcontainers`, do not run on GitHub; they run locally through `ticket-build`). Commit `ci: build on java 25 with the maven wrapper`. The workflow can only be verified after the user pushes; say so in the report.
 
 ### Phase 7 - Documentation and decision record
 
