@@ -1,0 +1,7 @@
+{
+  "userId": 1000,
+  "cardId": "C0001",
+  "amount": 1000,
+  "currency": "HUF",
+  "paymentTransactionId": "tx-0001"
+}

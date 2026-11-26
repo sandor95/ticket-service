@@ -1,0 +1,112 @@
+package hu.otp.ticket.service.partner.client;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import hu.otp.ticket.service.partner.client.model.EventDTO;
+import hu.otp.ticket.service.partner.client.model.EventDataDTO;
+import hu.otp.ticket.service.partner.client.model.EventDetailsDataDTO;
+import hu.otp.ticket.service.partner.client.model.ReservationDTO;
+import hu.otp.ticket.service.partner.client.model.SeatDTO;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.web.client.HttpServerErrorException;
+
+class PartnerClientContractTest {
+
+    private static final Path PROVIDER_CONTRACTS = Path.of("../../app/partner/src/test/resources/contract/partner");
+
+    private static final Long TIMEOUT_MILLIS = 5000L;
+
+    @RegisterExtension
+    static WireMockExtension partner = WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
+
+    private PartnerClient client;
+
+    @BeforeEach
+    void setUp() {
+        ApiClient apiClient = new PartnerApiClientConfiguration().partnerApiConfigClient(partner.baseUrl(), TIMEOUT_MILLIS);
+        client = new PartnerClient(apiClient);
+    }
+
+    @Test
+    void shouldMapEventListWhenPartnerAnswersWithEvents() throws IOException {
+        partner.stubFor(get("/getEvents").willReturn(json(200, "get-events.json")));
+
+        EventDataDTO events = client.getEvents();
+
+        assertTrue(events.getSuccess());
+        assertEquals(2, events.getData().size());
+        EventDTO firstEvent = events.getData().get(0);
+        assertEquals(123L, firstEvent.getEventId());
+        assertEquals("30Y - gigahétvége", firstEvent.getTitle());
+        assertEquals("Eger", firstEvent.getLocation());
+        assertEquals(1716660000000L, firstEvent.getStartTimeStamp());
+        assertEquals(1716760799000L, firstEvent.getEndTimeStamp());
+        partner.verify(getRequestedFor(urlPathEqualTo("/getEvents")));
+    }
+
+    @Test
+    void shouldMapSeatsWhenPartnerAnswersWithEventDetails() throws IOException {
+        partner.stubFor(get("/getEvent/123").willReturn(json(200, "get-event-details.json")));
+
+        EventDetailsDataDTO details = client.getEvent(123L);
+
+        assertTrue(details.getSuccess());
+        assertEquals(123L, details.getData().getEventId());
+        assertEquals(4, details.getData().getSeats().size());
+        SeatDTO reservedSeat = details.getData().getSeats().stream()
+                                      .filter(seat -> "S3".equals(seat.getId()))
+                                      .findFirst()
+                                      .orElseThrow();
+        assertEquals(4590, reservedSeat.getPrice());
+        assertEquals("HUF", reservedSeat.getCurrency());
+        assertTrue(reservedSeat.getReserved());
+        partner.verify(getRequestedFor(urlPathEqualTo("/getEvent/123")));
+    }
+
+    @Test
+    void shouldMapReservationIdWhenPartnerAcceptsTheReservation() throws IOException {
+        partner.stubFor(post("/reserve/event/1/seat/S2").willReturn(json(200, "reserve-success.json")));
+
+        ReservationDTO reservation = client.reserveSeat("1", "S2");
+
+        assertTrue(reservation.getSuccess());
+        assertEquals(42L, reservation.getReservationId());
+        assertNull(reservation.getErrorCode());
+        partner.verify(postRequestedFor(urlPathEqualTo("/reserve/event/1/seat/S2")));
+    }
+
+    @Test
+    void shouldThrowServerErrorWhenPartnerAnswersWithServerError() throws IOException {
+        partner.stubFor(post("/reserve/event/1/seat/S2").willReturn(json(500, "server-error.json")));
+
+        HttpServerErrorException exception = assertThrows(HttpServerErrorException.class, () -> client.reserveSeat("1", "S2"));
+
+        assertEquals(500, exception.getStatusCode().value());
+    }
+
+    private static com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder json(int status, String contractFile)
+            throws IOException {
+        String body = Files.readString(PROVIDER_CONTRACTS.resolve(contractFile), StandardCharsets.UTF_8);
+        return aResponse().withStatus(status)
+                          .withHeader("Content-Type", "application/json")
+                          .withBody(body);
+    }
+}

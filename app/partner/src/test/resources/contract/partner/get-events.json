@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "eventId": 123,
+      "title": "30Y - gigahétvége",
+      "location": "Eger",
+      "startTimeStamp": 1716660000000,
+      "endTimeStamp": 1716760799000
+    },
+    {
+      "eventId": 456,
+      "title": "Beton.Hofi 88",
+      "location": "Budapest",
+      "startTimeStamp": 1723140000000,
+      "endTimeStamp": 1723147200000
+    }
+  ],
+  "success": true
+}

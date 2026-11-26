@@ -48,6 +48,9 @@
         <junit-jupiter.version>5.10.2</junit-jupiter.version>
         <mockito.version>5.10.0</mockito.version>
         <jacoco.version>0.8.10</jacoco.version>
+        <wiremock.version>3.13.2</wiremock.version>
+        <!-- overrides the Spring Boot managed 1.x: Docker Engine 29 needs Testcontainers 2.0.2 or later -->
+        <testcontainers.version>2.0.5</testcontainers.version>
     </properties>
 
     <dependencies>

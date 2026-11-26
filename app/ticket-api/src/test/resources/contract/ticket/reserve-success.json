@@ -1,0 +1,9 @@
+{
+  "transactionId": "tx-0001",
+  "eventName": "Szilveszteri zártkörű rendezvény",
+  "seatCode": "S2",
+  "startTime": "2026-12-31T20:00:00+01:00",
+  "endTime": null,
+  "success": true,
+  "errorCode": null
+}
