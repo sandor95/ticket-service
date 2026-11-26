@@ -39,6 +39,19 @@ if ((${#OFFLINE[@]} == 0)); then
         msys* | cygwin* | win32*) export MAVEN_OPTS="-Djavax.net.ssl.trustStoreType=Windows-ROOT" ;;
     esac
 fi
+# Windows with a non-ASCII user home: the JDK creates unix-domain sockets (Selector wakeup) in the
+# temp directory and fails there ("Unable to establish loopback connection"), which breaks every
+# test that opens a server socket. JAVA_TOOL_OPTIONS also reaches the forked test JVMs.
+case "${OSTYPE:-}" in
+    msys* | cygwin* | win32*)
+        if printf '%s' "${TEMP:-}${TMP:-}${HOME:-}" | LC_ALL=C grep -q '[^ -~]'; then
+            UDS_DIR="${TS_UDS_TMPDIR:-C:/temp/jdk-uds}"
+            mkdir -p "$UDS_DIR"
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Djdk.net.unixdomain.tmpdir=$UDS_DIR"
+        fi
+        ;;
+esac
+
 MVN=mvn
 [[ -f "$ROOT/mvnw" ]] && MVN=./mvnw
 

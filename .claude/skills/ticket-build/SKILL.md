@@ -41,6 +41,8 @@ Options:
 
 Logs: `.build-logs/<timestamp>-<step>.log` (Git-ignored).
 
+On Windows with a non-ASCII user home, the script points the JDK's unix-domain sockets to an ASCII directory (`JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:/temp/jdk-uds`, override with `TS_UDS_TMPDIR`); otherwise every test that opens a socket (WireMock, Testcontainers, a web server) fails with "Unable to establish loopback connection".
+
 ## Rules
 
 - **No machine Maven options:** the machine's `MAVEN_ARGS` and `MAVEN_OPTS` carry `javax.net.ssl.trustStore*` settings that must not reach the build. The script removes both and skips `~/.mavenrc`; `.mvn/maven.config` (project settings) still applies. With `--online` the script sets its own `MAVEN_OPTS` (the Windows certificate store, no trust-store file or password) for that run only; the user's environment does not change. Never pass `javax.net.ssl.*` or `-s`/`-gs` as extra arguments.
