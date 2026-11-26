@@ -186,6 +186,14 @@ Read the official Boot 4.0 migration guide and the 4.1 release notes (section 11
 
 Build `all` and `it`. Commit per area if the diff is large (`build:` for POMs, `refactor:` for forced code changes, `test:` for test migrations).
 
+**Outcome of Phase 3 (2026-11-26):** Spring Boot 4.1.3 green (159 unit tests, 23 ITs, 2 skipped), contract files unchanged. The regression tests caught three behavior changes, each restored by configuration:
+
+- Jackson 3 sorts properties alphabetically: the journal producers disable `MapperFeature.SORT_PROPERTIES_ALPHABETICALLY`, so the message bytes stay as before.
+- Jackson 3 no longer uses the package-private constructor that Lombok `@Builder` generates: the journal consumer's mapper sets the creator visibility to `ANY`. Without it no journal entry was stored.
+- The generated `restclient` clients default to the JDK `HttpClient`, which attempts an HTTP/2 upgrade on plain HTTP and lost the POST body: the client configurations use `SimpleClientHttpRequestFactory` (HTTP/1.1, as `RestTemplate` before).
+
+The `*-api.timeout` settings were removed: they only set the pause between retries of the old `RestTemplate` client, and retries were off, so they never had an effect. Boot 4.1.3 manages Testcontainers 2.0.5 and Lombok 1.18.48; both overrides were removed. `jackson-databind-nullable` is no longer used (`openApiNullable=false`).
+
 ### Phase 4 - Java 25
 
 4.1 `repo.java.version` to 25 and `maven.compiler.release` = 25 (replace `maven.compiler.source` / `target`). Build with `--java-home C:/java/openjdk-25.0.2`.
