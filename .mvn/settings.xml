@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tickr project Maven settings (ADR-0006, cornerstone F-01).
+
+  Derived from the developer's basic Maven settings (~/.m2/settings_basic.xml).
+  Maven settings files cannot include another file, so the effective content is
+  reproduced here: no mirrors, no servers, no credentials, Maven Central only.
+
+  Activated for every build by .mvn/maven.config; the user-level
+  ~/.m2/settings.xml is never read for Tickr.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+
+    <localRepository>C:/maven/repository2</localRepository>
+
+    <pluginGroups/>
+    <proxies/>
+    <servers/>
+    <mirrors/>
+    <profiles/>
+</settings>
