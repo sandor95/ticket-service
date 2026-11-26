@@ -35,6 +35,7 @@
 
         <skip.unit.test>false</skip.unit.test>
         <skip.integration.test>false</skip.integration.test>
+        <it.excluded.groups></it.excluded.groups>
 
         <reports.directory>${project.build.directory}/reports</reports.directory>
 
@@ -71,6 +72,16 @@
         </dependency>
 
     </dependencies>
+
+    <profiles>
+        <!-- Builds without Docker (for example CI): integration tests that need Testcontainers are skipped -->
+        <profile>
+            <id>no-docker</id>
+            <properties>
+                <it.excluded.groups>testcontainers</it.excluded.groups>
+            </properties>
+        </profile>
+    </profiles>
 
     <build>
 
@@ -141,6 +152,8 @@
                             <!-- Run ONLY integration tests -->
                             <includes>**/*IT.java</includes>
                             <skip>${skip.integration.test}</skip>
+                            <!-- Tests tagged "testcontainers" need Docker; the no-docker profile excludes them -->
+                            <excludedGroups>${it.excluded.groups}</excludedGroups>
                         </configuration>
                     </execution>
                 </executions>

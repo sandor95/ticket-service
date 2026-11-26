@@ -55,7 +55,7 @@ jobs:
           java-version: '17'
 
       - name: Integration test
-        run: mvn -B verify -Dskip.unit.test=true -T 4
+        run: mvn -B verify -Dskip.unit.test=true -Pno-docker -T 4
 
   mutation-test:
     needs: unit-test

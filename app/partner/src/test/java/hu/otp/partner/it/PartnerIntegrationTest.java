@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import hu.otp.partner.PartnerApplication;
+import org.junit.jupiter.api.Tag;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -16,6 +17,7 @@ import org.testcontainers.containers.Container;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
 
+@Tag("testcontainers")
 @SpringBootTest(classes = PartnerApplication.class,
                 properties = {"spring.config.import=file:src/main/resources/application.yml", "spring.autoconfigure.exclude="})
 abstract class PartnerIntegrationTest {
