@@ -168,11 +168,15 @@ class ReservationServiceTest {
         when(eventGateway.getById(eq(EVENT_ID))).thenReturn(Optional.of(EVENT));
         when(ticketGateway.getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode))).thenReturn(Optional.empty());
 
-        // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> service.reserveSeat(EVENT_ID, seatCode));
+        try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
+            utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
+
+            // when
+            ReservationException exception = assertThrows(ReservationException.class, () -> service.reserveSeat(EVENT_ID, seatCode));
+            assertEquals(INVALID_SEAT_ID, exception.getReservationError());
+        }
 
         // then
-        assertEquals(INVALID_SEAT_ID, exception.getReservationError());
         verify(eventGateway, times(1)).getById(eq(EVENT_ID));
         verify(ticketGateway, times(1)).getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode));
         verifyNoMoreInteractions(ticketGateway);
@@ -186,11 +190,15 @@ class ReservationServiceTest {
         when(eventGateway.getById(eq(EVENT_ID))).thenReturn(Optional.of(EVENT));
         when(ticketGateway.getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode))).thenReturn(Optional.of(_30Y_CONCERT_S3));
 
-        // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> service.reserveSeat(EVENT_ID, seatCode));
+        try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
+            utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
+
+            // when
+            ReservationException exception = assertThrows(ReservationException.class, () -> service.reserveSeat(EVENT_ID, seatCode));
+            assertEquals(SEAT_RESERVED, exception.getReservationError());
+        }
 
         // then
-        assertEquals(SEAT_RESERVED, exception.getReservationError());
         verify(eventGateway, times(1)).getById(eq(EVENT_ID));
         verify(ticketGateway, times(1)).getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode));
         verifyNoMoreInteractions(ticketGateway);
