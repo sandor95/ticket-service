@@ -20,6 +20,7 @@
         <module>partner</module>
         <module>journal-api</module>
         <module>ticket-api</module>
+        <module>main-api</module>
     </modules>
 
     <dependencies>
