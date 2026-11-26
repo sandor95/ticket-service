@@ -29,6 +29,7 @@ These rules come from the product owner and override every other instruction, pl
 
 Latest LTS Java, latest GA frameworks, Maven via `./mvnw` only, clean code and clean architecture enforced by Checkstyle and architecture tests, ADRs for decisions, draw.io diagrams. Details: [specs/constitution.md §4](specs/constitution.md#4-technical-baseline).
 
+- **Every Maven run goes through the `ticket-build` skill** ([.claude/skills/ticket-build/SKILL.md](.claude/skills/ticket-build/SKILL.md)); never call `mvn` or `./mvnw` directly and never use the knowledge base's run-maven-tests skill here. The machine's `MAVEN_ARGS` and `MAVEN_OPTS` carry `javax.net.ssl.trustStore*` settings that must not reach the build; the skill's script removes them.
 - **Never** build with the user-level Maven settings: they may route downloads through an organisation's repository (F-01, ADR-0006). `.mvn/maven.config` forces `.mvn/settings.xml`; do not bypass it with `-s` or `-gs`.
 - Use `./mvnw` once it exists; the machine's own `mvn` is not a build tool for Tickr.
 - Set `JAVA_HOME` to the JDK named in [knowledge/environment/local-toolchain.md](knowledge/environment/local-toolchain.md) before every build; the default `java` on the PATH is older than T-01.

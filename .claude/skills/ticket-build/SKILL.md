@@ -1,6 +1,6 @@
 ---
 name: ticket-build
-description: Build ticket-service through its own build script, with the project's Maven configuration only. Steps can be combined, from module checks, compile, unit and integration tests and docs to a local release; "all" runs everything from clean to docs except the release. Use it for every Maven run in this repository ("buildeld", "fordítsd le", "futtasd a teszteket", "integrációs tesztek", "generálj doksit", "release", "build", "run the tests"). Use it instead of the knowledge base's run-maven-tests skill here, because that script keeps MAVEN_ARGS and MAVEN_OPTS.
+description: "Steps: check, compile, unit, it, docs, release, all"
 ---
 
 # ticket-build
@@ -20,25 +20,25 @@ All Maven work in this repository goes through `scripts/build.sh`. Never call `m
 bash .claude/skills/ticket-build/scripts/build.sh [options] <step>... [-- <extra Maven args>]
 ```
 
-| Step | What runs |
-|---|---|
-| `check` | every `pom.xml` on disk is in the reactor and every `<module>` exists, then `validate` (Enforcer, Checkstyle) |
-| `compile` | `test-compile`: OpenAPI client generation, main and test compilation |
-| `unit` | `test`: surefire `*Test`, JaCoCo report and check |
-| `it` | `verify -Dskip.unit.test=true`: failsafe `*IT` only |
-| `docs` | `-pl docs generate-resources`: AsciiDoc HTML in `docs/target/docs` |
-| `release` | `release:prepare release:perform`, local only (`pushChanges=false`, `localCheckout=true`, `goals=install`) |
-| `all` | module check, then `clean verify` in one run: check, compile, unit and integration tests, docs. Never releases. |
+Steps (several can be given; they run in the given order):
 
-| Option | Effect |
-|---|---|
-| `--clean` | `clean` before the first Maven step |
-| `--offline` | `-o` |
-| `--java-home DIR` | JDK to use |
-| `--release-version V`, `--dev-version V` | release versions |
-| `--release-dry-run` | `release` runs only `release:prepare -DdryRun=true` |
-| `--dry-run` | prints the commands, runs nothing |
-| `--verbose` | full Maven output instead of the summary |
+- `check`: every `pom.xml` is in the reactor and every `<module>` exists, then `validate` (Enforcer, Checkstyle)
+- `compile`: `test-compile`, with OpenAPI client generation and main and test compilation
+- `unit`: `test`, with the unit tests (`*Test`) and the JaCoCo report and check
+- `it`: `verify -Dskip.unit.test=true`, integration tests (`*IT`) only
+- `docs`: `-pl docs generate-resources`, AsciiDoc HTML in `docs/target/docs`
+- `release`: `release:prepare release:perform`, local only: no push, no deploy
+- `all`: module check, then one `clean verify` run from check to docs; never releases
+
+Options:
+
+- `--clean`: `clean` before the first Maven step
+- `--offline`: Maven offline mode (`-o`)
+- `--java-home DIR`: the JDK to use
+- `--release-version V`, `--dev-version V`: release versions
+- `--release-dry-run`: `release` runs only `release:prepare -DdryRun=true`
+- `--dry-run`: prints the commands, runs nothing
+- `--verbose`: full Maven output instead of the summary
 
 Examples:
 
