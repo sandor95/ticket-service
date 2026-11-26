@@ -18,6 +18,8 @@ Project knowledge that is neither a specification nor code (cornerstone F-03). T
 | [lessons/2026-11-26-setup-session.md](lessons/2026-11-26-setup-session.md) | yes | decisions, corrections, agent working rules, findings |
 | [domain/watch-collecting.md](domain/watch-collecting.md) | domain-specific | watch-collecting glossary, attributes, use cases, risks |
 | [environment/local-toolchain.md](environment/local-toolchain.md) | machine-specific | JDK, Maven, settings, Docker, draw.io on the development machine |
+| [upgrade/boot-4.2-java-25/runbook.md](upgrade/boot-4.2-java-25/runbook.md) | project-specific | step-by-step agent runbook: upgrade to Spring Boot 4.2, Java 25, newest plugins and images, regression safety net |
+| [upgrade/boot-4.2-java-25/how-to-run.md](upgrade/boot-4.2-java-25/how-to-run.md) | project-specific | how to start and steer the upgrade agent: preconditions, session plan, prompts, skills |
 
 ## 2. What belongs here
 
