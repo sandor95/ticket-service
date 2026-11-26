@@ -73,7 +73,7 @@
             <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
-                <version>7.3.0</version>
+                <version>${openapi-generator.version}</version>
                 <executions>
                     <execution>
                         <goals>
@@ -90,7 +90,6 @@
                             <library>resttemplate</library>
                             <configOptions>
                                 <delegatePattern>true</delegatePattern>
-                                <useSpringBoot3>true</useSpringBoot3>
                                 <useJakartaEe>true</useJakartaEe>
                             </configOptions>
                         </configuration>
