@@ -36,14 +36,14 @@ Each step is one `mvn -B -ntp -o clean <goals>` run; several steps run in the gi
 
 Options:
 
-- `--online`: allow downloads (the default is offline, `-o`)
+- `--online`: allow downloads (the default is offline, `-o`); on Windows it sets `MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT` for this run only
 - `--java-home DIR`: build with this JDK instead of `JAVA_HOME`
 
 Logs: `.build-logs/<timestamp>-<step>.log` (Git-ignored).
 
 ## Rules
 
-- **No machine Maven options:** the machine's `MAVEN_ARGS` and `MAVEN_OPTS` carry `javax.net.ssl.trustStore*` settings that must not reach the build. The script removes both and skips `~/.mavenrc`; `.mvn/maven.config` (project settings) still applies. Never pass `javax.net.ssl.*` or `-s`/`-gs` as extra arguments.
+- **No machine Maven options:** the machine's `MAVEN_ARGS` and `MAVEN_OPTS` carry `javax.net.ssl.trustStore*` settings that must not reach the build. The script removes both and skips `~/.mavenrc`; `.mvn/maven.config` (project settings) still applies. With `--online` the script sets its own `MAVEN_OPTS` (the Windows certificate store, no trust-store file or password) for that run only; the user's environment does not change. Never pass `javax.net.ssl.*` or `-s`/`-gs` as extra arguments.
 - **Release only on an explicit user request.** The script never pushes; pushing the release commits and tag is the user's decision.
-- **Environment failures stop the work.** On a PKIX error or a missing artifact, report it; do not work around it.
+- **Environment failures stop the work.** On a PKIX error or a missing artifact, report it; do not work around it with any other trust-store setting or repository.
 - **No green-washing:** never skip tests, lower thresholds or disable Checkstyle or the Enforcer to get a passing build.

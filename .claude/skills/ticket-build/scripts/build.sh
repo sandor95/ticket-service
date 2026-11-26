@@ -4,6 +4,7 @@
 # Steps: check, compile, unit, it, docs, release, all. Every step is one 'mvn clean ...' run, offline
 # unless --online is given. MAVEN_ARGS and MAVEN_OPTS of the caller are removed, so no machine
 # setting (for example a TLS trust store) reaches the build; .mvn/maven.config still applies.
+# With --online on Windows, MAVEN_OPTS is set for this run only to the Windows certificate store.
 
 set -uo pipefail
 
@@ -30,6 +31,14 @@ fi
 
 unset MAVEN_ARGS MAVEN_OPTS
 export MAVEN_SKIP_RC=true
+# Online on Windows: trust the operating system's certificate store (no trust-store file, no
+# password), so downloads work without the machine's MAVEN_ARGS / MAVEN_OPTS. Only this process
+# and its children see the value; the user's environment is unchanged.
+if ((${#OFFLINE[@]} == 0)); then
+    case "${OSTYPE:-}" in
+        msys* | cygwin* | win32*) export MAVEN_OPTS="-Djavax.net.ssl.trustStoreType=Windows-ROOT" ;;
+    esac
+fi
 MVN=mvn
 [[ -f "$ROOT/mvnw" ]] && MVN=./mvnw
 
