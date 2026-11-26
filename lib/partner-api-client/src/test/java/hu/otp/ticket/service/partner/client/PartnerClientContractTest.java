@@ -32,8 +32,6 @@ class PartnerClientContractTest {
 
     private static final Path PROVIDER_CONTRACTS = Path.of("../../app/partner/src/test/resources/contract/partner");
 
-    private static final Long TIMEOUT_MILLIS = 5000L;
-
     @RegisterExtension
     static WireMockExtension partner = WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
 
@@ -41,7 +39,7 @@ class PartnerClientContractTest {
 
     @BeforeEach
     void setUp() {
-        ApiClient apiClient = new PartnerApiClientConfiguration().partnerApiConfigClient(partner.baseUrl(), TIMEOUT_MILLIS);
+        ApiClient apiClient = new PartnerApiClientConfiguration().partnerApiConfigClient(partner.baseUrl());
         client = new PartnerClient(apiClient);
     }
 

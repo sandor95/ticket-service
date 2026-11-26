@@ -1,12 +1,12 @@
 package hu.otp.ticket.service.journal;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import org.springframework.amqp.rabbit.annotation.EnableRabbit;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 @EnableRabbit
 @SpringBootApplication
@@ -16,11 +16,14 @@ public class JournalConsumerApplication {
         SpringApplication.run(JournalConsumerApplication.class, args);
     }
 
+    // Jackson 3 no longer detects non-public constructors; Journal is built through the package-private
+    // constructor that Lombok @Builder generates, as with Jackson 2.
     @Bean
-    public ObjectMapper objectMapper() {
-        return new ObjectMapper()
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
-                .findAndRegisterModules();
+    public JsonMapper objectMapper() {
+        return JsonMapper.builder()
+                         .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                         .disable(DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                         .changeDefaultVisibility(visibility -> visibility.withCreatorVisibility(Visibility.ANY))
+                         .build();
     }
 }

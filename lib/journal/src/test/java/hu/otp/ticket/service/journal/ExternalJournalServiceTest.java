@@ -9,9 +9,6 @@ import static org.mockito.Mockito.doThrow;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +19,10 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ExternalJournalServiceTest {
@@ -36,10 +37,11 @@ class ExternalJournalServiceTest {
     @Captor
     ArgumentCaptor<String> rabbitMessageCaptor;
 
-    final ObjectMapper objectMapper = new ObjectMapper()
-                                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                                    .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
-                                    .findAndRegisterModules();
+    final ObjectMapper objectMapper = JsonMapper.builder()
+                                    .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                                    .disable(DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                                    .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                                    .build();
 
     JournalService journalService;
 

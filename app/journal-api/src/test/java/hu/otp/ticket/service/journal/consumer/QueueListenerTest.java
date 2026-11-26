@@ -8,11 +8,9 @@ import static org.mockito.Mockito.*;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +18,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class QueueListenerTest {
@@ -30,10 +31,11 @@ class QueueListenerTest {
     @Captor
     ArgumentCaptor<Journal> journalCaptor;
 
-    final ObjectMapper objectMapper = new ObjectMapper()
-                                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                                    .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
-                                    .findAndRegisterModules();
+    final ObjectMapper objectMapper = JsonMapper.builder()
+                                    .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                                    .disable(DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                                    .changeDefaultVisibility(visibility -> visibility.withCreatorVisibility(Visibility.ANY))
+                                    .build();
 
     QueueListener queueListener;
 

@@ -35,8 +35,6 @@ class TicketApiClientContractTest {
 
     private static final Path PROVIDER_CONTRACTS = Path.of("../../app/ticket-api/src/test/resources/contract/ticket");
 
-    private static final Long TIMEOUT_MILLIS = 5000L;
-
     private static final String USER_TOKEN_HEADER = "x-user-token";
 
     private static final String USER_TOKEN = "user-token-of-1000";
@@ -52,7 +50,7 @@ class TicketApiClientContractTest {
 
     @BeforeEach
     void setUp() {
-        ApiClient apiClient = new TicketApiClientConfiguration().ticketApiConfigClient(ticket.baseUrl(), TIMEOUT_MILLIS);
+        ApiClient apiClient = new TicketApiClientConfiguration().ticketApiConfigClient(ticket.baseUrl());
         client = new TicketApiClient(apiClient);
     }
 

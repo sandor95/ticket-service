@@ -32,8 +32,6 @@ class CoreApiClientContractTest {
 
     private static final Path PROVIDER_CONTRACTS = Path.of("../../app/core-api/src/test/resources/contract/core");
 
-    private static final Long TIMEOUT_MILLIS = 5000L;
-
     private static final String USER_TOKEN_HEADER = "x-user-token";
 
     private static final String USER_TOKEN = "user-token-of-1000";
@@ -47,7 +45,7 @@ class CoreApiClientContractTest {
 
     @BeforeEach
     void setUp() {
-        ApiClient apiClient = new CoreApiClientConfiguration().coreApiConfigClient(core.baseUrl(), TIMEOUT_MILLIS);
+        ApiClient apiClient = new CoreApiClientConfiguration().coreApiConfigClient(core.baseUrl());
         client = new CoreApiClient(apiClient);
     }
 
