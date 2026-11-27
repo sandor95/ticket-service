@@ -6,22 +6,26 @@ on:
       - master
       - upgrade/boot-4.1-java-25
 
+# .mvn/settings.xml sets a Windows path as the local repository. On the runner every Maven call puts the
+# repository into ~/.m2/repository, the directory actions/setup-java caches; the project settings stay in effect.
+
 jobs:
   compile:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v2
+      - name: Setup Java 25
+        uses: actions/setup-java@v6
         with:
-          distribution: 'adopt'
-          java-version: '17'
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'maven'
 
       - name: Compile
-        run: mvn -B clean install -DskipTests -T 4
+        run: ./mvnw -B -Dmaven.repo.local="$HOME/.m2/repository" clean install -DskipTests -T 4
 
   unit-test:
     needs: compile
@@ -29,16 +33,17 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v2
+      - name: Setup Java 25
+        uses: actions/setup-java@v6
         with:
-          distribution: 'adopt'
-          java-version: '17'
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'maven'
 
       - name: Unit test
-        run: mvn -B test -T 4
+        run: ./mvnw -B -Dmaven.repo.local="$HOME/.m2/repository" test -T 4
 
   integration-test:
     needs: unit-test
@@ -46,16 +51,18 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v2
+      - name: Setup Java 25
+        uses: actions/setup-java@v6
         with:
-          distribution: 'adopt'
-          java-version: '17'
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'maven'
 
+      # The Testcontainers ITs (tag "testcontainers") run locally only; the no-docker profile excludes them.
       - name: Integration test
-        run: mvn -B verify -Dskip.unit.test=true -Pno-docker -T 4
+        run: ./mvnw -B -Dmaven.repo.local="$HOME/.m2/repository" verify -Dskip.unit.test=true -Pno-docker -T 4
 
   mutation-test:
     needs: unit-test
@@ -63,13 +70,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v2
+      - name: Setup Java 25
+        uses: actions/setup-java@v6
         with:
-          distribution: 'adopt'
-          java-version: '17'
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'maven'
 
       - name: Mutation test
-        run: mvn -B test-compile pitest:mutationCoverage -T 4
+        run: ./mvnw -B -Dmaven.repo.local="$HOME/.m2/repository" test-compile org.pitest:pitest-maven:mutationCoverage -T 4
