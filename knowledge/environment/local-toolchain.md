@@ -1,31 +1,34 @@
 ---
 title: Local toolchain state on the development machine
-date: 2026-11-26
+date: 2026-11-27
 status: decided
-source: session checks on 2026-11-26
+source: checks during the Spring Boot 4.1 / Java 25 upgrade, 2026-11-26 and 2026-11-27
 ---
 
 # Local toolchain state on the development machine
 
-| Tool | Found | Consequence for Tickr |
+| Tool | Found | Consequence for ticket-service |
 |---|---|---|
-| JDK 25 (T-01) | OpenJDK 25.0.2 at `C:\java\openjdk-25.0.2` (verified with `java -version`) | set `JAVA_HOME` to this path before every build; the default `java` on the PATH is an older JDK |
-| Other JDKs | Temurin 8, 11, 17, 21 under the user's `.jdks` | not used for Tickr |
-| Maven | System Maven 3.6.3 | not used for builds; the Maven Wrapper pins its own version once it exists (ADR-0002) |
-| Maven user settings | user-level `settings.xml` with a catch-all mirror to a non-public repository | never used for Tickr (F-01) |
-| Maven basic settings | `~/.m2/settings_basic.xml`: no mirror, no server, local repository `C:/maven/repository2` | reproduced in `.mvn/settings.xml`, activated by `.mvn/maven.config` (ADR-0006); verified that resolution uses only that local repository and Maven Central |
-| Docker | Docker 29.x available | Docker Compose (C-03) and container builds are possible |
-| draw.io | draw.io desktop installed (`C:\Program Files\draw.io\draw.io.exe`) | command-line export for ADR-0005 is available |
-| Git | the project folder is not a Git repository yet | initialise before the first commit |
+| JDK 25 | OpenJDK 25.0.2 at `C:/java/openjdk-25.0.2` | the build JDK since the upgrade: `--java-home C:/java/openjdk-25.0.2` for the `ticket-build` skill |
+| JDK 17 | Temurin 17.0.11 at `C:/java/temurin-17.0.11` | only for the state before the upgrade (tag `regression-baseline` and older) |
+| Default `java` / `JAVA_HOME` | Java 21 | not the project JDK; the build script takes the JDK from `--java-home` |
+| Other JDKs | under the user's `.jdks` | non-ASCII path; not used |
+| Maven | Maven Wrapper 3.3.4 with Maven 3.10.2 (`./mvnw`, downloaded to `~/.m2/wrapper`) | the build tool; the machine's Maven 3.6.3 is no longer used |
+| Maven settings | `.mvn/maven.config` forces `.mvn/settings.xml` (Maven Central only, local repository `C:/maven/repository2`) | the user-level settings are never read |
+| `MAVEN_ARGS`, `MAVEN_OPTS` | set on the machine with `javax.net.ssl.trustStore*` | must not reach the build; `ticket-build` removes them |
+| TLS to Maven Central | the JDK default trust store fails (PKIX) | `ticket-build --online` sets `MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT` for its own run only |
+| User home | non-ASCII path | JDK unix-domain sockets fail in the temp directory; `ticket-build` sets `-Djdk.net.unixdomain.tmpdir=C:/temp/jdk-uds` through `JAVA_TOOL_OPTIONS` |
+| Docker | Docker Engine 29.9.2 | Testcontainers needs 2.0.2 or later (2.0.5 in use); the Testcontainers copy API delivers no file on this host, the IT base classes copy files through `exec` |
+| Time zone | Central Europe (Europe/Budapest) | the ITs pin `Europe/Budapest` explicitly |
+| Git | repository-local identity configured | commits use the repository-local identity; the global identity stays unchanged |
 
-## Build command on this machine (bash)
+## Build commands on this machine
+
+All Maven work goes through the `ticket-build` skill:
 
 ```bash
-JAVA_HOME="/c/java/openjdk-25.0.2" ./mvnw verify
+bash .claude/skills/ticket-build/scripts/build.sh --java-home C:/java/openjdk-25.0.2 all
+bash .claude/skills/ticket-build/scripts/build.sh --online --java-home C:/java/openjdk-25.0.2 compile
 ```
 
-PowerShell:
-
-```powershell
-$env:JAVA_HOME = 'C:\java\openjdk-25.0.2'; .\mvnw.cmd verify
-```
+The second form is needed when new artifacts must be downloaded.

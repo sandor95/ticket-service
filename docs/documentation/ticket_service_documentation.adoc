@@ -52,6 +52,22 @@ hogy a projekt Spring Boot 3 alapokra épült, melyben már deprecated-ek azok a
 
 == Technikai részletek
 
+=== Technológiai alap
+
+[cols="1,2"]
+|===
+|Java |25 (LTS)
+|Build |Maven 3.10.2 a Maven Wrapperen keresztül (`./mvnw`)
+|Keretrendszer |Spring Boot 4.1 (Spring Framework 7, Jackson 3, Hibernate 7, Spring AMQP 4.1)
+|API dokumentáció |springdoc-openapi 3.1
+|Generált kliensek |openapi-generator, `restclient` library, HTTP/1.1
+|Adatbázis |MySQL 9.7 (LTS)
+|Message broker |RabbitMQ 4.4
+|Tesztek |JUnit 6, Mockito, WireMock, Testcontainers 2; JaCoCo és Pitest 97%-os küszöbbel
+|Statikus ellenőrzés |Checkstyle 14, Maven Enforcer (dependency convergence)
+|===
+
+
 [.text-justify]
 A projekt egy monorepo felépítést kapott, melynek előnye (és egyben hátra), hogy a kapcsolódó összes modul, api, config, dokumentáció egy repositoryban található.
 
@@ -59,7 +75,7 @@ A projekt egy monorepo felépítést kapott, melynek előnye (és egyben hátra)
 Az api-k közötti kommunikációja OpenAPI leíró segítségével valósul meg, egy Maven plugin generál klienst a leíróból, melyet a többi api tud használni. A generálás a 'generate-sources' fázisban történik, így Maven build esetén nincs egyéb teendő. Interface vltozás esetén a kapcsolódó *-api-client modulban szükséges frissíteni a swagger.json állományt, majd Maven buildet kell indítani, ezután használhatóak az új elemek.
 
 [.text-justify]
-Fejlesztés során integration tesztek írás is tervben volt, azonban probléma merült fel a Spring context felhúzása és a MockBean-ek injektálása során, így ezek megrekedtek. Az IT teszteket elősegítendő kerültek bevezetésre a gateway osztályok. A Clean Architecture-ben is javasolt a gateway-ek használata, mely más projektekben már (számomra) bizonyított, hogy nagyon hasznos tud lenni (pl mockolt "memory store" vagy valós DB használata, valós DB-k közötti váltás).
+Fejlesztés során integration tesztek írás is tervben volt, azonban probléma merült fel a Spring context felhúzása és a MockBean-ek injektálása során, így ezek eredetileg megrekedtek. A Spring Boot 4.1 / Java 25 upgrade előtt regressziós háló készült: contract tesztek (MockMvc és tárolt JSON), kliens tesztek WireMock ellen, valamint Testcontainers alapú integrációs tesztek valódi MySQL és RabbitMQ konténerrel (lásd `knowledge/upgrade/boot-4.1-java-25/runbook.md`). Az IT teszteket elősegítendő kerültek bevezetésre a gateway osztályok. A Clean Architecture-ben is javasolt a gateway-ek használata, mely más projektekben már (számomra) bizonyított, hogy nagyon hasznos tud lenni (pl mockolt "memory store" vagy valós DB használata, valós DB-k közötti váltás).
 
 [.text-justify]
 Ami még felmerült az érzékeny adatok (bankkártya száma, CVC szám, token) tárolása miatt, hogy az adatbázisba ne clear text-ként kerüljenek tárolásra az adatok. Ezt egyszerűen meg lehetne valósítani a JPA segítségével, egyszerűen az adott field-et kell felannotálni a converterrel, a többit a JPA elvégzi. Alább egy másik projektből látható kódrészlet található. (nem került beemelésre, mert egy saját modulomat is be kellett volna szervezni a projekt alá)

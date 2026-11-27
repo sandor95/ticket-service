@@ -2,17 +2,25 @@
 
 ## Futtatás
 
-*A fejlesztés teljes mértékben Linux-on történt, bár igyekeztem szem előtt tartani, hogy az encoding ne okozzon problémát, egyik rendszeren sem. Windows rendszeren nem történt buildelés és/vagy tesztelés.*
+*A fejlesztés eredetileg Linux-on történt; a Spring Boot 4.1 / Java 25 upgrade óta a build Windows-on is ellenőrzött.*
+
+### Követelmények
+
+- **Java 25** (JDK, például Eclipse Temurin 25)
+- **Docker** a lokális infrastruktúrához és az integrációs tesztekhez (Testcontainers)
+- Maven telepítése nem szükséges: a repository a Maven Wrappert (`./mvnw`, Maven 3.10.2) tartalmazza
+
+Fő verziók: Spring Boot 4.1, Spring Framework 7, Jackson 3, Hibernate 7, MySQL 9.7 (LTS), RabbitMQ 4.4.
 
 ### Előkészületek
 
-A projekt dokumentációjában ismertetett infrastruktúra lokális felépítéséhez a `tools` mappában ki kell adni a `docker-compose up` parancsot, mely egy MySQL adatbázist épít fel, illetve tölti be a default adatokat, e mellett pedig egy RabbitMQ broker-t is.
+A projekt dokumentációjában ismertetett infrastruktúra lokális felépítéséhez a `tools` mappában ki kell adni a `docker compose up` parancsot, mely egy MySQL 9.7 adatbázist épít fel, illetve tölti be a default adatokat (első indításkor, a `docker-entrypoint-initdb.d` sorrendjében), e mellett pedig egy RabbitMQ 4.4 broker-t is.
 
 ### API-k indítása
 
 Az api-k elő vannak készítve a "dockeresítésre", azonban ez "nice to have" feature volt a fejlesztés alatt, mivel a lokális használathoz mellékes extra lett volna. Ebből kifolyólag az api-k "kézihajtényosak":
 - IDEA-ból indítva: `build` -> `run`
-- terminálból indítva: `mvn clean install -DskipTests`, majd `java -jar path/to/target/*.jar`
+- terminálból indítva: `./mvnw clean install -DskipTests`, majd `java -jar path/to/target/*.jar` (Java 25-tel)
 
 ### Swagger UI
 
@@ -21,20 +29,28 @@ Az api-k elő vannak készítve a "dockeresítésre", azonban ez "nice to have" 
 - ticket-api: http://localhost:8083/swagger-ui/index.html
 - partner-api: http://localhost:8084/swagger-ui/index.html
 
+## Tesztek
+
+- Unit és contract tesztek: `./mvnw clean test`
+- Integrációs tesztek is: `./mvnw clean verify`. A `testcontainers` taggel jelölt IT-k Dockerben futtatnak MySQL-t és RabbitMQ-t; Docker nélkül a `-Pno-docker` profil kihagyja őket (a GitHub CI így fut).
+- A contract tesztek a `src/test/resources/contract` alatti JSON-okkal rögzítik az API-k viselkedését; ezek az upgrade regressziós hálója.
+
+AI agentek a `ticket-build` skillen keresztül buildelnek (`.claude/skills/ticket-build`), amely csak a projekt saját Maven beállításait használja.
+
 ## Build időben használt tool-ok
 
 ### Checkstyle
 
 A formai ellenőrzés be van kötve a maven compile fázisába, így egyetlen komponens sem fordul le helytelenül formázott forráskóddal.
 
-Futtatás: `mvn clean checkstyle:check`
+Futtatás: `./mvnw clean checkstyle:check`
 
 
 ### JaCoCo
 
 A JaCoCo egy tesztminőség mérésre használt eszköz, mely képes törni a buildet, ha minőség egy adott szint alá esik. A tool erőssége az elágazások és az általános lefedettség mérése. A plugin a test fázisban fut meg, így a unit tesztek futtatása után készít riportot.  
 
-Futtatása: `mvn clean test`
+Futtatása: `./mvnw clean test`
 
 Riport: `target/reports/jacoco/index.html`
 
@@ -43,7 +59,7 @@ Riport: `target/reports/jacoco/index.html`
 
 A pit test egy olyan tool, ami a forráskód mutálásával (módosításával) ellenőrzi a tesztek minőségét, pl.: eltávolít egyes, logikailag fontos sorokat, metódus paramétereket cserél null-ra, negálja a feltételeket. Működése a mutálás után egyszerű, ha nem törik el legalább egy teszt, akkor alacsonyabb értékelést kapnak a tesztek. Futtatása igen erőforrásigényes, így nem célszerű a unit tesztek futásával egy fázisba bekötni.
 
-Futtatása: `mvn clean test-compile pitest:mutationCoverage` 
+Futtatása: `./mvnw clean test-compile org.pitest:pitest-maven:mutationCoverage`
 
 Riport: `target/reports/pitest/index.html`
 
@@ -52,7 +68,7 @@ Riport: `target/reports/pitest/index.html`
 
 A projekt dokumentáció AsciiDoc formátumban íródott, melyekből az AsciiDoctor generál html-t. 
 
-Futtatása (a docs modulban!): `mvn clean generate-resources`
+Futtatása: `./mvnw clean generate-resources -pl docs`
 
 Kimenet: `target/docs/documentation/`
 
