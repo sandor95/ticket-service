@@ -10,7 +10,7 @@ source: checks during the Spring Boot 4.1 / Java 25 upgrade, 2026-11-26 and 2026
 | Tool | Found | Consequence for ticket-service |
 |---|---|---|
 | JDK 25 | OpenJDK 25.0.2 at `C:/java/openjdk-25.0.2` | the build JDK since the upgrade: `--java-home C:/java/openjdk-25.0.2` for the `ticket-build` skill |
-| JDK 17 | Temurin 17.0.11 at `C:/java/temurin-17.0.11` | only for the state before the upgrade (tag `regression-baseline` and older) |
+| JDK 17 | Temurin 17.0.11 at `C:/java/temurin-17.0.11` | only for states before the Java 25 move: tag `baseline` (original state) up to commit `91fdc5d` (the parent of `252a144`, which moved the build to Java 25); tag `spring-boot-4.x` marks the upgraded state |
 | Default `java` / `JAVA_HOME` | Java 21 | not the project JDK; the build script takes the JDK from `--java-home` |
 | Other JDKs | under the user's `.jdks` | non-ASCII path; not used |
 | Maven | Maven Wrapper 3.3.4 with Maven 3.10.2 (`./mvnw`, downloaded to `~/.m2/wrapper`) | the build tool; the machine's Maven 3.6.3 is no longer used |
