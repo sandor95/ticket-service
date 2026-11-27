@@ -1,6 +1,6 @@
-FROM mysql:8.0.35-oracle
+FROM mysql:9.7.4-oracle
 
-MAINTAINER OTP Mobil Kft.
+LABEL org.opencontainers.image.title="ticket-service development database"
 
 ENV MYSQL_DATABASE=$MYSQL_DATABASE
 ENV MYSQL_USER=$MYSQL_USER

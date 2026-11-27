@@ -1,5 +1,3 @@
-version: '3.3'
-
 services:
 
   # MySQL
@@ -14,23 +12,22 @@ services:
     ports:
       - "${MYSQL_PORT}:3306"
     volumes:
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
-      - ./database:/etc/db_scripts
+      # Executed in file-name order on the first start of an empty database
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./database/partner_db.sql:/docker-entrypoint-initdb.d/02-partner_db.sql
+      - ./database/core_db.sql:/docker-entrypoint-initdb.d/03-core_db.sql
+      - ./database/ticket_db.sql:/docker-entrypoint-initdb.d/04-ticket_db.sql
+      - ./database/journal_db.sql:/docker-entrypoint-initdb.d/05-journal_db.sql
     env_file:
       - .env
     environment:
       - TZ=Europe/Budapest
     container_name: ts_dev_database
-    deploy:
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 5
-        window: 60s
+    restart: on-failure:5
 
   # RabbitMQ
   message_queue:
-    image: rabbitmq:3.12.10-management-alpine
+    image: rabbitmq:4.4.1-management-alpine
     container_name: ts_rabbit
     volumes:
       - ./rabbit_mq/rabbit.conf:/etc/rabbitmq/rabbitmq.conf
@@ -38,9 +35,4 @@ services:
     ports:
       - "5672:5672"
       - "15672:15672"
-    deploy:
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 5
-        window: 60s
+    restart: on-failure:5

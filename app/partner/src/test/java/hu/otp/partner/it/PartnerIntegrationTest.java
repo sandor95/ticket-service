@@ -4,9 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
-import java.util.TimeZone;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.TimeZone;
 
 import hu.otp.partner.PartnerApplication;
 import org.junit.jupiter.api.Tag;
@@ -24,7 +23,11 @@ abstract class PartnerIntegrationTest {
 
     private static final Path DATABASE_SCRIPTS = Path.of("../../tools/database");
 
-    static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0.35-oracle")
+    // Same order as docker-entrypoint-initdb.d in tools/docker-compose.yml
+    private static final List<String> SCHEMA_SCRIPTS =
+            List.of("init.sql", "partner_db.sql", "core_db.sql", "ticket_db.sql", "journal_db.sql");
+
+    static final MySQLContainer MYSQL = new MySQLContainer("mysql:9.7.4-oracle")
             .withDatabaseName("DB_ADMIN")
             .withUsername("DB_ADMIN")
             .withPassword("DB_ADMIN_123")
@@ -45,15 +48,10 @@ abstract class PartnerIntegrationTest {
     }
 
     private static void initializeSchemas() {
-        try (Stream<Path> scripts = Files.list(DATABASE_SCRIPTS)) {
-            List<Path> sqlFiles = scripts.filter(path -> path.toString().endsWith(".sql")).toList();
-            for (Path sqlFile : sqlFiles) {
-                copy(MYSQL, sqlFile, "/etc/db_scripts/" + sqlFile.getFileName());
-            }
-        } catch (IOException ex) {
-            throw new IllegalStateException("Database scripts cannot be read", ex);
+        for (String script : SCHEMA_SCRIPTS) {
+            copy(MYSQL, DATABASE_SCRIPTS.resolve(script), "/etc/db_scripts/" + script);
+            run(MYSQL, "sh", "-c", "mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" < /etc/db_scripts/" + script);
         }
-        run(MYSQL, "sh", "-c", "mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" < /etc/db_scripts/init.sql");
     }
 
     private static void copy(GenericContainer<?> container, Path hostFile, String containerPath) {

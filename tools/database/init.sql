@@ -9,7 +9,7 @@ ALTER DATABASE TICKET_DEV CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ALTER DATABASE JOURNAL_DEV CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ALTER DATABASE PARTNER CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-SET NAMES utf8;
+SET NAMES utf8mb4;
 
 CREATE USER IF NOT EXISTS 'CORE'@'%' IDENTIFIED BY 'CORE_123';
 GRANT SELECT, INSERT, UPDATE, DELETE ON CORE_DEV.* TO 'CORE'@'%';
@@ -28,14 +28,6 @@ GRANT ALL PRIVILEGES ON TICKET_DEV.* TO 'DB_ADMIN'@'%';
 GRANT ALL PRIVILEGES ON JOURNAL_DEV.* TO 'DB_ADMIN'@'%';
 GRANT ALL PRIVILEGES ON PARTNER.* TO 'DB_ADMIN'@'%';
 
--- Initializes partner schema
-source /etc/db_scripts/partner_db.sql;
-
--- Initializes core-api schema
-source /etc/db_scripts/core_db.sql;
-
--- Initializes ticket-api schema
-source /etc/db_scripts/ticket_db.sql;
-
--- Initializes journal-consumer schema
-source /etc/db_scripts/journal_db.sql;
+-- The schema scripts run after this file, in this order (docker-entrypoint-initdb.d,
+-- integration tests): partner_db.sql, core_db.sql, ticket_db.sql, journal_db.sql.
+-- MySQL 9 clients do not execute "source" in batch mode.

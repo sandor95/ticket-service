@@ -21,7 +21,7 @@ abstract class IntegrationTestSupport {
 
     private static final Path RABBIT_DEFINITIONS = Path.of("../../tools/rabbit_mq/definitions.json");
 
-    static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3.12.10-management-alpine");
+    static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.4.1-management-alpine");
 
     static {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Budapest"));
