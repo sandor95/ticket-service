@@ -213,6 +213,8 @@ Commit `build: move to java 25`.
 
 Commit `build: update mysql and rabbitmq images`.
 
+**Outcome of Phase 5 (2026-11-27):** the MySQL 9.7 `mysql` client no longer runs client commands such as `source` in batch mode (`--commands` defaults to off). `init.sql` therefore creates only the databases and users; the compose file mounts the four schema scripts into `docker-entrypoint-initdb.d` in a fixed order, and the IT base classes run the same files in the same order. Each schema script now starts with `SET NAMES utf8mb4`, which `init.sql` used to provide for the sourced scripts. Smoke test on Java 25 with the compose stack: event list and details 200, invalid token 400 `Wrong credentials [10051]`, reservation of a started event 400 `Error` through main-api and `20011` from ticket-api (known defects), journal rows written by core-api and main-api.
+
 ### Phase 6 - CI
 
 `.github/workflows/master.yml`: `actions/checkout@v7`, `actions/setup-java@v6` with `distribution: temurin`, `java-version: '25'`, `cache: maven`; every job calls `./mvnw -B`; the integration-test job keeps `-Pno-docker` (product-owner decision of 2026-11-26: the Testcontainers ITs, tagged `testcontainers`, do not run on GitHub; they run locally through `ticket-build`). Commit `ci: build on java 25 with the maven wrapper`. The workflow can only be verified after the user pushes; say so in the report.
