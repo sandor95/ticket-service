@@ -27,10 +27,10 @@
     </parent>
 
     <properties>
-        <repo.java.version>17</repo.java.version>
+        <repo.java.version>25</repo.java.version>
         <repo.encoding>UTF-8</repo.encoding>
-        <maven.compiler.source>${repo.java.version}</maven.compiler.source>
-        <maven.compiler.target>${repo.java.version}</maven.compiler.target>
+        <!-- The Spring Boot parent compiles with maven.compiler.release=${java.version} -->
+        <java.version>${repo.java.version}</java.version>
         <project.build.sourceEncoding>${repo.encoding}</project.build.sourceEncoding>
 
         <skip.unit.test>false</skip.unit.test>
@@ -49,6 +49,8 @@
         <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
         <maven-release-plugin.version>3.3.1</maven-release-plugin.version>
+        <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
+        <checkstyle.version>14.4.0</checkstyle.version>
         <jacoco.version>0.8.16</jacoco.version>
         <pitest.version>1.30.2</pitest.version>
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
@@ -126,7 +128,14 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
-                <version>3.2.0</version>
+                <version>${maven-checkstyle-plugin.version}</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.puppycrawl.tools</groupId>
+                        <artifactId>checkstyle</artifactId>
+                        <version>${checkstyle.version}</version>
+                    </dependency>
+                </dependencies>
                 <configuration>
                     <configLocation>checkstyle.xml</configLocation>
                     <inputEncoding>${repo.encoding}</inputEncoding>
