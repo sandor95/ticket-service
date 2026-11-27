@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - master
-      - upgrade/boot-4.1-java-25
 
 # .mvn/settings.xml sets a Windows path as the local repository. On the runner every Maven call puts the
 # repository into ~/.m2/repository, the directory actions/setup-java caches; the project settings stay in effect.
