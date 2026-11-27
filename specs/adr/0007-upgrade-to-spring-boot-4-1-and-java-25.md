@@ -1,6 +1,6 @@
 # 0007. Upgrade to Spring Boot 4.1 and Java 25
 
-- Status: proposed
+- Status: accepted (product owner, 2026-11-27)
 - Date: 2026-11-27
 - Door: one-way
 

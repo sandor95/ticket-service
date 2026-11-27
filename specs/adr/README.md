@@ -20,7 +20,7 @@
 | [0004](0004-checkstyle-ruleset.md) | Mandatory Checkstyle with a project ruleset | proposed |
 | [0005](0005-drawio-diagrams.md) | draw.io diagrams: source plus exported SVG | proposed |
 | [0006](0006-isolated-maven-build-settings.md) | Isolated Maven build settings | proposed |
-| [0007](0007-upgrade-to-spring-boot-4-1-and-java-25.md) | Upgrade to Spring Boot 4.1 and Java 25 | proposed |
+| [0007](0007-upgrade-to-spring-boot-4-1-and-java-25.md) | Upgrade to Spring Boot 4.1 and Java 25 | accepted |
 
 Expected next ADRs (plan of slice 001): front-end framework, database engine, migration tool, attachment storage, authentication, front-end linting.
 
