@@ -13,19 +13,23 @@ import hu.otp.partner.reservation.ReservationService;
 import hu.otp.partner.reservation.ReservationValidator;
 import hu.otp.partner.reservation.exception.ReservationError;
 import hu.otp.partner.reservation.exception.ReservationException;
+import hu.otp.partner.security.ApiKeyFilter;
+import hu.otp.partner.security.PartnerProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = ReservationController.class)
-@Import(ReservationValidator.class)
+@EnableConfigurationProperties(PartnerProperties.class)
+@Import({ReservationValidator.class, ApiKeyFilter.class})
 class ReservationContractTest {
 
     private static final String RESERVE_PATH = "/reserve/event/{eventId}/seat/{seatId}";
@@ -47,8 +51,7 @@ class ReservationContractTest {
         when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE)).thenReturn(RESERVATION_ID);
         String expectedBody = ContractJson.read("reserve-success.json");
 
-        MockHttpServletResponse response = mockMvc.perform(post(RESERVE_PATH, EVENT_ID, SEAT_CODE.toLowerCase()))
-                                                  .andReturn().getResponse();
+        MockHttpServletResponse response = reserve(EVENT_ID, SEAT_CODE.toLowerCase());
 
         assertEquals(HttpStatus.OK.value(), response.getStatus());
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
@@ -57,29 +60,41 @@ class ReservationContractTest {
 
     @ParameterizedTest
     @EnumSource(ReservationError.class)
-    void shouldReturnServerErrorWhenReservationIsRejected(ReservationError error) throws Exception {
-        // characterizes current behavior, known defect: the generic advice answers before the reservation advice
+    void shouldReturnUnprocessableEntityWhenReservationIsRejected(ReservationError error) throws Exception {
         when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE)).thenThrow(new ReservationException(error));
-        String expectedBody = ContractJson.read("server-error.json");
+        String expectedBody = ContractJson.read("reserve-rejected-" + error.errorCode + ".json");
 
-        MockHttpServletResponse response = mockMvc.perform(post(RESERVE_PATH, EVENT_ID, SEAT_CODE))
-                                                  .andReturn().getResponse();
+        MockHttpServletResponse response = reserve(EVENT_ID, SEAT_CODE);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
-        ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(reservationService).reserveSeat(EVENT_ID, SEAT_CODE);
     }
 
     @Test
-    void shouldReturnServerErrorWhenEventIdIsNotNumeric() throws Exception {
-        // characterizes current behavior, known defect: the generic advice answers before the reservation advice
+    void shouldReturnUnprocessableEntityWhenEventIdIsNotNumeric() throws Exception {
+        String expectedBody = ContractJson.read("reserve-rejected-90001.json");
+
+        MockHttpServletResponse response = reserve("abc", SEAT_CODE);
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(reservationService);
+    }
+
+    @Test
+    void shouldReturnServerErrorWhenReservationFailsUnexpectedly() throws Exception {
+        when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE)).thenThrow(new IllegalStateException("boom"));
         String expectedBody = ContractJson.read("server-error.json");
 
-        MockHttpServletResponse response = mockMvc.perform(post(RESERVE_PATH, "abc", SEAT_CODE))
-                                                  .andReturn().getResponse();
+        MockHttpServletResponse response = reserve(EVENT_ID, SEAT_CODE);
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
         ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
-        verifyNoInteractions(reservationService);
+    }
+
+    private MockHttpServletResponse reserve(Object eventId, String seatCode) throws Exception {
+        return mockMvc.perform(post(RESERVE_PATH, eventId, seatCode).headers(ContractHeaders.valid()))
+                      .andReturn().getResponse();
     }
 }

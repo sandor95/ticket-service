@@ -8,12 +8,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @Slf4j
-@Priority(10)
+// a lower value wins: this advice must answer before the generic advice (priority 5) of the partner package
+@Priority(1)
 @RestControllerAdvice(basePackages = "hu.otp.partner.reservation")
-public class ReservationExceptionHandler extends ResponseEntityExceptionHandler {
+public class ReservationExceptionHandler {
 
     @ExceptionHandler(ReservationException.class)
     @ApiResponse(responseCode = "422", description = "Reservation request was rejected!")

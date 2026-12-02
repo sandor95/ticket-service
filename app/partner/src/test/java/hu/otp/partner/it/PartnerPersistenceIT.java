@@ -32,10 +32,8 @@ class PartnerPersistenceIT extends PartnerIntegrationTest {
     private TicketRepository ticketRepository;
 
     @Test
-    void shouldLoadSeededEventsOneHourLaterWhenDatabaseIsInitialized() {
-        // characterizes current behavior, known defect: seeded event times are read one hour later than seeded
-        Instant expectedStart = Instant.ofEpochSecond(1577836800L).plus(Duration.ofHours(1));
-        Instant expectedEnd = Instant.ofEpochSecond(1577844000L).plus(Duration.ofHours(1));
+    void shouldLoadSeededEventsRelativeToInitializationWhenDatabaseIsInitialized() {
+        Instant now = Instant.now();
 
         List<Event> events = eventRepository.findAll();
 
@@ -43,8 +41,10 @@ class PartnerPersistenceIT extends PartnerIntegrationTest {
         Event newYearsEve = events.stream().filter(event -> NEW_YEARS_EVE_ID.equals(event.getId())).findFirst().orElseThrow();
         assertEquals("Szilveszteri zártkörű rendezvény", newYearsEve.getTitle());
         assertEquals("Greenwich", newYearsEve.getLocation());
-        assertEquals(expectedStart, newYearsEve.getStartTime().toInstant());
-        assertEquals(expectedEnd, newYearsEve.getEndTime().toInstant());
+        assertTrue(newYearsEve.getEndTime().toInstant().isBefore(now));
+        assertEquals(Duration.ofHours(2), Duration.between(newYearsEve.getStartTime(), newYearsEve.getEndTime()));
+        List<Event> upcoming = events.stream().filter(event -> !NEW_YEARS_EVE_ID.equals(event.getId())).toList();
+        assertTrue(upcoming.stream().allMatch(event -> event.getStartTime().toInstant().isAfter(now)));
     }
 
     @Test

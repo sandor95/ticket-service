@@ -42,6 +42,7 @@ public class EventQueryController {
 
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Event details", useReturnTypeSchema = true),
+        @ApiResponse(responseCode = "404", description = "Event not found, error code 90001 in response body"),
         @ApiResponse(responseCode = "400", description = "User and/or session values are invalid, details in response body")
     })
     @Operation(operationId = "getEvent", description = "Fetch event details.")

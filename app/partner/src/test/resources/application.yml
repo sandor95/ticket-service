@@ -6,3 +6,7 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+
+partner:
+  api-keys:
+    TICKET-API: test-partner-key

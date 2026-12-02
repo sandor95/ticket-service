@@ -26,7 +26,8 @@ public class Events {
                                                    .startTime(MAY_25)
                                                    .endTime(MAY_26)
                                                    .location(EGER)
-                                                   .tickets(Set.of(_30Y_CONCERT_S1, _30Y_CONCERT_S2, _30Y_CONCERT_S3, _30Y_CONCERT_S4))
+                                                   .tickets(Set.of(_30Y_CONCERT_S1, _30Y_CONCERT_S2,
+                                                                    _30Y_CONCERT_S3, _30Y_CONCERT_S4))
                                                    .build();
 
     public static final EventDTO _30Y_CONCERT_DTO = EventDTO.builder()
@@ -39,7 +40,8 @@ public class Events {
 
     public static final EventDetailsDTO _30Y_CONCERT_DETAILS_DTO = EventDetailsDTO.builder()
                                                                                 .eventId(ID_123)
-                                                                                .seats(Set.of(TICKET_S1_DTO, TICKET_S2_DTO, TICKET_S3_DTO, TICKET_S4_DTO))
+                                                                                .seats(Set.of(TICKET_S1_DTO, TICKET_S2_DTO,
+                                                                                        TICKET_S3_DTO, TICKET_S4_DTO))
                                                                                 .build();
 
     public static final Event BETON_HOFI_CONCERT = Event.builder()

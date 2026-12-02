@@ -17,10 +17,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @Disabled
 @Profile("test")
@@ -56,7 +56,8 @@ public class EventQueryControllerIT {
     void shouldReturnEventDetails() {
         when(gatewayMock.getById(eq(_30Y_CONCERT.getId()))).thenReturn(Optional.of(_30Y_CONCERT));
 
-        ResponseEntity<EventDetailsDataDTO> response = restTemplate.getForEntity("/getEvent/" + _30Y_CONCERT.getId(), EventDetailsDataDTO.class);
+        ResponseEntity<EventDetailsDataDTO> response = restTemplate.getForEntity("/getEvent/" + _30Y_CONCERT.getId(),
+                EventDetailsDataDTO.class);
 
 
         assertNotNull(response);

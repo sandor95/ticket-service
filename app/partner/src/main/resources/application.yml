@@ -5,7 +5,7 @@ spring:
   application:
     name: PARTNER
   datasource:
-    url: ${DATABASE_CONNECTION_URL:jdbc:mysql://localhost:3306/PARTNER}
+    url: ${DATABASE_CONNECTION_URL:jdbc:mysql://localhost:3306/PARTNER?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
     username: ${DATABASE_USERNAME:PARTNER}
     password: ${DATABASE_PASSWORD:PARTNER_123}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -14,6 +14,10 @@ spring:
       ddl-auto: none
       naming:
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+
+partner:
+  api-keys:
+    TICKET-API: ${PARTNER_API_KEY_TICKET_API:local-dev-partner-key}
 
 springdoc:
   swagger-ui:
