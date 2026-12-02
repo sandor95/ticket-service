@@ -18,6 +18,7 @@ import java.util.List;
 
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
+import hu.otp.ticket.service.journal.model.JournalType;
 import hu.otp.ticket.service.main.api.common.TokenValidationService;
 import hu.otp.ticket.service.main.api.controller.EventQueryController;
 import hu.otp.ticket.service.main.api.controller.ReservationController;
@@ -145,7 +146,7 @@ class MainApiContractTest {
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
-        verify(journalService).save(any(Journal.class));
+        assertJournaledAs(JournalType.TOKEN_VALIDATION);
         verifyNoInteractions(ticketApiClient);
     }
 
@@ -188,6 +189,7 @@ class MainApiContractTest {
         verify(ticketApiClient).reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN);
         ArgumentCaptor<Journal> journal = ArgumentCaptor.forClass(Journal.class);
         verify(journalService).save(journal.capture());
+        assertEquals(JournalType.ERROR, journal.getValue().getType());
         assertTrue(journal.getValue().getContent().contains("400 BAD_REQUEST"));
         assertTrue(journal.getValue().getContent().contains("\"errorCode\": 20010"));
         assertFalse(journal.getValue().getContent().contains(USER_TOKEN));
@@ -261,7 +263,13 @@ class MainApiContractTest {
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
         ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
-        verify(journalService).save(any(Journal.class));
+        assertJournaledAs(JournalType.ERROR);
+    }
+
+    private void assertJournaledAs(JournalType expectedType) {
+        ArgumentCaptor<Journal> journal = ArgumentCaptor.forClass(Journal.class);
+        verify(journalService).save(journal.capture());
+        assertEquals(expectedType, journal.getValue().getType());
     }
 
     private static HttpClientErrorException downstreamError(HttpStatus status, String body) {

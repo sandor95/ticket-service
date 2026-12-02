@@ -40,7 +40,7 @@ public class MainApiExceptionHandler extends BaseExceptionHandler {
         log.error("Unhandled exception", exception);
         String uuid = Util.randomUuid();
         ErrorMessage errorMessage = ErrorMessage.builder().id(uuid).message("Error").build();
-        saveJournal(errorMessage.toString(), exception);
+        saveJournal(JournalType.ERROR, errorMessage.toString(), exception);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorMessage);
     }
 
@@ -49,7 +49,7 @@ public class MainApiExceptionHandler extends BaseExceptionHandler {
     public ResponseEntity<String> handleDownstreamError(RestClientResponseException exception) {
         log.warn("Downstream service answered with error status: {}", exception.getStatusCode());
         String body = exception.getResponseBodyAsString();
-        saveJournal(exception.getStatusCode() + ": " + body, exception);
+        saveJournal(JournalType.ERROR, exception.getStatusCode() + ": " + body, exception);
         return ResponseEntity.status(exception.getStatusCode())
                              .contentType(MediaType.APPLICATION_JSON)
                              .body(body);
@@ -63,14 +63,14 @@ public class MainApiExceptionHandler extends BaseExceptionHandler {
         log.warn("Token validation failed!", exception);
         Integer errorCode = TOKEN_MISSING.equals(exception.getErrorCode()) ? TOKEN_MISSING : TOKEN_INVALID;
         ErrorCodeResponseDTO body = new ErrorCodeResponseDTO(false, errorCode);
-        saveJournal(body.toString(), exception);
+        saveJournal(JournalType.TOKEN_VALIDATION, body.toString(), exception);
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
     }
 
-    private void saveJournal(String response, Exception exception) {
+    private void saveJournal(JournalType type, String response, Exception exception) {
         Journal journal = Journal.builder()
                 .application(APP_NAME)
-                .type(JournalType.TOKEN_VALIDATION)
+                .type(type)
                 .timestamp(Util.sysdate())
                 .content(createJournalContent(response, exception))
                 .build();

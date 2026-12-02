@@ -18,7 +18,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-12 | open | contract | main-api interface differs from the task description |
 | T-13 | open | contract | partner interface differs from the task description |
 | T-14 | done | nit | Events and seats are returned unsorted |
-| T-15 | open | nit | main-api journals every error as `TOKEN_VALIDATION` |
+| T-15 | done | nit | main-api journals every error as `TOKEN_VALIDATION` |
 | FEAT-01 | open | feature | Compensation after a failed payment or reservation |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
@@ -159,6 +159,8 @@ Resolution (2026-12-02): partner's `EventConverter` collected into sets, which l
 `MainApiExceptionHandler` saves unexpected errors and passed-through downstream errors with journal type `TOKEN_VALIDATION`.
 
 Done when: each journal entry carries a type that matches the event (for example a new error type), covered by tests.
+
+Resolution (2026-12-02): new `JournalType.ERROR`; main-api journals unexpected and passed-through errors as `ERROR` and token rejections as `TOKEN_VALIDATION`. The journal column stores the enum name, so no schema change.
 
 ## FEAT-01 Compensation after a failed payment or reservation
 
