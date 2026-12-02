@@ -1,7 +1,6 @@
 package hu.otp.ticket.service.ticket.api.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -18,18 +17,20 @@ import hu.otp.ticket.service.partner.client.model.EventDetailsDataDTO;
 import hu.otp.ticket.service.partner.client.model.SeatDTO;
 import hu.otp.ticket.service.ticket.api.common.CommonService;
 import hu.otp.ticket.service.ticket.api.exception.InvalidUserException;
+import hu.otp.ticket.service.ticket.api.exception.PartnerRejectedException;
 import hu.otp.ticket.service.ticket.api.exception.TicketApiExceptionHandler;
 import hu.otp.ticket.service.ticket.api.partnerquery.EventConverter;
 import hu.otp.ticket.service.ticket.api.partnerquery.EventQueryController;
 import hu.otp.ticket.service.ticket.api.partnerquery.EventQueryService;
+import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest
@@ -92,8 +93,10 @@ class PartnerEventContractTest {
     }
 
     @Test
-    void shouldReturnUnauthorizedWithoutBodyWhenUserIsInvalid() throws Exception {
-        doThrow(new InvalidUserException()).when(commonService).validateToken(USER_ID, USER_TOKEN);
+    void shouldReturnUnauthorizedWithInvalidTokenCodeWhenUserIsInvalid() throws Exception {
+        doThrow(new InvalidUserException(ReservationError.TOKEN_INVALID))
+                .when(commonService).validateToken(USER_ID, USER_TOKEN);
+        String expectedBody = ContractJson.read("unauthorized-10051.json");
 
         MockHttpServletResponse response = mockMvc.perform(get("/partner/event/all")
                                                                .header(USER_TOKEN_HEADER, USER_TOKEN)
@@ -101,9 +104,53 @@ class PartnerEventContractTest {
                                                   .andReturn().getResponse();
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
-        assertTrue(response.getContentAsString(StandardCharsets.UTF_8).isEmpty());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(commonService).validateToken(USER_ID, USER_TOKEN);
         verifyNoInteractions(eventQueryService);
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWithMissingTokenCodeWhenTokenIsMissing() throws Exception {
+        doThrow(new InvalidUserException(ReservationError.TOKEN_MISSING))
+                .when(commonService).validateToken(USER_ID, null);
+        String expectedBody = ContractJson.read("unauthorized-10050.json");
+
+        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/{id}", EVENT_ID)
+                                                               .param(USER_ID_PARAM, USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(eventQueryService);
+    }
+
+    @Test
+    void shouldReturnNotFoundWithEventErrorCodeWhenEventDoesNotExist() throws Exception {
+        when(eventQueryService.getEvent(EVENT_ID)).thenThrow(new PartnerRejectedException(ReservationError.EVENT_NOT_EXISTS));
+        String expectedBody = ContractJson.read("event-not-found.json");
+
+        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/{id}", EVENT_ID)
+                                                               .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                               .param(USER_ID_PARAM, USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldReturnServerErrorWhenPartnerRefusesTheApiKey() throws Exception {
+        when(eventQueryService.getAllEventsFromPartner())
+                .thenThrow(new PartnerRejectedException(ReservationError.PARTNER_UNAUTHORIZED));
+        String expectedBody = ContractJson.read("partner-unauthorized.json");
+
+        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/all")
+                                                               .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                               .param(USER_ID_PARAM, USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
     }
 
     private static EventDataDTO newYearsEveEvents() {

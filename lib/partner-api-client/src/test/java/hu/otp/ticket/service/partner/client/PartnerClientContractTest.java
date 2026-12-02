@@ -1,6 +1,7 @@
 package hu.otp.ticket.service.partner.client;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -32,6 +33,8 @@ class PartnerClientContractTest {
 
     private static final Path PROVIDER_CONTRACTS = Path.of("../../app/partner/src/test/resources/contract/partner");
 
+    private static final String API_KEY = "test-partner-key";
+
     @RegisterExtension
     static WireMockExtension partner = WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
 
@@ -39,7 +42,7 @@ class PartnerClientContractTest {
 
     @BeforeEach
     void setUp() {
-        ApiClient apiClient = new PartnerApiClientConfiguration().partnerApiConfigClient(partner.baseUrl());
+        ApiClient apiClient = new PartnerApiClientConfiguration().partnerApiConfigClient(partner.baseUrl(), API_KEY);
         client = new PartnerClient(apiClient);
     }
 
@@ -58,6 +61,25 @@ class PartnerClientContractTest {
         assertEquals(1716660000000L, firstEvent.getStartTimeStamp());
         assertEquals(1716760799000L, firstEvent.getEndTimeStamp());
         partner.verify(getRequestedFor(urlPathEqualTo("/getEvents")));
+    }
+
+    @Test
+    void shouldSendApiNameAndKeyOnEveryCall() throws IOException {
+        partner.stubFor(get("/getEvents").willReturn(json(200, "get-events.json")));
+        partner.stubFor(get("/getEvent/123").willReturn(json(200, "get-event-details.json")));
+        partner.stubFor(post("/reserve/event/1/seat/S2").willReturn(json(200, "reserve-success.json")));
+
+        client.getEvents();
+        client.getEvent(123L);
+        client.reserveSeat("1", "S2");
+
+        partner.verify(getRequestedFor(urlPathEqualTo("/getEvents")).withHeader("x-api-name", equalTo("TICKET-API"))
+                                                                    .withHeader("x-api-key", equalTo(API_KEY)));
+        partner.verify(getRequestedFor(urlPathEqualTo("/getEvent/123")).withHeader("x-api-name", equalTo("TICKET-API"))
+                                                                       .withHeader("x-api-key", equalTo(API_KEY)));
+        partner.verify(postRequestedFor(urlPathEqualTo("/reserve/event/1/seat/S2"))
+                               .withHeader("x-api-name", equalTo("TICKET-API"))
+                               .withHeader("x-api-key", equalTo(API_KEY)));
     }
 
     @Test

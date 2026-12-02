@@ -15,7 +15,7 @@ spring:
 
 
   datasource:
-    url: ${DATABASE_CONNECTION_URL:jdbc:mysql://localhost:3306/TICKET_DEV}
+    url: ${DATABASE_CONNECTION_URL:jdbc:mysql://localhost:3306/TICKET_DEV?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
     username: ${DATABASE_USERNAME:TICKET}
     password: ${DATABASE_PASSWORD:TICKET_123}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -37,3 +37,4 @@ core-api:
 
 partner-api:
   url: '${PARTNER_API_URL:http://localhost:8084/}'
+  api-key: ${PARTNER_API_KEY_TICKET_API:local-dev-partner-key}

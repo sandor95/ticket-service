@@ -67,24 +67,16 @@ public class ReservationController {
                 seatCode, eventId, userId, transactionId);
         String token = headers.get(X_USER_TOKEN);
         commonService.validateToken(userId, token);
-        ReservationDTO reservationDTO = buildInternalDTO(userId, cardId, eventId, seatCode, transactionId, token);
+        ReservationDTO reservationDTO = ReservationDTO.builder()
+                                                      .userId(userId).cardId(cardId)
+                                                      .eventId(eventId).seatCode(seatCode)
+                                                      .transactionId(transactionId).token(token)
+                                                      .build();
         reservationService.checkSeatAvailable(reservationDTO);
         Reservation reservation = reservationService.reserve(reservationDTO);
         ReservationResponseDTO response = buildReservationResponse(reservation, reservationDTO);
         saveJournal(reservationDTO);
         return response;
-    }
-
-    private ReservationDTO buildInternalDTO(Long userId, String cardId, Long eventId, String seatCode,
-                                            String transactionId, String token) {
-        return ReservationDTO.builder()
-                            .userId(userId)
-                            .cardId(cardId)
-                            .eventId(eventId)
-                            .seatCode(seatCode)
-                            .transactionId(transactionId)
-                            .token(token)
-                            .build();
     }
 
     private ReservationResponseDTO buildReservationResponse(Reservation reservation, ReservationDTO dto) {

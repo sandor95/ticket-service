@@ -2,6 +2,7 @@ package hu.otp.ticket.service.ticket.api.contract;
 
 import static hu.otp.ticket.service.Const.BUDAPEST_ZONE_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -29,14 +30,15 @@ import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationExcepti
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
 import hu.otp.ticket.service.util.Util;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest
@@ -83,20 +85,8 @@ class ReservationContractTest {
 
     @Test
     void shouldReturnReservationDetailsWhenSeatIsReserved() throws Exception {
-        doAnswer(invocation -> {
-            ReservationDTO dto = invocation.getArgument(0);
-            dto.setEventName(EVENT_NAME);
-            dto.setStartTime(EVENT_START);
-            return null;
-        }).when(reservationService).checkSeatAvailable(any(ReservationDTO.class));
-        Reservation reservation = Reservation.builder()
-                                             .eventId(EVENT_ID)
-                                             .seatCode(SEAT_CODE)
-                                             .userId(USER_ID)
-                                             .transactionId(TRANSACTION_ID)
-                                             .status("NEW")
-                                             .build();
-        when(reservationService.reserve(any(ReservationDTO.class))).thenReturn(reservation);
+        stubSeatCheckFillingEventDetails();
+        stubReserveReturningNewReservation();
         String expectedBody = ContractJson.read("reserve-success.json");
 
         MockHttpServletResponse response = performReservation();
@@ -106,7 +96,29 @@ class ReservationContractTest {
         verify(commonService).validateToken(USER_ID, USER_TOKEN);
         verify(reservationService).checkSeatAvailable(any(ReservationDTO.class));
         verify(reservationService).reserve(any(ReservationDTO.class));
-        verify(journalService).save(any(Journal.class));
+        ArgumentCaptor<Journal> journal = ArgumentCaptor.forClass(Journal.class);
+        verify(journalService).save(journal.capture());
+        assertFalse(journal.getValue().getContent().contains(USER_TOKEN));
+    }
+
+    private void stubSeatCheckFillingEventDetails() throws Exception {
+        doAnswer(invocation -> {
+            ReservationDTO dto = invocation.getArgument(0);
+            dto.setEventName(EVENT_NAME);
+            dto.setStartTime(EVENT_START);
+            return null;
+        }).when(reservationService).checkSeatAvailable(any(ReservationDTO.class));
+    }
+
+    private void stubReserveReturningNewReservation() throws Exception {
+        Reservation reservation = Reservation.builder()
+                                             .eventId(EVENT_ID)
+                                             .seatCode(SEAT_CODE)
+                                             .userId(USER_ID)
+                                             .transactionId(TRANSACTION_ID)
+                                             .status("NEW")
+                                             .build();
+        when(reservationService.reserve(any(ReservationDTO.class))).thenReturn(reservation);
     }
 
     @Test
@@ -125,17 +137,67 @@ class ReservationContractTest {
     }
 
     @Test
-    void shouldReturnServerErrorWhenUserIsInvalid() throws Exception {
-        // characterizes current behavior, known defect: invalid user answers 500 here, 401 on the event endpoints
-        doThrow(new InvalidUserException()).when(commonService).validateToken(USER_ID, USER_TOKEN);
+    void shouldReturnUnauthorizedWithInvalidTokenCodeWhenUserIsInvalid() throws Exception {
+        doThrow(new InvalidUserException(ReservationError.TOKEN_INVALID))
+                .when(commonService).validateToken(USER_ID, USER_TOKEN);
+        String expectedBody = ContractJson.read("reserve-unauthorized-10051.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        verify(commonService).validateToken(USER_ID, USER_TOKEN);
+        verifyNoInteractions(reservationService, journalService);
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWithMissingTokenCodeWhenTokenIsMissing() throws Exception {
+        doThrow(new InvalidUserException(ReservationError.TOKEN_MISSING))
+                .when(commonService).validateToken(USER_ID, USER_TOKEN);
+        String expectedBody = ContractJson.read("reserve-unauthorized-10050.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWhenCoreRejectsTheTokenAtPayment() throws Exception {
+        doThrow(new ReservationException(ReservationError.TOKEN_INVALID, TRANSACTION_ID))
+                .when(reservationService).reserve(any(ReservationDTO.class));
+        String expectedBody = ContractJson.read("reserve-unauthorized-at-payment.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(journalService);
+    }
+
+    @Test
+    void shouldReturnServerErrorWithUnknownCodeWhenPartnerRefusesTheApiKey() throws Exception {
+        doThrow(new ReservationException(ReservationError.PARTNER_UNAUTHORIZED, TRANSACTION_ID))
+                .when(reservationService).checkSeatAvailable(any(ReservationDTO.class));
+        String expectedBody = ContractJson.read("reserve-partner-unauthorized.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(journalService);
+    }
+
+    @Test
+    void shouldReturnServerErrorWhenAnUnexpectedErrorOccurs() throws Exception {
+        doThrow(new IllegalStateException("unexpected")).when(reservationService).checkSeatAvailable(any(ReservationDTO.class));
         String expectedBody = ContractJson.read("server-error.json");
 
         MockHttpServletResponse response = performReservation();
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
         ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
-        verify(commonService).validateToken(USER_ID, USER_TOKEN);
-        verifyNoInteractions(reservationService, journalService);
+        verifyNoInteractions(journalService);
     }
 
     private MockHttpServletResponse performReservation() throws Exception {

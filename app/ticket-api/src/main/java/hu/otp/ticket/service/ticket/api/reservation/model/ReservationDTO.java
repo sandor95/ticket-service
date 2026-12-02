@@ -33,5 +33,6 @@ public class ReservationDTO {
 
     private Long reservationId;
 
+    @ToString.Exclude
     private String token;
 }
