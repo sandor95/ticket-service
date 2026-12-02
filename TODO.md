@@ -12,7 +12,13 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-06 | done | minor | Checkstyle and Enforcer rules weaker than intended |
 | T-07 | done | minor | MySQL Dockerfile ignores its build arguments |
 | T-08 | done | nit | README inaccuracies |
-| T-09 | open | minor | ticket-api never answers 20404 when the partner is unreachable |
+| T-09 | done | minor | ticket-api never answers 20404 when the partner is unreachable |
+| T-10 | open | minor | A card of another user reaches the client as 20999 instead of 10100 |
+| T-11 | open | minor | `endTime` of the reservation response is always null |
+| T-12 | open | contract | main-api interface differs from the task description |
+| T-13 | open | contract | partner interface differs from the task description |
+| T-14 | open | nit | Events and seats are returned unsorted |
+| T-15 | open | nit | main-api journals every error as `TOKEN_VALIDATION` |
 | FEAT-01 | open | feature | Compensation after a failed payment or reservation |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
@@ -110,6 +116,44 @@ The task description requires error code 20404 ("A külső rendszer nem elérhet
 
 Done when: a partner I/O failure (connection refused, timeout) answers 20404 on the event and reservation endpoints, with an agreed HTTP status (503 recommended), covered by a client or contract test.
 
+Resolution (2026-12-02): connection failures, timeouts and partner 5xx answers map to 20404 with HTTP 503 on every partner-backed endpoint; main-api passes it through. The partner client uses a 10 s connect and a 30 s read timeout (configurable). Residual risk: a read timeout or 5xx on `/reserve` leaves the outcome unknown; the seat may be reserved at the partner (FEAT-01).
+
+## T-10 Card of another user reaches the client as 20999
+
+Smoke test of 2026-12-02: reserving with a card that belongs to another user answers 400 with 20999 (unknown error). `ReservationError.getErrorFromCoreApiError` maps 10100, 10103, 10104, 10105 and 10106 to `UNKNOWN_ERROR`, while 10101 and 10102 pass through. The task description defines 10100 ("Ez a bankkártya nem ehhez a felhasználóhoz tartozik").
+
+Done when: 10100 reaches the client like 10101, covered by a mapping and a contract test.
+
+## T-11 `endTime` of the reservation response is always null
+
+Smoke test of 2026-12-02: the successful reservation response of ticket-api and main-api carries `startTime` but `endTime: null`; `ReservationResponseDTO.endTime` is never filled.
+
+Done when: `endTime` holds the event's end time, or the field is removed from the response with the product owner's approval; contract files updated.
+
+## T-12 main-api interface differs from the task description
+
+The task description defines `GET /getEvents`, `GET /getEvent` (EventId), `POST /pay` (EventId, SeatId, CardId), the header `User-Token` and a reservation answer with `success` and a generated `reservationId`. main-api offers `GET /events/all`, `GET /events/{id}/details`, `POST /reservation` with a mandatory `userid` query parameter, the header `x-user-token`, and answers with a UUID `transactionId`, `eventName`, `seatCode`, `startTime`, `endTime`. This is a one-way door for every caller.
+
+Done when: the product owner decides to either align the interface (new contract, ADR) or document the deviation in the AsciiDoc documentation.
+
+## T-13 partner interface differs from the task description
+
+The task description serves the sample JSON files: timestamps as strings in seconds (`"startTimeStamp": "1577836800"`), `GET /getEvent` with an EventId parameter, `POST /reserve` with EventId and SeatId parameters. partner answers timestamps as numbers in milliseconds and takes the ids as path segments (`/getEvent/{id}`, `/reserve/event/{eventId}/seat/{seatId}`). ticket-api is the only caller.
+
+Done when: the product owner decides to align or to document the deviation; contract files and the generated partner client follow the decision.
+
+## T-14 Events and seats are returned unsorted
+
+Smoke test of 2026-12-02: the event list and the seat list come in database order (for example S4, S8, S6, ...); the samples of the task description are sorted by id.
+
+Done when: events are sorted by id (or start time) and seats by their number, covered by tests.
+
+## T-15 main-api journals every error as `TOKEN_VALIDATION`
+
+`MainApiExceptionHandler` saves unexpected errors and passed-through downstream errors with journal type `TOKEN_VALIDATION`.
+
+Done when: each journal entry carries a type that matches the event (for example a new error type), covered by tests.
+
 ## FEAT-01 Compensation after a failed payment or reservation
 
 Decided on 2026-12-02 to handle as a feature of its own, not as part of T-04.
@@ -120,6 +164,7 @@ Today `ticket-api` reserves the seat at the partner first (committed there), the
 - Payment succeeded but storing the reservation failed: the money is debited and the seat taken, without a ticket record; the caller gets 500.
 - The partner reservation id is not stored, so an orphan reservation cannot even be found.
 - A retry with the same transaction id hits the unique transaction id and does not return the original result.
+- Observed in the smoke test of 2026-12-02: after a rejected payment (card of another user, insufficient funds) the seat stays reserved at the partner for good; every later attempt on that seat answers 20010.
 
 Starting points from the analysis: a `PENDING` reservation persisted before the remote calls, a partner cancel and a core refund (both idempotent, keyed by reservation id and transaction id), a status query for unknown outcomes, and a reconciler for failed compensations. This changes three service contracts (a one-way door) and needs an ADR before implementation.
 
