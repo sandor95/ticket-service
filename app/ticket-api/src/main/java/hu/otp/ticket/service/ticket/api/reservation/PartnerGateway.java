@@ -9,14 +9,13 @@ import hu.otp.ticket.service.ticket.api.common.PartnerErrorMapper;
 import hu.otp.ticket.service.ticket.api.partnerquery.EventConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 
 @Slf4j
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Component
 public class PartnerGateway {

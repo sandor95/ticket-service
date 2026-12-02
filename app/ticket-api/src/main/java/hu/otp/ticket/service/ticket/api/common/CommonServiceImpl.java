@@ -12,11 +12,10 @@ import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.util.Util;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Slf4j
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @Service
 public class CommonServiceImpl implements CommonService {
 

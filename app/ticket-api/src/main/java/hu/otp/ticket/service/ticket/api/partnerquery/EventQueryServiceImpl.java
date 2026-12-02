@@ -6,11 +6,10 @@ import hu.otp.ticket.service.partner.client.model.EventDetailsDataDTO;
 import hu.otp.ticket.service.ticket.api.common.PartnerErrorMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @Slf4j
 @Service
 public class EventQueryServiceImpl implements EventQueryService {

@@ -13,11 +13,10 @@ import hu.otp.ticket.service.util.Util;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 
-@RequiredArgsConstructor(onConstructor = @__(@Autowired), access = AccessLevel.PACKAGE)
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 @Component("tokenBusinessValidator")
 class UserTokenBusinessValidator implements UserTokenValidator {
 
