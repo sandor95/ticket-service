@@ -137,6 +137,20 @@ class ReservationContractTest {
     }
 
     @Test
+    void shouldReturnBadRequestWithErrorCodeWhenCardBelongsToAnotherUser() throws Exception {
+        doThrow(new ReservationException(ReservationError.CARD_NOT_OWNED, TRANSACTION_ID))
+                .when(reservationService).reserve(any(ReservationDTO.class));
+        String expectedBody = ContractJson.read("reserve-rejected-card-not-owned.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        verify(reservationService).reserve(any(ReservationDTO.class));
+        verifyNoInteractions(journalService);
+    }
+
+    @Test
     void shouldReturnServiceUnavailableWithErrorCodeWhenPartnerIsNotAvailable() throws Exception {
         doThrow(new ReservationException(ReservationError.PARTNER_NOT_AVAILABLE, TRANSACTION_ID))
                 .when(reservationService).checkSeatAvailable(any(ReservationDTO.class));

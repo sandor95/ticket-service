@@ -11,7 +11,7 @@ class ReservationErrorTest {
 
     @ParameterizedTest
     @CsvSource({"10050,TOKEN_MISSING", "10051,TOKEN_INVALID", "10101,CARD_LIMIT", "10102,CARD_EXPIRED",
-        "10100,UNKNOWN_ERROR", "10103,UNKNOWN_ERROR", "10104,UNKNOWN_ERROR", "10105,UNKNOWN_ERROR", "99999,UNKNOWN_ERROR"})
+        "10100,CARD_NOT_OWNED", "10103,UNKNOWN_ERROR", "10104,UNKNOWN_ERROR", "10105,UNKNOWN_ERROR", "99999,UNKNOWN_ERROR"})
     void shouldMapTheCoreApiErrorCode(int coreCode, ReservationError expected) {
         assertEquals(expected, ReservationError.getErrorFromCoreApiError(coreCode));
     }

@@ -14,6 +14,7 @@ public enum ReservationError {
     SEAT_RESERVED(20010, HttpStatus.BAD_REQUEST),
     EVENT_STARTED(20011, HttpStatus.BAD_REQUEST),
     PARTNER_NOT_AVAILABLE(20404, HttpStatus.SERVICE_UNAVAILABLE),
+    CARD_NOT_OWNED(10100, HttpStatus.BAD_REQUEST),
     CARD_LIMIT(10101, HttpStatus.BAD_REQUEST),
     CARD_EXPIRED(10102, HttpStatus.BAD_REQUEST),
     TOKEN_MISSING(10050, HttpStatus.UNAUTHORIZED),
@@ -26,7 +27,8 @@ public enum ReservationError {
     public final HttpStatus status;
 
     private static final Map<ReservationError, Set<Integer>> CORE_API_ERRORS_MAPPING = Map.of(
-            ReservationError.UNKNOWN_ERROR, Set.of(10100, 10103, 10104, 10105, 10106),
+            ReservationError.UNKNOWN_ERROR, Set.of(10103, 10104, 10105, 10106),
+            ReservationError.CARD_NOT_OWNED, Set.of(10100),
             ReservationError.CARD_LIMIT, Set.of(10101),
             ReservationError.CARD_EXPIRED, Set.of(10102),
             ReservationError.TOKEN_MISSING, Set.of(10050),

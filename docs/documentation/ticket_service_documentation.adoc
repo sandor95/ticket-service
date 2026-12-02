@@ -60,7 +60,7 @@ A hibakódok a hívási láncon végig eljutnak a kliensig: a core-api és a par
 |Hiányzó felhasználói token |401 |10050
 |Lejárt vagy értelmezhetetlen token |401 |10051
 |Hibás fizetési paraméter a core-api `/pay` hívásban (hiányzó adat, 1-nél kisebb összeg) |400 |10104 (a ticket-api 20999-re fordítja)
-|Fedezethiány, lejárt kártya |400 |10101, 10102
+|A kártya nem a felhasználóé, fedezethiány, lejárt kártya |400 |10100, 10101, 10102
 |Nem létező esemény (esemény részletei) |404 |20001
 |Foglalás elutasítva (esemény, szék, foglalt szék, elkezdődött esemény) |400 |20001, 20002, 20010, 20011
 |Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz) |503 |20404

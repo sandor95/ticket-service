@@ -377,6 +377,7 @@ class ReservationServiceImplTest {
         return Stream.of(
                 Arguments.of(HttpStatus.UNAUTHORIZED, "{\"success\":false,\"errorCode\":10050}", ReservationError.TOKEN_MISSING),
                 Arguments.of(HttpStatus.UNAUTHORIZED, "{\"success\":false,\"errorCode\":10051}", ReservationError.TOKEN_INVALID),
+                Arguments.of(HttpStatus.BAD_REQUEST, "{\"success\":false,\"errorCode\":10100}", ReservationError.CARD_NOT_OWNED),
                 Arguments.of(HttpStatus.BAD_REQUEST, "{\"success\":false,\"errorCode\":10101}", ReservationError.CARD_LIMIT),
                 Arguments.of(HttpStatus.BAD_REQUEST, "{\"success\":false,\"errorCode\":10102}", ReservationError.CARD_EXPIRED),
                 Arguments.of(HttpStatus.BAD_REQUEST, "{\"success\":false,\"errorCode\":10104}", ReservationError.UNKNOWN_ERROR),

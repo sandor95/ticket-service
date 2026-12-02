@@ -13,7 +13,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-07 | done | minor | MySQL Dockerfile ignores its build arguments |
 | T-08 | done | nit | README inaccuracies |
 | T-09 | done | minor | ticket-api never answers 20404 when the partner is unreachable |
-| T-10 | open | minor | A card of another user reaches the client as 20999 instead of 10100 |
+| T-10 | done | minor | A card of another user reaches the client as 20999 instead of 10100 |
 | T-11 | open | minor | `endTime` of the reservation response is always null |
 | T-12 | open | contract | main-api interface differs from the task description |
 | T-13 | open | contract | partner interface differs from the task description |
@@ -123,6 +123,8 @@ Resolution (2026-12-02): connection failures, timeouts and partner 5xx answers m
 Smoke test of 2026-12-02: reserving with a card that belongs to another user answers 400 with 20999 (unknown error). `ReservationError.getErrorFromCoreApiError` maps 10100, 10103, 10104, 10105 and 10106 to `UNKNOWN_ERROR`, while 10101 and 10102 pass through. The task description defines 10100 ("Ez a bankkártya nem ehhez a felhasználóhoz tartozik").
 
 Done when: 10100 reaches the client like 10101, covered by a mapping and a contract test.
+
+Resolution (2026-12-02): new `ReservationError.CARD_NOT_OWNED` (10100, HTTP 400); 10103, 10104, 10105 and 10106 still map to 20999.
 
 ## T-11 `endTime` of the reservation response is always null
 
