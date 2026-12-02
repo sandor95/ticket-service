@@ -7,9 +7,6 @@ import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/**
- * Configured callers of the partner API: the caller name mapped to its API key.
- */
 @ConfigurationProperties(prefix = "partner")
 public record PartnerProperties(Map<String, String> apiKeys) {
 
@@ -17,9 +14,6 @@ public record PartnerProperties(Map<String, String> apiKeys) {
         apiKeys = apiKeys == null ? Map.of() : Map.copyOf(apiKeys);
     }
 
-    /**
-     * Tells whether the key is the configured key of the named caller; the comparison takes constant time.
-     */
     public boolean accepts(String name, String key) {
         if (name == null || key == null) {
             return false;

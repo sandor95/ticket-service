@@ -15,9 +15,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
- * Authenticates the caller by the headers {@code x-api-name} and {@code x-api-key}; the key is never logged.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor(onConstructor = @__(@Autowired))

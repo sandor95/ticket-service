@@ -19,7 +19,6 @@ public enum ReservationError {
     TOKEN_MISSING(10050, HttpStatus.UNAUTHORIZED),
     TOKEN_INVALID(10051, HttpStatus.UNAUTHORIZED),
     UNKNOWN_ERROR(20999, HttpStatus.BAD_REQUEST),
-    /** The partner refused the API key of ticket-api: a configuration error, not the caller's fault. */
     PARTNER_UNAUTHORIZED(20999, HttpStatus.INTERNAL_SERVER_ERROR);
 
     public final Integer errorCode;
@@ -52,7 +51,6 @@ public enum ReservationError {
                 .orElse(UNKNOWN_ERROR);
     }
 
-    /** The partner error code (90001, 90002, 90010, 90090) as the ticket-api error, UNKNOWN_ERROR for any other. */
     public static ReservationError getErrorFromPartnerError(Integer partnerErrorCode) {
         if (partnerErrorCode == null) {
             return UNKNOWN_ERROR;
@@ -60,7 +58,6 @@ public enum ReservationError {
         return PARTNER_ERRORS_MAPPING.getOrDefault(partnerErrorCode, UNKNOWN_ERROR);
     }
 
-    /** A missing token (10050) is TOKEN_MISSING, every other rejection is TOKEN_INVALID. */
     public static ReservationError getTokenError(Integer tokenErrorCode) {
         return TOKEN_MISSING.errorCode.equals(tokenErrorCode) ? TOKEN_MISSING : TOKEN_INVALID;
     }

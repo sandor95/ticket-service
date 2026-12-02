@@ -347,12 +347,12 @@
         <module name="ParameterNumber">
             <property name="max" value="4"/>
             <property name="ignoreOverriddenMethods" value="true"/>
-            <!-- An endpoint's parameters are dictated by its HTTP contract (path, query, headers) -->
+            <!-- NOTE: an endpoint's parameters are dictated by its HTTP contract (path, query, headers) -->
             <property name="ignoreAnnotatedBy"
                       value="GetMapping, PostMapping, PutMapping, DeleteMapping, PatchMapping, RequestMapping"/>
             <property name="tokens" value="METHOD_DEF"/>
         </module>
-        <!-- Nesting depth at most 3: max counts the levels below the outermost statement -->
+        <!-- NOTE: nesting depth at most 3; max counts the levels below the outermost statement -->
         <module name="NestedIfDepth">
             <property name="max" value="2"/>
         </module>

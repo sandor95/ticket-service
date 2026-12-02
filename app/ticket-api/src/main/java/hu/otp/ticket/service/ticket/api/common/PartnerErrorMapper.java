@@ -12,11 +12,6 @@ import org.springframework.web.client.HttpClientErrorException;
 @Component
 public class PartnerErrorMapper {
 
-    /**
-     * Maps a 4xx answer of the partner to a ticket-api error: 401 is a configuration error of the API key,
-     * the partner error codes map through {@link ReservationError#getErrorFromPartnerError(Integer)}.
-     * An answer without a known error code stays as it is and ends as a server error.
-     */
     public RuntimeException translate(HttpClientErrorException exception) {
         if (exception.getStatusCode().isSameCodeAs(HttpStatus.UNAUTHORIZED)) {
             return new PartnerRejectedException(PARTNER_UNAUTHORIZED);

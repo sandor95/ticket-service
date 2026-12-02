@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @Slf4j
-// a lower value wins: this advice must answer before the generic advice (priority 5) of the partner package
+// NOTE: a lower value wins; this advice must answer before the generic advice (priority 5) of the partner package
 @Priority(1)
 @RestControllerAdvice(basePackages = "hu.otp.partner.reservation")
 public class ReservationExceptionHandler {

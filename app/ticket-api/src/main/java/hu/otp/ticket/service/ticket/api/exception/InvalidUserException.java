@@ -8,6 +8,5 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class InvalidUserException extends RuntimeException {
 
-    /** TOKEN_MISSING or TOKEN_INVALID. */
     private final ReservationError error;
 }

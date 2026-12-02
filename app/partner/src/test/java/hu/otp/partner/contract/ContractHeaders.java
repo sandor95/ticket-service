@@ -8,7 +8,6 @@ final class ContractHeaders {
 
     static final String KEY_HEADER = "x-api-key";
 
-    // as configured in src/test/resources/application.yml
     static final String CALLER = "TICKET-API";
 
     static final String KEY = "test-partner-key";
