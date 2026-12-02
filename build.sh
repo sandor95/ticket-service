@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: ./build.sh [--online] [--java-home DIR] [Maven goals and options]
+Usage: ./build.sh [--online] [--java-home DIR] [--maven-repo DIR] [Maven goals and options]
 
 Without goals the build runs "clean verify": compile, Checkstyle, unit tests with JaCoCo,
 integration tests (Testcontainers, needs Docker) and the documentation.
@@ -14,6 +14,8 @@ Options:
   --online          allow downloads (default: offline, -o)
   --java-home DIR   JDK to build with (default: $TS_JAVA_HOME, then $JAVA_HOME); its major
                     version must equal <repo.java.version> of pom.xml
+  --maven-repo DIR  local Maven repository (default: $TS_MAVEN_REPO, then the Maven default
+                    ~/.m2/repository)
   -h, --help        show this help
 
 Examples:
@@ -31,11 +33,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 offline=(-o)
 java_home="${TS_JAVA_HOME:-${JAVA_HOME:-}}"
+maven_repo="${TS_MAVEN_REPO:-}"
 while (($# > 0)); do
     case "$1" in
         --online) offline=(); shift ;;
         --java-home) [[ $# -ge 2 ]] || { echo "build.sh: --java-home needs a directory" >&2; exit 2; }
                      java_home="$2"; shift 2 ;;
+        --maven-repo) [[ $# -ge 2 ]] || { echo "build.sh: --maven-repo needs a directory" >&2; exit 2; }
+                      maven_repo="$2"; shift 2 ;;
         -h | --help) usage; exit 0 ;;
         *) break ;;
     esac
@@ -83,5 +88,10 @@ if [[ -t 1 ]]; then
     color=(-Dstyle.color=always)
 fi
 
-echo "build.sh: Java $version at $JAVA_HOME: ./mvnw -B ${color[*]} ${offline[*]} $*"
-exec ./mvnw -B "${color[@]}" "${offline[@]}" "$@"
+repo=()
+if [[ -n "$maven_repo" ]]; then
+    repo=("-Dmaven.repo.local=$maven_repo")
+fi
+
+echo "build.sh: Java $version at $JAVA_HOME: ./mvnw -B ${color[*]} ${offline[*]} ${repo[*]} $*"
+exec ./mvnw -B "${color[@]}" "${offline[@]}" "${repo[@]}" "$@"

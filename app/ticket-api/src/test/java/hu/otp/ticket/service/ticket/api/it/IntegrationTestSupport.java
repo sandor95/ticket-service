@@ -48,7 +48,8 @@ abstract class IntegrationTestSupport {
     @DynamicPropertySource
     static void infrastructure(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url",
-                     () -> "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/TICKET_DEV");
+                     () -> "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/TICKET_DEV"
+                             + "?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true");
         registry.add("spring.datasource.username", () -> "TICKET");
         registry.add("spring.datasource.password", () -> "TICKET_123");
         registry.add("spring.rabbitmq.host", RABBIT::getHost);

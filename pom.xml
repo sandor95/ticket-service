@@ -118,6 +118,7 @@
                         <configuration>
                             <rules>
                                 <dependencyConvergence/>
+                                <requireNoRepositories/>
                             </rules>
                         </configuration>
                     </execution>
@@ -139,6 +140,7 @@
                 <configuration>
                     <configLocation>checkstyle.xml</configLocation>
                     <inputEncoding>${repo.encoding}</inputEncoding>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
                 </configuration>
                 <executions>
                     <execution>

@@ -248,7 +248,7 @@
         </module>
         <module name="AbbreviationAsWordInName">
             <property name="allowedAbbreviationLength" value="0"/>
-            <property name="allowedAbbreviations" value="DAO,DTO,MQ"/>
+            <property name="allowedAbbreviations" value="DAO,DTO,MQ,IT"/>
             <property name="tokens"
                       value="CLASS_DEF, INTERFACE_DEF, ENUM_DEF, ANNOTATION_DEF,
                       ANNOTATION_FIELD_DEF, METHOD_DEF, PATTERN_VARIABLE_DEF, RECORD_DEF, RECORD_COMPONENT_DEF"/>
@@ -343,6 +343,24 @@
             <property name="tokens" value="METHOD_DEF, CTOR_DEF"/>
             <property name="countEmpty" value="false"/>
             <message key="maxLen.method" value="Method length exceeds 20 rows."/>
+        </module>
+        <module name="ParameterNumber">
+            <property name="max" value="4"/>
+            <property name="ignoreOverriddenMethods" value="true"/>
+            <!-- NOTE: an endpoint's parameters are dictated by its HTTP contract (path, query, headers) -->
+            <property name="ignoreAnnotatedBy"
+                      value="GetMapping, PostMapping, PutMapping, DeleteMapping, PatchMapping, RequestMapping"/>
+            <property name="tokens" value="METHOD_DEF"/>
+        </module>
+        <!-- NOTE: nesting depth at most 3; max counts the levels below the outermost statement -->
+        <module name="NestedIfDepth">
+            <property name="max" value="2"/>
+        </module>
+        <module name="NestedForDepth">
+            <property name="max" value="2"/>
+        </module>
+        <module name="NestedTryDepth">
+            <property name="max" value="2"/>
         </module>
     </module>
 </module>

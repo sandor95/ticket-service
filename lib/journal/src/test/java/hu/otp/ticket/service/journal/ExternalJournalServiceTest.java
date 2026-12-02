@@ -86,7 +86,8 @@ class ExternalJournalServiceTest {
                 .content("my string content")
                 .build();
 
-        doThrow(RuntimeException.class).when(rabbitTemplate).convertAndSend(anyString(), anyString(), rabbitMessageCaptor.capture());
+        doThrow(RuntimeException.class).when(rabbitTemplate)
+                .convertAndSend(anyString(), anyString(), rabbitMessageCaptor.capture());
 
         journalService.save(journal);
 

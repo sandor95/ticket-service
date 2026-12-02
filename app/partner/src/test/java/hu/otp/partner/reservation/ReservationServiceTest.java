@@ -105,7 +105,8 @@ class ReservationServiceTest {
         when(ticketGateway.isReservationIdAlreadyExists(any())).thenReturn(true).thenReturn(true).thenReturn(false);
 
         try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
-            utilities.when(Util::nextReservationId).thenReturn(reservedId1).thenReturn(reservedId2).thenReturn(expectedReservationId);
+            utilities.when(Util::nextReservationId)
+                    .thenReturn(reservedId1).thenReturn(reservedId2).thenReturn(expectedReservationId);
             utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
 
             // when
@@ -115,6 +116,10 @@ class ReservationServiceTest {
             assertEquals(expectedReservationId, actualReservationId);
         }
 
+        verifyTicketSavedAfterRetries(reservedId1, reservedId2, expectedReservationId);
+    }
+
+    private void verifyTicketSavedAfterRetries(Long reservedId1, Long reservedId2, Long expectedReservationId) {
         verify(eventGateway, times(1)).getById(eq(EVENT_ID));
         verify(ticketGateway, times(1)).getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE));
         verify(ticketGateway, times(1)).isReservationIdAlreadyExists(eq(reservedId1));
@@ -135,7 +140,8 @@ class ReservationServiceTest {
             utilities.when(Util::sysdate).thenReturn(AFTER_EVENT_TIME);
 
             // when
-            ReservationException exception = assertThrows(ReservationException.class, () -> service.reserveSeat(EVENT_ID, seatCode));
+            ReservationException exception = assertThrows(ReservationException.class,
+                    () -> service.reserveSeat(EVENT_ID, seatCode));
             assertEquals(EVENT_ALREADY_FINISHED, exception.getReservationError());
         }
 
@@ -152,7 +158,8 @@ class ReservationServiceTest {
         when(eventGateway.getById(eq(EVENT_ID))).thenReturn(Optional.empty());
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> service.reserveSeat(EVENT_ID, seatCode));
+        ReservationException exception = assertThrows(ReservationException.class,
+                    () -> service.reserveSeat(EVENT_ID, seatCode));
         assertEquals(INVALID_EVENT_ID, exception.getReservationError());
 
         // then
@@ -172,7 +179,8 @@ class ReservationServiceTest {
             utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
 
             // when
-            ReservationException exception = assertThrows(ReservationException.class, () -> service.reserveSeat(EVENT_ID, seatCode));
+            ReservationException exception = assertThrows(ReservationException.class,
+                    () -> service.reserveSeat(EVENT_ID, seatCode));
             assertEquals(INVALID_SEAT_ID, exception.getReservationError());
         }
 
@@ -194,7 +202,8 @@ class ReservationServiceTest {
             utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
 
             // when
-            ReservationException exception = assertThrows(ReservationException.class, () -> service.reserveSeat(EVENT_ID, seatCode));
+            ReservationException exception = assertThrows(ReservationException.class,
+                    () -> service.reserveSeat(EVENT_ID, seatCode));
             assertEquals(SEAT_RESERVED, exception.getReservationError());
         }
 

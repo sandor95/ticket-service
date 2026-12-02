@@ -5,12 +5,17 @@ import static hu.otp.partner.knownobject.Tickets.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import hu.otp.partner.common.model.Event;
+import hu.otp.partner.common.model.Seat;
+import hu.otp.partner.common.model.Ticket;
 import hu.otp.partner.query.model.EventDTO;
 import hu.otp.partner.query.model.EventDataDTO;
 import hu.otp.partner.query.model.EventDetailsDataDTO;
 import hu.otp.partner.query.model.SeatDTO;
+import hu.otp.ticket.service.model.Currency;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -61,6 +66,34 @@ class EventConverterTest {
         assertEquals(TICKET_S2_DTO, seat2);
         assertEquals(TICKET_S3_DTO, seat3);
         assertEquals(TICKET_S4_DTO, seat4);
+    }
+
+    @Test
+    void shouldSortEventsByIdWhenConvertingTheEventList() {
+        EventDataDTO eventListDTO = converter.convertToEventListDTO(List.of(BETON_HOFI_CONCERT, _30Y_CONCERT));
+
+        List<Long> eventIds = eventListDTO.getData().stream().map(EventDTO::eventId).toList();
+        assertEquals(List.of(_30Y_CONCERT.getId(), BETON_HOFI_CONCERT.getId()), eventIds);
+    }
+
+    @Test
+    void shouldSortSeatsByPrefixAndNumberWhenConvertingEventDetails() {
+        Event event = Event.builder().id(1L).tickets(tickets("S10", "S2", "VIP", "S1", "S", "B3")).build();
+
+        EventDetailsDataDTO detailsListDTO = converter.convertToEventDetailsListDTO(event);
+
+        List<String> seatCodes = detailsListDTO.getData().seats().stream().map(SeatDTO::id).toList();
+        assertEquals(List.of("B3", "S", "S1", "S2", "S10", "VIP"), seatCodes);
+    }
+
+    private static Set<Ticket> tickets(String... seatCodes) {
+        return Set.of(seatCodes).stream()
+                  .map(code -> Ticket.builder()
+                                     .price(1)
+                                     .currency(Currency.HUF)
+                                     .seat(Seat.builder().seatCode(code).build())
+                                     .build())
+                  .collect(Collectors.toSet());
     }
 
     @Test

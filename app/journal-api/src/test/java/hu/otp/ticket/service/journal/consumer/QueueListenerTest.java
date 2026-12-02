@@ -8,9 +8,9 @@ import static org.mockito.Mockito.*;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
-import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

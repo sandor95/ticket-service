@@ -5,12 +5,11 @@ import hu.otp.ticket.service.journal.model.JournalDbModel;
 import hu.otp.ticket.service.journal.persistentlayer.JournalRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @Service
 public class JournalServiceImpl implements JournalService {
 

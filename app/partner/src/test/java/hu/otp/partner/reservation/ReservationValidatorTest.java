@@ -16,7 +16,7 @@ class ReservationValidatorTest {
 
     final ReservationValidator validator = new ReservationValidator();
 
-    public static Stream<Arguments> validEventAndSeatIDs() {
+    public static Stream<Arguments> validEventAndSeatIds() {
         return Stream.of(
                 Arguments.of("12", "S21"),
                 Arguments.of("1", "2"),
@@ -25,7 +25,7 @@ class ReservationValidatorTest {
         );
     }
 
-    public static Stream<Arguments> invalidLongIDs() {
+    public static Stream<Arguments> invalidLongIds() {
         return Stream.of(
                 Arguments.of("-1"),
                 Arguments.of("this is not an ID"),
@@ -37,22 +37,24 @@ class ReservationValidatorTest {
     }
 
     @ParameterizedTest
-    @MethodSource("validEventAndSeatIDs")
-    void shouldPassWithValidIDs(String eventId, String seatId) {
+    @MethodSource("validEventAndSeatIds")
+    void shouldPassWithValidIds(String eventId, String seatId) {
         assertDoesNotThrow(() -> validator.validateRequestParameters(eventId, seatId));
     }
 
     @ParameterizedTest
-    @MethodSource("invalidLongIDs")
+    @MethodSource("invalidLongIds")
     void shouldThrowExceptionWhenEventIdIsInvalid(String eventId) {
-        ReservationException exception = assertThrows(ReservationException.class, () -> validator.validateRequestParameters(eventId, "1"));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> validator.validateRequestParameters(eventId, "1"));
         assertEquals(INVALID_EVENT_ID, exception.getReservationError());
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     void shouldThrowExceptionWhenSeatIdIsInvalid(String seatId) {
-        ReservationException exception = assertThrows(ReservationException.class, () -> validator.validateRequestParameters("1", seatId));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> validator.validateRequestParameters("1", seatId));
         assertEquals(INVALID_SEAT_ID, exception.getReservationError());
     }
 }

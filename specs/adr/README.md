@@ -13,6 +13,7 @@
 | ADR | Title | Status |
 |---|---|---|
 | [0007](0007-upgrade-to-spring-boot-4-1-and-java-25.md) | Upgrade to Spring Boot 4.1 and Java 25 | accepted |
+| [0008](0008-keep-the-implemented-api-instead-of-the-task-description.md) | Keep the implemented API instead of the task description's | accepted |
 
 ## 3. Template
 

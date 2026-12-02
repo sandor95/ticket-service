@@ -7,7 +7,8 @@ import static org.mockito.Mockito.*;
 
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
-import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -62,7 +63,6 @@ class PaymentServiceImplTest {
         Payment expectedPayment = createPayment(USER_ID, CARD_ID, 2_000L, true);
         User user = expectedPayment.getUser();
         BankCard bankCard = expectedPayment.getCard();
-        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
 
         when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID))).thenReturn(Optional.of(user));
         when(lockService.lock(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID))).thenReturn(LOCK);
@@ -75,6 +75,11 @@ class PaymentServiceImplTest {
         assertNotNull(actualPayment);
         assertEquals(10_000L, bankCard.getAmount());
 
+        verifyPaymentPersisted(user, bankCard);
+    }
+
+    private void verifyPaymentPersisted(User user, BankCard bankCard) {
+        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
         verify(userGateway, times(1)).getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID));
         verify(paymentRepository, times(1)).save(paymentCaptor.capture());
         verify(bankCardGateway, times(1)).save(eq(bankCard));
@@ -88,8 +93,39 @@ class PaymentServiceImplTest {
         assertEquals(user, savedPayment.getUser());
         assertEquals(bankCard, savedPayment.getCard());
         assertEquals(PAYMENT_TRANSACTION_ID, savedPayment.getPaymentTransactionId());
-        long sysdateDiff = ChronoUnit.SECONDS.between(SYSDATE, savedPayment.getTransactionTime());
-        assertTrue(sysdateDiff < 2);
+        assertEquals(LOCK.getCreatedAt(), savedPayment.getTransactionTime());
+    }
+
+    @Test
+    void shouldPayWhenAmountEqualsCardBalance() throws PaymentException {
+        Payment payment = createPayment(USER_ID, CARD_ID, CARD_AMOUNT, true);
+        BankCard bankCard = payment.getCard();
+        stubSuccessfulPayment(payment);
+
+        paymentService.pay(payment);
+
+        assertEquals(0L, bankCard.getAmount());
+        verifyPaymentPersisted(payment.getUser(), bankCard);
+    }
+
+    @Test
+    void shouldChargeTheRequestedCardWhenUserHasSeveralCards() throws PaymentException {
+        Payment payment = createPayment(USER_ID, CARD_ID, 2_000L, true);
+        BankCard otherCard = BankCard.builder().cardId("otherCard").amount(CARD_AMOUNT).currency(Currency.HUF).build();
+        Set<BankCard> cards = new LinkedHashSet<>(List.of(otherCard, payment.getCard()));
+        payment.getUser().setCards(cards);
+        stubSuccessfulPayment(payment);
+
+        paymentService.pay(payment);
+
+        assertEquals(10_000L, payment.getCard().getAmount());
+        assertEquals(CARD_AMOUNT, otherCard.getAmount());
+    }
+
+    private void stubSuccessfulPayment(Payment payment) {
+        when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID))).thenReturn(Optional.of(payment.getUser()));
+        when(lockService.lock(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID))).thenReturn(LOCK);
+        when(paymentRepository.save(any())).thenReturn(payment);
     }
 
     @Test

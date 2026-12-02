@@ -14,17 +14,21 @@ import hu.otp.partner.exception.NoEntityFoundException;
 import hu.otp.partner.query.EventConverter;
 import hu.otp.partner.query.EventQueryController;
 import hu.otp.partner.query.EventQueryService;
+import hu.otp.partner.security.ApiKeyFilter;
+import hu.otp.partner.security.PartnerProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = EventQueryController.class)
-@Import(EventConverter.class)
+@EnableConfigurationProperties(PartnerProperties.class)
+@Import({EventConverter.class, ApiKeyFilter.class})
 class EventQueryContractTest {
 
     private static final Long UNKNOWN_EVENT_ID = 999L;
@@ -40,7 +44,8 @@ class EventQueryContractTest {
         when(queryService.getAllEvents()).thenReturn(List.of(_30Y_CONCERT, BETON_HOFI_CONCERT));
         String expectedBody = ContractJson.read("get-events.json");
 
-        MockHttpServletResponse response = mockMvc.perform(get("/getEvents")).andReturn().getResponse();
+        MockHttpServletResponse response = mockMvc.perform(get("/getEvents").headers(ContractHeaders.valid()))
+                                                  .andReturn().getResponse();
 
         assertEquals(HttpStatus.OK.value(), response.getStatus());
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
@@ -52,7 +57,8 @@ class EventQueryContractTest {
         when(queryService.getById(_30Y_CONCERT.getId())).thenReturn(_30Y_CONCERT);
         String expectedBody = ContractJson.read("get-event-details.json");
 
-        MockHttpServletResponse response = mockMvc.perform(get("/getEvent/{id}", _30Y_CONCERT.getId()))
+        MockHttpServletResponse response = mockMvc.perform(get("/getEvent/{id}", _30Y_CONCERT.getId())
+                                                          .headers(ContractHeaders.valid()))
                                                   .andReturn().getResponse();
 
         assertEquals(HttpStatus.OK.value(), response.getStatus());
@@ -61,16 +67,16 @@ class EventQueryContractTest {
     }
 
     @Test
-    void shouldReturnServerErrorWhenEventDoesNotExist() throws Exception {
-        // characterizes current behavior, known defect: unknown event answers 500 instead of error code 90001
+    void shouldReturnNotFoundWhenEventDoesNotExist() throws Exception {
         when(queryService.getById(UNKNOWN_EVENT_ID)).thenThrow(new NoEntityFoundException("No event found"));
-        String expectedBody = ContractJson.read("server-error.json");
+        String expectedBody = ContractJson.read("get-event-not-found.json");
 
-        MockHttpServletResponse response = mockMvc.perform(get("/getEvent/{id}", UNKNOWN_EVENT_ID))
+        MockHttpServletResponse response = mockMvc.perform(get("/getEvent/{id}", UNKNOWN_EVENT_ID)
+                                                          .headers(ContractHeaders.valid()))
                                                   .andReturn().getResponse();
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
-        ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(queryService).getById(UNKNOWN_EVENT_ID);
     }
 }

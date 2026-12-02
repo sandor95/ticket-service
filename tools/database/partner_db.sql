@@ -39,12 +39,13 @@ ALTER TABLE TICKET
 
 -- DATA SEEDING
 
+-- Event times are relative to the initialization: all lie in the future except the first one, which stays in the past
 INSERT INTO EVENT (TITLE, LOCATION, START_TIME, END_TIME)
-VALUES ('Szilveszteri zártkörű rendezvény', 'Greenwich', FROM_UNIXTIME(1577836800), FROM_UNIXTIME(1577844000)),
-       ('Májusi mulatság', 'Budapest', FROM_UNIXTIME(1588334400), FROM_UNIXTIME(1588348800)),
-       ('Necc party', 'Debrecen', FROM_UNIXTIME(1607731200), FROM_UNIXTIME(1607817599)),
-       ('Esti Kornél - Itt maradtam a Budapest Parkban', 'Budapest', FROM_UNIXTIME(1715270400), FROM_UNIXTIME(1715277600)),
-       ('Bagossy Brothers Company', 'Szeged', FROM_UNIXTIME(1714834800), FROM_UNIXTIME(1714845600));
+VALUES ('Szilveszteri zártkörű rendezvény', 'Greenwich', NOW() - INTERVAL 30 DAY, NOW() - INTERVAL 30 DAY + INTERVAL 2 HOUR),
+       ('Májusi mulatság', 'Budapest', NOW() + INTERVAL 7 DAY, NOW() + INTERVAL 7 DAY + INTERVAL 4 HOUR),
+       ('Necc party', 'Debrecen', NOW() + INTERVAL 14 DAY, NOW() + INTERVAL 14 DAY + INTERVAL 86399 SECOND),
+       ('Esti Kornél - Itt maradtam a Budapest Parkban', 'Budapest', NOW() + INTERVAL 21 DAY, NOW() + INTERVAL 21 DAY + INTERVAL 2 HOUR),
+       ('Bagossy Brothers Company', 'Szeged', NOW() + INTERVAL 28 DAY, NOW() + INTERVAL 28 DAY + INTERVAL 3 HOUR);
 
 INSERT INTO SEAT (SEAT_CODE)
 VALUES ('S1'),

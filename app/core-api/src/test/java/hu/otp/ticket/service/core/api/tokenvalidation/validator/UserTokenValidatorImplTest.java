@@ -15,13 +15,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class UserTokenValidatorImplTest {
 
-    private static final String VALID_DECODED_TOKEN = "dGVzenQuY2VjaWxpYUBvdHBtb2JpbC5jb20mMzAwMCZFNjg1NjA4NzJCREIyREYyRkZFN0FEQzA5MTc1NTM3OA==";
+    private static final String VALID_DECODED_TOKEN =
+            "dGVzenQuY2VjaWxpYUBvdHBtb2JpbC5jb20mMzAwMCZFNjg1NjA4NzJC"
+            + "REIyREYyRkZFN0FEQzA5MTc1NTM3OA==";
 
     private static final String VALID_ENCODED_TOKEN = "teszt.cecilia@otpmobil.com&3000&E68560872BDB2DF2FFE7ADC091755378";
 
@@ -58,26 +61,40 @@ class UserTokenValidatorImplTest {
     @ParameterizedTest
     @NullSource
     @CsvSource("-12")
-    void shouldThrowExceptionWhenUserIdIsInvalid(Long userId) {
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> underTest.validate(userId, VALID_DECODED_TOKEN, null));
-        assertTrue(exception.getMessage().startsWith("Invalid user ID:"));
+    void shouldThrowExpiredOrInvalidWhenUserIdIsInvalid(Long userId) {
+        TokenException exception = assertThrows(TokenException.class,
+                () -> underTest.validate(userId, VALID_DECODED_TOKEN, null));
+        assertEquals(EXPIRED_OR_INVALID, exception.getTokenError());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not base64 at all!", "dGVzdA=", "%%%%"})
+    void shouldThrowExpiredOrInvalidWhenTokenIsNotBase64(String garbage) {
+        TokenException exception = assertThrows(TokenException.class,
+                () -> underTest.validate(VALID_USER_ID, garbage, null));
+        assertEquals(EXPIRED_OR_INVALID, exception.getTokenError());
+        verifyNoInteractions(formalValidator, businessValidator);
     }
 
     @Test
     void shouldThrowExceptionWhenFormalValidationFails() throws TokenException {
         String invalidToken = "base64Powa==";
-        doThrow(new TokenException(EXPIRED_OR_INVALID)).when(formalValidator).validate(eq(VALID_USER_ID), eq(invalidToken), any());
+        doThrow(new TokenException(EXPIRED_OR_INVALID))
+                .when(formalValidator).validate(eq(VALID_USER_ID), eq(invalidToken), any());
 
-        TokenException exception = assertThrows(TokenException.class, () -> underTest.validate(VALID_USER_ID, invalidToken, null));
+        TokenException exception = assertThrows(TokenException.class,
+                () -> underTest.validate(VALID_USER_ID, invalidToken, null));
         assertEquals(EXPIRED_OR_INVALID, exception.getTokenError());
     }
 
     @Test
     void shouldThrowExceptionWhenBusinessValidationFails() throws TokenException {
         String invalidToken = "base64Powa==";
-        doThrow(new TokenException(EXPIRED_OR_INVALID)).when(businessValidator).validate(eq(VALID_USER_ID), eq(invalidToken), any());
+        doThrow(new TokenException(EXPIRED_OR_INVALID))
+                .when(businessValidator).validate(eq(VALID_USER_ID), eq(invalidToken), any());
 
-        TokenException exception = assertThrows(TokenException.class, () -> underTest.validate(VALID_USER_ID, invalidToken, null));
+        TokenException exception = assertThrows(TokenException.class,
+                () -> underTest.validate(VALID_USER_ID, invalidToken, null));
         assertEquals(EXPIRED_OR_INVALID, exception.getTokenError());
     }
 }

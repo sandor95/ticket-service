@@ -13,6 +13,8 @@ import hu.otp.ticket.service.coreapi.client.CoreApiClient;
 import hu.otp.ticket.service.partner.client.model.EventDTO;
 import hu.otp.ticket.service.partner.client.model.EventDetailsDTO;
 import hu.otp.ticket.service.partner.client.model.SeatDTO;
+import hu.otp.ticket.service.ticket.api.common.RemoteErrorCode;
+import hu.otp.ticket.service.ticket.api.exception.PartnerRejectedException;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationLock;
 import hu.otp.ticket.service.ticket.api.persistentlayer.ReservationGateway;
@@ -23,13 +25,13 @@ import hu.otp.ticket.service.util.Util;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 
 @Slf4j
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @Service
 public class ReservationServiceImpl implements ReservationService {
 
@@ -44,10 +46,14 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void checkSeatAvailable(ReservationDTO dto) throws ReservationException {
         log.debug("Checking {} seat is available for event: {}", dto.getSeatCode(), dto.getEventId());
-        checkEvent(dto);
-        EventDetailsDTO eventDetails = partnerGateway.getEvent(dto.getEventId())
-                                .orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, dto.getTransactionId()));
-        checkSeatAvailable(eventDetails, dto);
+        try {
+            checkEvent(dto);
+            EventDetailsDTO eventDetails = partnerGateway.getEvent(dto.getEventId())
+                                    .orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, dto.getTransactionId()));
+            checkSeatAvailable(eventDetails, dto);
+        } catch (PartnerRejectedException ex) {
+            throw new ReservationException(ex.getError(), dto.getTransactionId());
+        }
     }
 
     private void checkSeatAvailable(EventDetailsDTO eventDetails, ReservationDTO dto) throws ReservationException {
@@ -86,6 +92,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
         dto.setEventName(eventDTO.getTitle());
         dto.setStartTime(eventStart);
+        dto.setEndTime(eventDTO.getEndTimeStamp() == null ? null : Util.parseFromUtc(eventDTO.getEndTimeStamp()));
     }
 
     @Override
@@ -109,7 +116,7 @@ public class ReservationServiceImpl implements ReservationService {
     private void payViaCoreApi(ReservationDTO dto) throws ReservationException {
         log.debug("Calling core-api to pay reservation...");
         PaymentRequestDTO request = buildPaymentRequest(dto);
-        PaymentResponseDTO response = coreApiClient.pay(request, dto.getToken());
+        PaymentResponseDTO response = pay(request, dto);
         if (response == null || !Boolean.TRUE.equals(response.getSuccess()) || response.getErrorCode() != null) {
             log.warn("Payment failure, response: {}", response);
             Integer coreApiErrorCode = response != null ? response.getErrorCode() : null;
@@ -117,6 +124,16 @@ public class ReservationServiceImpl implements ReservationService {
             throw new ReservationException(ticketApiError, dto.getTransactionId());
         }
         log.info("Successful payment for seat reservation with transactionId: {}", dto.getTransactionId());
+    }
+
+    private PaymentResponseDTO pay(PaymentRequestDTO request, ReservationDTO dto) throws ReservationException {
+        try {
+            return coreApiClient.pay(request, dto.getToken());
+        } catch (HttpClientErrorException ex) {
+            Integer coreApiErrorCode = RemoteErrorCode.read(ex);
+            log.warn("Payment rejected by core-api, status: {}, error code: {}", ex.getStatusCode(), coreApiErrorCode);
+            throw new ReservationException(getErrorFromCoreApiError(coreApiErrorCode), dto.getTransactionId());
+        }
     }
 
     private static PaymentRequestDTO buildPaymentRequest(ReservationDTO dto) {
@@ -131,7 +148,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     private void reserveViaPartnerApi(ReservationDTO dto) throws ReservationException {
         log.debug("Calling Partner to reserve seat...");
-        Long reservationId = partnerGateway.reserve(dto.getEventId().toString(), dto.getSeatCode());
+        Long reservationId;
+        try {
+            reservationId = partnerGateway.reserve(dto.getEventId().toString(), dto.getSeatCode());
+        } catch (PartnerRejectedException ex) {
+            throw new ReservationException(ex.getError(), dto.getTransactionId());
+        }
         if (reservationId == null) {
             throw new ReservationException(UNKNOWN_ERROR, dto.getTransactionId());
         }

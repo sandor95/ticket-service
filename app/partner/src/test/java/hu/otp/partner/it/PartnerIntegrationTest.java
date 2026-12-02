@@ -41,10 +41,14 @@ abstract class PartnerIntegrationTest {
 
     @DynamicPropertySource
     static void infrastructure(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url",
-                     () -> "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/PARTNER");
+        registry.add("spring.datasource.url", () -> jdbcUrl("PARTNER"));
         registry.add("spring.datasource.username", () -> "PARTNER");
         registry.add("spring.datasource.password", () -> "PARTNER_123");
+    }
+
+    private static String jdbcUrl(String database) {
+        return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/" + database
+               + "?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
     }
 
     private static void initializeSchemas() {

@@ -10,11 +10,10 @@ import hu.otp.ticket.service.core.api.payment.model.PaymentResponseDTO;
 import hu.otp.ticket.service.core.api.persistentlayer.BankCardGateway;
 import hu.otp.ticket.service.core.api.persistentlayer.UserGateway;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @Component
 public class PaymentConverter {
 

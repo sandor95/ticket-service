@@ -24,11 +24,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 @Slf4j
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @RestController
 public class ReservationController {
 
@@ -67,24 +66,16 @@ public class ReservationController {
                 seatCode, eventId, userId, transactionId);
         String token = headers.get(X_USER_TOKEN);
         commonService.validateToken(userId, token);
-        ReservationDTO reservationDTO = buildInternalDTO(userId, cardId, eventId, seatCode, transactionId, token);
+        ReservationDTO reservationDTO = ReservationDTO.builder()
+                                                      .userId(userId).cardId(cardId)
+                                                      .eventId(eventId).seatCode(seatCode)
+                                                      .transactionId(transactionId).token(token)
+                                                      .build();
         reservationService.checkSeatAvailable(reservationDTO);
         Reservation reservation = reservationService.reserve(reservationDTO);
         ReservationResponseDTO response = buildReservationResponse(reservation, reservationDTO);
         saveJournal(reservationDTO);
         return response;
-    }
-
-    private ReservationDTO buildInternalDTO(Long userId, String cardId, Long eventId, String seatCode,
-                                            String transactionId, String token) {
-        return ReservationDTO.builder()
-                            .userId(userId)
-                            .cardId(cardId)
-                            .eventId(eventId)
-                            .seatCode(seatCode)
-                            .transactionId(transactionId)
-                            .token(token)
-                            .build();
     }
 
     private ReservationResponseDTO buildReservationResponse(Reservation reservation, ReservationDTO dto) {
@@ -93,6 +84,7 @@ public class ReservationController {
                                     .seatCode(reservation.getSeatCode())
                                     .transactionId(reservation.getTransactionId())
                                     .startTime(dto.getStartTime())
+                                    .endTime(dto.getEndTime())
                                     .success(true)
                                     .build();
     }

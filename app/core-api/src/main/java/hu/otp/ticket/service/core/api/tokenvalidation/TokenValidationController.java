@@ -18,10 +18,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/token")
 public class TokenValidationController {
@@ -43,23 +42,23 @@ public class TokenValidationController {
     public TokenValidationResultDTO validate(@RequestHeader Map<String, String> headers, @PathVariable Long userId) {
         String token = headers.get(X_USER_TOKEN);
         TokenValidationResultDTO validationResultDTO = validationService.validate(userId, token);
-        saveJournal(userId, token, validationResultDTO);
+        saveJournal(userId, validationResultDTO);
         return validationResultDTO;
     }
 
-    private void saveJournal(Long userId, String token, TokenValidationResultDTO validationResultDTO) {
+    private void saveJournal(Long userId, TokenValidationResultDTO validationResultDTO) {
         Journal journal = Journal.builder()
                                 .user(userId.toString())
                                 .application(APP_NAME)
                                 .type(JournalType.TOKEN_VALIDATION)
                                 .timestamp(Util.sysdate())
-                                .content(createJournalContent(token, validationResultDTO))
+                                .content(createJournalContent(userId, validationResultDTO))
                                 .build();
         journalService.save(journal);
     }
 
-    private String createJournalContent(String token, TokenValidationResultDTO validationResultDTO) {
-        return "Token validation requested with token: [" + token + "]\n"
-                .concat("Result: ").concat(validationResultDTO.toString());
+    private String createJournalContent(Long userId, TokenValidationResultDTO validationResultDTO) {
+        return "Token validation requested for user: [" + userId + "]\n"
+                + "Result: " + validationResultDTO;
     }
 }

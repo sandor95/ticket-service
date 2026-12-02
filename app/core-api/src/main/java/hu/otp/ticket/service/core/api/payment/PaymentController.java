@@ -57,7 +57,9 @@ public class PaymentController {
 
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Successful payment", useReturnTypeSchema = true),
-        @ApiResponse(responseCode = "400", description = "Payment failed, details in response body",
+        @ApiResponse(responseCode = "400", description = "Invalid parameters or payment failed, details in response body",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)),
+        @ApiResponse(responseCode = "401", description = "User token is missing, expired or invalid",
                 content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)),
         @ApiResponse(responseCode = "500", description = "Technical error occurred, details in response body",
                 content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE))
@@ -81,10 +83,17 @@ public class PaymentController {
     }
 
     private void validateParameters(PaymentRequestDTO requestDTO) throws PaymentException {
-        if (requestDTO == null || requestDTO.userId() == null
-            || isBlank(requestDTO.cardId()) || isBlank(requestDTO.paymentTransactionId())) {
-            throw new PaymentException(PaymentError.INVALID_PARAMETERS);
+        if (hasInvalidParameter(requestDTO)) {
+            throw new PaymentException(PaymentError.INVALID_PARAMETERS, requestDTO.paymentTransactionId());
         }
+    }
+
+    private boolean hasInvalidParameter(PaymentRequestDTO requestDTO) {
+        return requestDTO.userId() == null
+               || isBlank(requestDTO.cardId())
+               || requestDTO.amount() == null || requestDTO.amount() < 1
+               || requestDTO.currency() == null
+               || isBlank(requestDTO.paymentTransactionId());
     }
 
     private void saveJournal(PaymentResponseDTO paymentResponseDTO) {

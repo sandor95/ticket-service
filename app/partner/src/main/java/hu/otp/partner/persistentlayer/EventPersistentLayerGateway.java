@@ -6,11 +6,10 @@ import java.util.Optional;
 import hu.otp.partner.common.model.Event;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 
-@RequiredArgsConstructor(onConstructor = @__(@Autowired))
+@RequiredArgsConstructor
 @Component
 public class EventPersistentLayerGateway {
 

@@ -1,4 +1,4 @@
 {
-  "message": "Wrong credentials [10051]",
-  "id": "any"
+  "success": false,
+  "errorCode": 10051
 }

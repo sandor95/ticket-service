@@ -23,6 +23,8 @@ public class ReservationDTO {
 
     private ZonedDateTime startTime;
 
+    private ZonedDateTime endTime;
+
     private String seatCode;
 
     private Long amount;
@@ -33,5 +35,6 @@ public class ReservationDTO {
 
     private Long reservationId;
 
+    @ToString.Exclude
     private String token;
 }

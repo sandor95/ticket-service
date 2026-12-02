@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -16,6 +17,7 @@ import hu.otp.ticket.service.coreapi.client.CoreApiClient;
 import hu.otp.ticket.service.partner.client.model.EventDTO;
 import hu.otp.ticket.service.partner.client.model.EventDetailsDTO;
 import hu.otp.ticket.service.partner.client.model.SeatDTO;
+import hu.otp.ticket.service.ticket.api.exception.PartnerRejectedException;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationLock;
 import hu.otp.ticket.service.ticket.api.persistentlayer.ReservationGateway;
@@ -33,6 +35,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceImplTest {
@@ -75,6 +80,23 @@ class ReservationServiceImplTest {
     }
 
     @Test
+    void shouldLeaveEndTimeEmptyWhenEventHasNoEndTime() throws ReservationException {
+        // given
+        ReservationDTO reservationDTO = createReservationDTO(null, null);
+        EventDTO eventDTO = createEventDTO();
+        eventDTO.setEndTimeStamp(null);
+        when(partnerGateway.getAllEvents()).thenReturn(Optional.of(List.of(eventDTO)));
+        when(partnerGateway.getEvent(eq(EVENT_ID))).thenReturn(Optional.of(createEventDetails(false)));
+
+        // when
+        reservationService.checkSeatAvailable(reservationDTO);
+
+        // then
+        assertNotNull(reservationDTO.getStartTime());
+        assertNull(reservationDTO.getEndTime());
+    }
+
+    @Test
     void shouldDoNothingWhenSeatIsNotReserved() throws ReservationException {
         // given
         String expectedEventTitle = "event title";
@@ -82,7 +104,6 @@ class ReservationServiceImplTest {
         EventDTO eventDTO = createEventDTO();
         eventDTO.setTitle(expectedEventTitle);
         EventDetailsDTO eventDetails = createEventDetails(false);
-        ZonedDateTime expectedStarTime = Util.parseFromUtc(eventDTO.getStartTimeStamp());
         when(partnerGateway.getAllEvents()).thenReturn(Optional.of(List.of(eventDTO)));
         when(partnerGateway.getEvent(eq(EVENT_ID))).thenReturn(Optional.of(eventDetails));
 
@@ -93,7 +114,9 @@ class ReservationServiceImplTest {
         assertEquals(PRICE, reservationDTO.getAmount());
         assertEquals(CURRENCY, reservationDTO.getCurrency());
         assertEquals(expectedEventTitle, reservationDTO.getEventName());
+        ZonedDateTime expectedStarTime = Util.parseFromUtc(eventDTO.getStartTimeStamp());
         assertEquals(expectedStarTime, reservationDTO.getStartTime());
+        assertEquals(Util.parseFromUtc(eventDTO.getEndTimeStamp()), reservationDTO.getEndTime());
         verify(partnerGateway, times(1)).getAllEvents();
         verify(partnerGateway, times(1)).getEvent(eq(EVENT_ID));
         verifyNoMoreInteractions(partnerGateway);
@@ -108,7 +131,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.getEvent(eq(EVENT_ID))).thenReturn(Optional.of(eventDetails));
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
 
         // then
         assertEquals(ReservationError.SEAT_RESERVED, exception.getReservationError());
@@ -128,7 +152,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.getEvent(eq(EVENT_ID))).thenReturn(Optional.of(eventDetails));
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
 
         // then
         assertEquals(ReservationError.SEAT_NOT_EXISTS, exception.getReservationError());
@@ -148,7 +173,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.getEvent(eq(EVENT_ID))).thenReturn(Optional.of(eventDetails));
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
 
         // then
         assertEquals(ReservationError.SEAT_NOT_EXISTS, exception.getReservationError());
@@ -168,7 +194,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.getEvent(eq(EVENT_ID))).thenReturn(Optional.of(eventDetails));
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
 
         // then
         assertEquals(ReservationError.SEAT_NOT_EXISTS, exception.getReservationError());
@@ -186,7 +213,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.getEvent(eq(EVENT_ID))).thenReturn(Optional.empty());
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
 
         // then
         assertEquals(ReservationError.EVENT_NOT_EXISTS, exception.getReservationError());
@@ -204,7 +232,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.getAllEvents()).thenReturn(Optional.of(List.of(eventDTO)));
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
 
         // then
         assertEquals(ReservationError.EVENT_STARTED, exception.getReservationError());
@@ -222,7 +251,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.getAllEvents()).thenReturn(Optional.of(List.of(eventDTO)));
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
 
         // then
         assertEquals(ReservationError.EVENT_NOT_EXISTS, exception.getReservationError());
@@ -237,7 +267,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.getAllEvents()).thenReturn(Optional.empty());
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
 
         // then
         assertEquals(ReservationError.EVENT_NOT_EXISTS, exception.getReservationError());
@@ -249,7 +280,6 @@ class ReservationServiceImplTest {
     @Test
     void shouldReturnWithReservationDetailsAfterSuccessfulSeatReservation() throws ReservationException {
         // given
-        ArgumentCaptor<PaymentRequestDTO> paymentCaptor = ArgumentCaptor.forClass(PaymentRequestDTO.class);
         ReservationLock lock = new ReservationLock();
         when(lockService.lock(EVENT_ID, USER_ID, TRANSACTION_ID)).thenReturn(lock);
 
@@ -267,6 +297,11 @@ class ReservationServiceImplTest {
         // then
         assertNotNull(result);
         assertEquals(RESERVATION_ID, reservationDTO.getReservationId());
+        verifyReservationCompleted(lock);
+    }
+
+    private void verifyReservationCompleted(ReservationLock lock) {
+        ArgumentCaptor<PaymentRequestDTO> paymentCaptor = ArgumentCaptor.forClass(PaymentRequestDTO.class);
         verify(lockService, times(1)).lock(EVENT_ID, USER_ID, TRANSACTION_ID);
         verify(coreApiClient, times(1)).pay(paymentCaptor.capture(), eq(TOKEN));
         verify(partnerGateway, times(1)).reserve(EVENT_ID.toString(), SEAT_CODE);
@@ -295,7 +330,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.reserve(EVENT_ID.toString(), SEAT_CODE)).thenReturn(null);
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.reserve(createReservationDTO((long) PRICE, CURRENCY)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.reserve(createReservationDTO((long) PRICE, CURRENCY)));
 
         // then
         assertEquals(ReservationError.UNKNOWN_ERROR, exception.getReservationError());
@@ -320,7 +356,8 @@ class ReservationServiceImplTest {
         when(partnerGateway.reserve(EVENT_ID.toString(), SEAT_CODE)).thenReturn(RESERVATION_ID);
 
         // when
-        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.reserve(createReservationDTO((long) PRICE, CURRENCY)));
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.reserve(createReservationDTO((long) PRICE, CURRENCY)));
 
         // then
         assertEquals(ReservationError.UNKNOWN_ERROR, exception.getReservationError());
@@ -332,6 +369,91 @@ class ReservationServiceImplTest {
         verifyNoMoreInteractions(coreApiClient);
         verifyNoMoreInteractions(partnerGateway);
         verifyNoInteractions(reservationGateway);
+    }
+
+    @ParameterizedTest
+    @MethodSource("coreApiRejections")
+    void shouldMapTheErrorCodeOfTheCoreApiRejection(HttpStatus status, String body, ReservationError expectedError) {
+        // given
+        ReservationLock lock = new ReservationLock();
+        when(lockService.lock(EVENT_ID, USER_ID, TRANSACTION_ID)).thenReturn(lock);
+        when(partnerGateway.reserve(EVENT_ID.toString(), SEAT_CODE)).thenReturn(RESERVATION_ID);
+        when(coreApiClient.pay(any(PaymentRequestDTO.class), eq(TOKEN))).thenThrow(clientError(status, body));
+
+        // when
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.reserve(createReservationDTO((long) PRICE, CURRENCY)));
+
+        // then
+        assertEquals(expectedError, exception.getReservationError());
+        assertEquals(TRANSACTION_ID, exception.getTransactionId());
+        verify(lockService).unlock(lock);
+        verifyNoInteractions(reservationGateway);
+    }
+
+    public static Stream<Arguments> coreApiRejections() {
+        return Stream.of(
+                Arguments.of(HttpStatus.UNAUTHORIZED, "{\"success\":false,\"errorCode\":10050}", ReservationError.TOKEN_MISSING),
+                Arguments.of(HttpStatus.UNAUTHORIZED, "{\"success\":false,\"errorCode\":10051}", ReservationError.TOKEN_INVALID),
+                Arguments.of(HttpStatus.BAD_REQUEST, "{\"success\":false,\"errorCode\":10100}", ReservationError.CARD_NOT_OWNED),
+                Arguments.of(HttpStatus.BAD_REQUEST, "{\"success\":false,\"errorCode\":10101}", ReservationError.CARD_LIMIT),
+                Arguments.of(HttpStatus.BAD_REQUEST, "{\"success\":false,\"errorCode\":10102}", ReservationError.CARD_EXPIRED),
+                Arguments.of(HttpStatus.BAD_REQUEST, "{\"success\":false,\"errorCode\":10104}", ReservationError.UNKNOWN_ERROR),
+                Arguments.of(HttpStatus.BAD_REQUEST, "not json", ReservationError.UNKNOWN_ERROR),
+                Arguments.of(HttpStatus.BAD_REQUEST, "", ReservationError.UNKNOWN_ERROR)
+        );
+    }
+
+    @Test
+    void shouldThrowPartnerErrorWhenPartnerRejectsTheReservation() {
+        // given
+        ReservationLock lock = new ReservationLock();
+        when(lockService.lock(EVENT_ID, USER_ID, TRANSACTION_ID)).thenReturn(lock);
+        when(partnerGateway.reserve(EVENT_ID.toString(), SEAT_CODE))
+                .thenThrow(new PartnerRejectedException(ReservationError.SEAT_RESERVED));
+
+        // when
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.reserve(createReservationDTO((long) PRICE, CURRENCY)));
+
+        // then
+        assertEquals(ReservationError.SEAT_RESERVED, exception.getReservationError());
+        assertEquals(TRANSACTION_ID, exception.getTransactionId());
+        verify(lockService).unlock(lock);
+        verifyNoInteractions(coreApiClient, reservationGateway);
+    }
+
+    @Test
+    void shouldThrowPartnerErrorWhenPartnerRejectsTheEventQuery() {
+        // given
+        when(partnerGateway.getAllEvents()).thenThrow(new PartnerRejectedException(ReservationError.PARTNER_UNAUTHORIZED));
+
+        // when
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+
+        // then
+        assertEquals(ReservationError.PARTNER_UNAUTHORIZED, exception.getReservationError());
+        assertEquals(TRANSACTION_ID, exception.getTransactionId());
+    }
+
+    @Test
+    void shouldThrowEventNotExistsWhenPartnerDoesNotKnowTheEventDetails() {
+        // given
+        when(partnerGateway.getAllEvents()).thenReturn(Optional.of(List.of(createEventDTO())));
+        when(partnerGateway.getEvent(EVENT_ID)).thenThrow(new PartnerRejectedException(ReservationError.EVENT_NOT_EXISTS));
+
+        // when
+        ReservationException exception = assertThrows(ReservationException.class,
+                () -> reservationService.checkSeatAvailable(createReservationDTO(null, null)));
+
+        // then
+        assertEquals(ReservationError.EVENT_NOT_EXISTS, exception.getReservationError());
+    }
+
+    private static HttpClientErrorException clientError(HttpStatus status, String body) {
+        return HttpClientErrorException.create(status, status.getReasonPhrase(), new HttpHeaders(),
+                                               body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }
 
     private ReservationDTO createReservationDTO(Long amount, String currency) {
@@ -351,6 +473,7 @@ class ReservationServiceImplTest {
         EventDTO eventDTO = new EventDTO();
         eventDTO.setEventId(EVENT_ID);
         eventDTO.startTimeStamp(SYSDATE.plusDays(1).toInstant().toEpochMilli());
+        eventDTO.endTimeStamp(SYSDATE.plusDays(1).plusHours(2).toInstant().toEpochMilli());
         return eventDTO;
     }
 

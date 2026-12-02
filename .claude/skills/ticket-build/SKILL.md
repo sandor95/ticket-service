@@ -11,7 +11,7 @@ All Maven work in this repository goes through `scripts/build.sh`, and the build
 
 1. **Command:** choose the steps from the user's request:
    ```bash
-   bash .claude/skills/ticket-build/scripts/build.sh [--online] [--java-home DIR] <step>... [-- <extra Maven args>]
+   bash .claude/skills/ticket-build/scripts/build.sh [--online] [--java-home DIR] [--maven-repo DIR] <step>... [-- <extra Maven args>]
    ```
 2. **Release:** confirm the release with the user here, before delegating.
 3. **Delegate:** call the Agent tool with `subagent_type: general-purpose`, `model: haiku`, a description such as `ticket-build all`, and this prompt:
@@ -38,6 +38,7 @@ Options:
 
 - `--online`: allow downloads (the default is offline, `-o`); on Windows it sets `MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT` for this run only
 - `--java-home DIR`: build with this JDK instead of `JAVA_HOME`
+- `--maven-repo DIR`: local Maven repository (default: `TS_MAVEN_REPO`, then the Maven default `~/.m2/repository`); the machine's values are in `knowledge/environment/local-toolchain.md`
 
 Logs: `.build-logs/<timestamp>-<step>.log` (Git-ignored).
 

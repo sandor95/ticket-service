@@ -35,6 +35,7 @@ A gyökérben lévő `build.sh` a Maven Wrapperrel buildel, csak a projekt sajá
 
 ```bash
 export TS_JAVA_HOME=/c/java/openjdk-25.0.2   # egyszer, például a ~/.bashrc-ben; vagy --java-home
+export TS_MAVEN_REPO=/c/maven/repository2    # opcionális lokális Maven repository; vagy --maven-repo
 ./build.sh                                   # clean verify: unit és integrációs tesztek, dokumentáció
 ./build.sh --online                          # ha új függőséget kell letölteni
 ./build.sh clean verify -Pno-docker          # Docker nélkül
@@ -54,7 +55,7 @@ AI agentek a `ticket-build` skillen keresztül buildelnek (`.claude/skills/ticke
 
 ### Checkstyle
 
-A formai ellenőrzés be van kötve a maven compile fázisába, így egyetlen komponens sem fordul le helytelenül formázott forráskóddal.
+A formai ellenőrzés be van kötve a maven `validate` fázisába, így egyetlen komponens sem fordul le helytelenül formázott forráskóddal.
 
 Futtatás: `./mvnw clean checkstyle:check`
 
@@ -83,7 +84,7 @@ A projekt dokumentáció AsciiDoc formátumban íródott, melyekből az AsciiDoc
 
 Futtatása: `./mvnw clean generate-resources -pl docs`
 
-Kimenet: `target/docs/documentation/`
+Kimenet: `docs/target/docs/documentation/`
 
 
 ## Egyéb tool-ok

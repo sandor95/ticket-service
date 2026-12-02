@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# ticket-service build. Usage: build.sh [--online] [--java-home DIR] <step>... [-- <extra Maven args>]
+# ticket-service build. Usage: build.sh [--online] [--java-home DIR] [--maven-repo DIR] <step>... [-- <extra Maven args>]
 #
 # Steps: check, compile, unit, it, docs, release, all. Every step is one 'mvn clean ...' run, offline
 # unless --online is given. MAVEN_ARGS and MAVEN_OPTS of the caller are removed, so no machine
 # setting (for example a TLS trust store) reaches the build; .mvn/maven.config still applies.
 # With --online on Windows, MAVEN_OPTS is set for this run only to the Windows certificate store.
+# --maven-repo (default: TS_MAVEN_REPO, then the Maven default) selects the local repository.
 
 set -uo pipefail
 
@@ -13,14 +14,17 @@ LOG_DIR="$ROOT/.build-logs"
 OFFLINE=(-o)
 STEPS=()
 EXTRA=()
+REPO=()
+[[ -n "${TS_MAVEN_REPO:-}" ]] && REPO=("-Dmaven.repo.local=$TS_MAVEN_REPO")
 
 while (($# > 0)); do
     case "$1" in
         --online) OFFLINE=() ;;
         --java-home) export JAVA_HOME="$2"; export PATH="$2/bin:$PATH"; shift ;;
+        --maven-repo) REPO=("-Dmaven.repo.local=$2"); shift ;;
         --) shift; EXTRA=("$@"); break ;;
         check | compile | unit | it | docs | release | all) STEPS+=("$1") ;;
-        *) echo "usage: build.sh [--online] [--java-home DIR] check|compile|unit|it|docs|release|all... [-- args]" >&2; exit 2 ;;
+        *) echo "usage: build.sh [--online] [--java-home DIR] [--maven-repo DIR] check|compile|unit|it|docs|release|all... [-- args]" >&2; exit 2 ;;
     esac
     shift
 done
@@ -78,7 +82,7 @@ mkdir -p "$LOG_DIR"
 cd "$ROOT" || exit 2
 for step in "${STEPS[@]}"; do
     # shellcheck disable=SC2046 # goals_of returns several words on purpose
-    cmd=("$MVN" -B -ntp "${OFFLINE[@]}" clean $(goals_of "$step") "${EXTRA[@]}")
+    cmd=("$MVN" -B -ntp "${OFFLINE[@]}" "${REPO[@]}" clean $(goals_of "$step") "${EXTRA[@]}")
     log="$LOG_DIR/$(date +%Y%m%d-%H%M%S)-$step.log"
     echo "== $step: ${cmd[*]}"
     "${cmd[@]}" >"$log" 2>&1

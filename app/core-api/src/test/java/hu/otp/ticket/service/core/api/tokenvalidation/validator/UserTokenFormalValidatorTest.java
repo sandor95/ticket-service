@@ -49,8 +49,9 @@ class UserTokenFormalValidatorTest {
                 Arguments.of("emaildomain.com&123&4A5B6C"), // invalid email format
                 Arguments.of("email@domain.com& &4A5B6C"),  // blank user ID
                 Arguments.of("email@domain.com&NF&4A5B6C"), // invalid user ID (letter)
-                Arguments.of("email@domain.com&-21&4A5B6C"),// invalid user ID (negative number)
-                Arguments.of("email@domain.com&11111111111111111111111111111111111111111111111&4A5B6C"), // invalid user ID (value is greater than Long.MAX_VALUE)
+                Arguments.of("email@domain.com&-21&4A5B6C"), // invalid user ID (negative number)
+                // invalid user ID (value is greater than Long.MAX_VALUE)
+                Arguments.of("email@domain.com&11111111111111111111111111111111111111111111111&4A5B6C"),
                 Arguments.of("email@domain.com&123& "),     // blank device hash
                 Arguments.of("email@domain.com&123&QQ$QQ"), // invalid device hash
                 Arguments.of("email@domain.com&123&8!88#8") // invalid device hash
@@ -63,7 +64,8 @@ class UserTokenFormalValidatorTest {
                 Arguments.of(4894894984L, "developer1234@outlook.com&4894894984&4A5B6C"),
                 Arguments.of(756324234L, "support_team@company.com&756324234&4A5B6C"),
                 Arguments.of(654984186L, "webmaster789@example.net&654984186&4A5B6C"),
-                Arguments.of(21894184974L, "sOMe.exotic-suppa.cool-3mail@pro-portal.de&21894184974&1K9FSDG45435634DFSGD6FD8G4668ES4F8541GSEG4")
+                Arguments.of(21894184974L,
+                        "sOMe.exotic-suppa.cool-3mail@pro-portal.de&21894184974&1K9FSDG45435634DFSGD6FD8G4668ES4F8541GSEG4")
         );
     }
 }

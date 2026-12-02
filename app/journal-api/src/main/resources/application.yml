@@ -3,7 +3,7 @@ spring:
     name: JOURNAL-CONSUMER
 
   datasource:
-    url: ${DATABASE_CONNECTION_URL:jdbc:mysql://localhost:3306/JOURNAL_DEV}
+    url: ${DATABASE_CONNECTION_URL:jdbc:mysql://localhost:3306/JOURNAL_DEV?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
     username: ${DATABASE_USERNAME:JOURNAL}
     password: ${DATABASE_PASSWORD:JOURNAL_123}
     driver-class-name: com.mysql.cj.jdbc.Driver

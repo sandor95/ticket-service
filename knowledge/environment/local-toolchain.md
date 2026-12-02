@@ -14,7 +14,8 @@ source: checks during the Spring Boot 4.1 / Java 25 upgrade, 2026-11-26 and 2026
 | Default `java` / `JAVA_HOME` | Java 21 | not the project JDK; the build script takes the JDK from `--java-home` |
 | Other JDKs | under the user's `.jdks` | non-ASCII path; not used |
 | Maven | Maven Wrapper 3.3.4 with Maven 3.10.2 (`./mvnw`, downloaded to `~/.m2/wrapper`) | the build tool; the machine's Maven 3.6.3 is no longer used |
-| Maven settings | `.mvn/maven.config` forces `.mvn/settings.xml` (Maven Central only, local repository `C:/maven/repository2`) | the user-level settings are never read |
+| Maven settings | `.mvn/maven.config` forces `.mvn/settings.xml` (Maven Central only, no local repository path) | the user-level settings are never read |
+| Local Maven repository | `C:/maven/repository2`; the user-level `~/.m2/repository` may hold artifacts fetched through an organisation's mirror | pass `--maven-repo C:/maven/repository2` to the build scripts (or set `TS_MAVEN_REPO`) |
 | `MAVEN_ARGS`, `MAVEN_OPTS` | set on the machine with `javax.net.ssl.trustStore*` | must not reach the build; `ticket-build` removes them |
 | TLS to Maven Central | the JDK default trust store fails (PKIX) | `ticket-build --online` sets `MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT` for its own run only |
 | User home | non-ASCII path | JDK unix-domain sockets fail in the temp directory; `ticket-build` sets `-Djdk.net.unixdomain.tmpdir=C:/temp/jdk-uds` through `JAVA_TOOL_OPTIONS` |
@@ -27,8 +28,8 @@ source: checks during the Spring Boot 4.1 / Java 25 upgrade, 2026-11-26 and 2026
 All Maven work goes through the `ticket-build` skill:
 
 ```bash
-bash .claude/skills/ticket-build/scripts/build.sh --java-home C:/java/openjdk-25.0.2 all
-bash .claude/skills/ticket-build/scripts/build.sh --online --java-home C:/java/openjdk-25.0.2 compile
+bash .claude/skills/ticket-build/scripts/build.sh --java-home C:/java/openjdk-25.0.2 --maven-repo C:/maven/repository2 all
+bash .claude/skills/ticket-build/scripts/build.sh --online --java-home C:/java/openjdk-25.0.2 --maven-repo C:/maven/repository2 compile
 ```
 
 The second form is needed when new artifacts must be downloaded.

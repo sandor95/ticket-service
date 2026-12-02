@@ -21,12 +21,13 @@ public class Payment extends DatabaseEntry {
     private User user;
 
     @ManyToOne
-    @JoinColumn(name = "CARD_ID")
+    @JoinColumn(name = "CARD_ID", referencedColumnName = "CARD_ID")
     private BankCard card;
 
     @Column(name = "AMOUNT")
     private Long amount;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "CURRENCY")
     private Currency currency;
 

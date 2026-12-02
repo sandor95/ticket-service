@@ -10,7 +10,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -92,7 +91,7 @@ class TicketApiClientContractTest {
         assertEquals("tx-0001", reservation.getTransactionId());
         assertEquals("S2", reservation.getSeatCode());
         assertEquals(expectedStart.toInstant(), reservation.getStartTime().toInstant());
-        assertNull(reservation.getEndTime());
+        assertEquals(expectedStart.plusHours(2).toInstant(), reservation.getEndTime().toInstant());
         ticket.verify(postRequestedFor(urlPathMatching("/reserve/event/(@|%40)1/seat/(@|%40)S2"))
                           .withQueryParam("userid", equalTo(USER_ID.toString()))
                           .withQueryParam("cardid", equalTo("C0001")));

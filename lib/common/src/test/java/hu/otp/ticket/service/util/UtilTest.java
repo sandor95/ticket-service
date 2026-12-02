@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class UtilTest {
 
     @Test
-    void shouldGenerateRandomUUID() {
+    void shouldGenerateRandomUuid() {
         assertTrue(StringUtils.isNotBlank(Util.randomUuid()));
     }
 
