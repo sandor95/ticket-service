@@ -15,8 +15,8 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-09 | done | minor | ticket-api never answers 20404 when the partner is unreachable |
 | T-10 | done | minor | A card of another user reaches the client as 20999 instead of 10100 |
 | T-11 | done | minor | `endTime` of the reservation response is always null |
-| T-12 | open | contract | main-api interface differs from the task description |
-| T-13 | open | contract | partner interface differs from the task description |
+| T-12 | done | contract | main-api interface differs from the task description |
+| T-13 | done | contract | partner interface differs from the task description |
 | T-14 | done | nit | Events and seats are returned unsorted |
 | T-15 | done | nit | main-api journals every error as `TOKEN_VALIDATION` |
 | FEAT-01 | open | feature | Compensation after a failed payment or reservation |
@@ -140,11 +140,15 @@ The task description defines `GET /getEvents`, `GET /getEvent` (EventId), `POST 
 
 Done when: the product owner decides to either align the interface (new contract, ADR) or document the deviation in the AsciiDoc documentation.
 
+Resolution (2026-12-02): the product owner decided to keep the implemented interface; ADR-0008 records the deviation and the AsciiDoc documentation lists both.
+
 ## T-13 partner interface differs from the task description
 
 The task description serves the sample JSON files: timestamps as strings in seconds (`"startTimeStamp": "1577836800"`), `GET /getEvent` with an EventId parameter, `POST /reserve` with EventId and SeatId parameters. partner answers timestamps as numbers in milliseconds and takes the ids as path segments (`/getEvent/{id}`, `/reserve/event/{eventId}/seat/{seatId}`). ticket-api is the only caller.
 
 Done when: the product owner decides to align or to document the deviation; contract files and the generated partner client follow the decision.
+
+Resolution (2026-12-02): the product owner decided to keep the implemented interface; ADR-0008 records the deviation and the AsciiDoc documentation lists both.
 
 ## T-14 Events and seats are returned unsorted
 

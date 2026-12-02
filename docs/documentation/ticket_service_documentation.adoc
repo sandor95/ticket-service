@@ -71,6 +71,26 @@ A hibakódok a hívási láncon végig eljutnak a kliensig: a core-api és a par
 A felhasználói token soha nem kerül logba vagy naplóbejegyzésbe, csak a felhasználó azonosítója.
 
 
+=== Végpontok és eltérés a feladatkiírástól
+
+[.text-justify]
+Az interfész tudatosan tér el a feladatkiírásban vázolttól (indoklás: `specs/adr/0008-keep-the-implemented-api-instead-of-the-task-description.md`). A hibakódok a kiírás szerintiek.
+
+[cols="1,2,2"]
+|===
+|Modul |Feladatkiírás |Megvalósítás
+
+|main-api |`GET /getEvents` |`GET /events/all?userid=…`
+|main-api |`GET /getEvent` (EventId) |`GET /events/{eventId}/details?userid=…`
+|main-api |`POST /pay` (EventId, SeatId, CardId) |`POST /reservation?eventid=…&seatcode=…&userid=…&cardid=…`
+|main-api |`User-Token` header |`x-user-token` header
+|main-api |válasz: `success`, `reservationId` |válasz: `success`, `errorCode`, `transactionId`, `eventName`, `seatCode`, `startTime`, `endTime`
+|partner-api |`GET /getEvent` (EventId) |`GET /getEvent/{eventId}`
+|partner-api |`POST /reserve` (EventId, SeatId) |`POST /reserve/event/{eventId}/seat/{seatCode}`
+|partner-api |időbélyeg: szöveg, másodperc |időbélyeg: szám, ezredmásodperc
+|===
+
+
 == Technikai részletek
 
 === Technológiai alap
