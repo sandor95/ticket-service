@@ -4,7 +4,6 @@ import static hu.otp.ticket.service.Const.BUDAPEST_ZONE_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
@@ -39,7 +38,9 @@ class CorePersistenceIT extends IntegrationTestSupport {
 
     private static final String DEVICE_HASH = "F67C2BCBFCFA30FCCB36F72DCA22A817";
 
-    private static final String USER_TOKEN = "dGVzenQuYWxhZGFyQG90cG1vYmlsLmNvbSYxMDAwJkY2N0MyQkNCRkNGQTMwRkNDQjM2RjcyRENBMjJBODE3";
+    private static final String USER_TOKEN =
+            "dGVzenQuYWxhZGFyQG90cG1vYmlsLmNvbSYxMDAwJkY2N0My"
+            + "QkNCRkNGQTMwRkNDQjM2RjcyRENBMjJBODE3";
 
     private static final ZonedDateTime PAID_AT = ZonedDateTime.of(LocalDateTime.of(2026, 11, 26, 12, 30), BUDAPEST_ZONE_ID);
 
@@ -94,7 +95,7 @@ class CorePersistenceIT extends IntegrationTestSupport {
 
     @Test
     void shouldLoadCardBalanceAndExpiryWhenCardIdMatches() {
-        LocalDate expectedValidTo = LocalDate.of(2024, 8, 1);
+        LocalDate expectedValidTo = LocalDate.now(BUDAPEST_ZONE_ID).plusYears(3).withDayOfMonth(1);
 
         BankCard card = bankCardRepository.findByCardId(CARD_ID).orElseThrow();
 
@@ -104,28 +105,27 @@ class CorePersistenceIT extends IntegrationTestSupport {
     }
 
     @Test
-    void shouldStoreCurrencyOrdinalAndCardKeyWhenPaymentIsSaved() {
-        // characterizes current behavior, known defects: Payment.currency has no @Enumerated, so the ordinal is stored,
-        // and PAYMENT.CARD_ID receives the BANK_CARD primary key instead of the card identifier
+    void shouldStoreCurrencyNameAndCardIdentifierWhenPaymentIsSaved() {
         Payment payment = newPayment("it-payment-0001");
-        String expectedCardKey = String.valueOf(payment.getCard().getId());
 
         paymentRepository.saveAndFlush(payment);
 
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "select AMOUNT, CURRENCY, CARD_ID from PAYMENT where PAYMENT_TRANSACTION_ID = ?", "it-payment-0001");
         assertEquals(500, ((Number) row.get("AMOUNT")).intValue());
-        assertEquals("0", row.get("CURRENCY"));
-        assertEquals(expectedCardKey, row.get("CARD_ID"));
+        assertEquals("HUF", row.get("CURRENCY"));
+        assertEquals(CARD_ID, row.get("CARD_ID"));
     }
 
     @Test
-    void shouldFailWhenStoredPaymentIsReloaded() {
-        // characterizes current behavior, known defect: the stored ordinal character cannot be read back as the enum
+    void shouldReloadPaymentWithCurrencyAndCardWhenPaymentIsSaved() {
         Long paymentId = paymentRepository.saveAndFlush(newPayment("it-payment-0002")).getId();
         entityManager.clear();
 
-        assertThrows(ArrayIndexOutOfBoundsException.class, () -> paymentRepository.findById(paymentId));
+        Payment reloaded = paymentRepository.findById(paymentId).orElseThrow();
+
+        assertEquals(Currency.HUF, reloaded.getCurrency());
+        assertEquals(CARD_ID, reloaded.getCard().getCardId());
     }
 
     private Payment newPayment(String transactionId) {

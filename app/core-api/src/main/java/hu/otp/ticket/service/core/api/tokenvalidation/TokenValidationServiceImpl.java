@@ -26,7 +26,7 @@ public class TokenValidationServiceImpl implements TokenValidationService {
     @Override
     @Transactional(readOnly = true)
     public TokenValidationResultDTO validate(Long userId, String token) {
-        log.info("Token validation started for token: {}", token);
+        log.info("Token validation started for user: {}", userId);
         TokenValidationResultDTO result = validateToken(userId, token);
         log.info("Token validation finished with result: {}", result.result());
         return result;

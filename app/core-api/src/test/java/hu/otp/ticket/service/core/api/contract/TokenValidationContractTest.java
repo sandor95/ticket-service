@@ -1,6 +1,8 @@
 package hu.otp.ticket.service.core.api.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -15,11 +17,12 @@ import hu.otp.ticket.service.core.api.tokenvalidation.model.ValidationResult;
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = TokenValidationController.class)
@@ -31,7 +34,9 @@ class TokenValidationContractTest {
 
     private static final Long USER_ID = 1000L;
 
-    private static final String USER_TOKEN = "dGVzenQuYWxhZGFyQG90cG1vYmlsLmNvbSYxMDAwJkY2N0MyQkNCRkNGQTMwRkNDQjM2RjcyRENBMjJBODE3";
+    private static final String USER_TOKEN =
+            "dGVzenQuYWxhZGFyQG90cG1vYmlsLmNvbSYxMDAwJkY2N0My"
+            + "QkNCRkNGQTMwRkNDQjM2RjcyRENBMjJBODE3";
 
     private static final Integer EXPIRED_OR_INVALID_CODE = 10051;
 
@@ -75,5 +80,19 @@ class TokenValidationContractTest {
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(validationService).validate(USER_ID, USER_TOKEN);
         verify(journalService).save(any(Journal.class));
+    }
+
+    @Test
+    void shouldJournalOnlyUserIdWhenTokenIsValidated() throws Exception {
+        TokenValidationResultDTO validResult = TokenValidationResultDTO.builder().result(ValidationResult.SUCCESS).build();
+        when(validationService.validate(USER_ID, USER_TOKEN)).thenReturn(validResult);
+        ArgumentCaptor<Journal> journal = ArgumentCaptor.forClass(Journal.class);
+
+        mockMvc.perform(post(VALIDATE_PATH, USER_ID).header(USER_TOKEN_HEADER, USER_TOKEN));
+
+        verify(journalService).save(journal.capture());
+        assertEquals(USER_ID.toString(), journal.getValue().getUser());
+        assertFalse(journal.getValue().getContent().contains(USER_TOKEN));
+        assertTrue(journal.getValue().getContent().contains(USER_ID.toString()));
     }
 }

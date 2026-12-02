@@ -54,16 +54,20 @@ class PaymentLockServiceImplTest {
 
             // then
             assertEquals(mockedLockObject, persistedLockObject);
-            verify(lockRepository, times(1)).save(lockCaptor.capture());
-            verifyNoMoreInteractions(lockRepository);
-
-            assertEquals(1, lockCaptor.getAllValues().size());
-            PaymentLock actualLock = lockCaptor.getValue();
-            assertEquals(USER_ID, actualLock.getUserId());
-            assertEquals(CARD_ID, actualLock.getCardId());
-            assertEquals(PAYMENT_TRANSACTION_ID, actualLock.getTransactionId());
-            assertEquals(SYSDATE, actualLock.getCreatedAt());
+            verifyLockSavedOnce();
         }
+    }
+
+    private void verifyLockSavedOnce() {
+        verify(lockRepository, times(1)).save(lockCaptor.capture());
+        verifyNoMoreInteractions(lockRepository);
+
+        assertEquals(1, lockCaptor.getAllValues().size());
+        PaymentLock actualLock = lockCaptor.getValue();
+        assertEquals(USER_ID, actualLock.getUserId());
+        assertEquals(CARD_ID, actualLock.getCardId());
+        assertEquals(PAYMENT_TRANSACTION_ID, actualLock.getTransactionId());
+        assertEquals(SYSDATE, actualLock.getCreatedAt());
     }
 
     @Test
@@ -105,7 +109,8 @@ class PaymentLockServiceImplTest {
         lockService.unlock(mockedLockObject);
 
         // then
-        verify(lockRepository, times(1)).findByUserIdAndCardIdAndTransactionId(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID));
+        verify(lockRepository, times(1))
+                .findByUserIdAndCardIdAndTransactionId(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID));
         verify(lockRepository, times(1)).delete(eq(mockedLockObject));
         verifyNoMoreInteractions(lockRepository);
     }
@@ -126,7 +131,8 @@ class PaymentLockServiceImplTest {
         lockService.unlock(mockedLockObject);
 
         // then
-        verify(lockRepository, times(1)).findByUserIdAndCardIdAndTransactionId(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID));
+        verify(lockRepository, times(1))
+                .findByUserIdAndCardIdAndTransactionId(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID));
         verifyNoMoreInteractions(lockRepository);
     }
 }

@@ -45,9 +45,9 @@ public class UserTokenValidatorImpl implements UserTokenValidator {
         businessValidator.validate(assumedUserId, encodedToken, rawToken);
     }
 
-    private void checkUserId(Long userId) {
+    private void checkUserId(Long userId) throws TokenException {
         if (userId == null || userId < 1) {
-            throw new IllegalArgumentException("Invalid user ID: [" + userId + "]");
+            throw new TokenException(TokenError.EXPIRED_OR_INVALID);
         }
     }
 
@@ -57,9 +57,13 @@ public class UserTokenValidatorImpl implements UserTokenValidator {
         }
     }
 
-    private String decodeToken(String token) {
-        byte[] decodedBytes = Base64.getDecoder().decode(token.getBytes(ENCODING));
-        return new String(decodedBytes, ENCODING);
+    private String decodeToken(String token) throws TokenException {
+        try {
+            byte[] decodedBytes = Base64.getDecoder().decode(token.getBytes(ENCODING));
+            return new String(decodedBytes, ENCODING);
+        } catch (IllegalArgumentException e) {
+            throw new TokenException(TokenError.EXPIRED_OR_INVALID);
+        }
     }
 
 }

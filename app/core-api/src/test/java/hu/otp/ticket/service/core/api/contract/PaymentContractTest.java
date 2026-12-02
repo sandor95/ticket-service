@@ -1,8 +1,7 @@
 package hu.otp.ticket.service.core.api.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
@@ -27,14 +26,15 @@ import hu.otp.ticket.service.core.api.tokenvalidation.validator.UserTokenValidat
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.model.Currency;
-import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = PaymentController.class)
@@ -44,7 +44,9 @@ class PaymentContractTest {
 
     private static final String USER_TOKEN_HEADER = "x-user-token";
 
-    private static final String USER_TOKEN = "dGVzenQuYWxhZGFyQG90cG1vYmlsLmNvbSYxMDAwJkY2N0MyQkNCRkNGQTMwRkNDQjM2RjcyRENBMjJBODE3";
+    private static final String USER_TOKEN =
+            "dGVzenQuYWxhZGFyQG90cG1vYmlsLmNvbSYxMDAwJkY2N0My"
+            + "QkNCRkNGQTMwRkNDQjM2RjcyRENBMjJBODE3";
 
     private static final PaymentRequestDTO PAYMENT_REQUEST = PaymentRequestDTO.builder()
                                                                               .userId(1000L)
@@ -112,32 +114,81 @@ class PaymentContractTest {
     }
 
     @Test
-    void shouldLeaveExceptionUnhandledWhenUserIdIsMissing() throws Exception {
-        // characterizes current behavior, known defect: the advice fails on the missing transaction id, so the error escapes
+    void shouldReturnBadRequestWithTransactionIdWhenUserIdIsMissing() throws Exception {
         String requestWithoutUserId = ContractJson.read("pay-request.json").replace("\"userId\": 1000,", "");
 
-        ServletException exception = assertThrows(ServletException.class, () -> performPay(requestWithoutUserId));
+        MockHttpServletResponse response = performPay(requestWithoutUserId);
 
-        assertInstanceOf(PaymentException.class, exception.getCause());
-        verifyNoInteractions(tokenValidator, paymentConverter, paymentService, journalService);
+        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("pay-invalid-parameters.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verify(journalService).save(any(Journal.class));
+        verifyNoInteractions(tokenValidator, paymentConverter, paymentService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"amount\": 0", "\"amount\": -5", "\"amount\": null", "\"currency\": null",
+                            "\"cardId\": \" \"", "\"paymentTransactionId\": \"\""})
+    void shouldReturnBadRequestWhenParameterIsInvalid(String invalidField) throws Exception {
+        String field = invalidField.substring(0, invalidField.indexOf(':'));
+        String request = ContractJson.read("pay-request.json").replaceAll(field + ": [^,\n]*", invalidField);
+
+        MockHttpServletResponse response = performPay(request);
+
+        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatus());
+        assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains("\"errorCode\":10104"));
+        verifyNoInteractions(tokenValidator, paymentConverter, paymentService);
     }
 
     @Test
-    void shouldReturnServerErrorWhenTokenIsRejected() throws Exception {
-        // characterizes current behavior, known defect: a rejected token answers 500 instead of error code 10050 or 10051
-        TokenException missingToken = new TokenException(TokenError.EMPTY);
-        doThrow(missingToken).when(tokenValidator).validate(any(), isNull(), isNull());
-        String expectedBody = ContractJson.read("server-error.json");
+    void shouldReturnBadRequestWithoutTransactionIdWhenTransactionIdIsMissing() throws Exception {
+        String request = ContractJson.read("pay-request.json").replaceAll(",\\s*\"paymentTransactionId\".*", "");
+
+        MockHttpServletResponse response = performPay(request);
+
+        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("pay-invalid-parameters-no-transaction.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(tokenValidator, paymentConverter, paymentService);
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWithTokenMissingCodeWhenTokenIsMissing() throws Exception {
+        doThrow(new TokenException(TokenError.EMPTY)).when(tokenValidator).validate(any(), isNull(), isNull());
 
         MockHttpServletResponse response = mockMvc.perform(post(PAY_PATH)
                                                                .contentType(MediaType.APPLICATION_JSON)
                                                                .content(ContractJson.read("pay-request.json")))
                                                   .andReturn().getResponse();
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
-        ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("pay-token-missing.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
         verify(tokenValidator).validate(PAYMENT_REQUEST.userId(), null, null);
         verifyNoInteractions(paymentConverter, paymentService);
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWithTokenInvalidCodeWhenTokenIsRejected() throws Exception {
+        doThrow(new TokenException(TokenError.EXPIRED_OR_INVALID)).when(tokenValidator).validate(any(), any(), isNull());
+
+        MockHttpServletResponse response = performPay(ContractJson.read("pay-request.json"));
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("pay-token-invalid.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(paymentConverter, paymentService);
+    }
+
+    @Test
+    void shouldReturnServerErrorWhenUnexpectedExceptionOccurs() throws Exception {
+        when(paymentConverter.convertToEntity(PAYMENT_REQUEST)).thenThrow(new IllegalStateException("boom"));
+
+        MockHttpServletResponse response = performPay(ContractJson.read("pay-request.json"));
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
+        ContractJson.assertMatchesIgnoringErrorId(ContractJson.read("server-error.json"),
+                                                  response.getContentAsString(StandardCharsets.UTF_8));
     }
 
     private MockHttpServletResponse performPay(String requestBody) throws Exception {

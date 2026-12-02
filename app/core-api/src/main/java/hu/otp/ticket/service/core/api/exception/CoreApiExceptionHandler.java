@@ -44,6 +44,18 @@ public class CoreApiExceptionHandler extends BaseExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(responseDTO);
     }
 
+    @ExceptionHandler(TokenException.class)
+    @ApiResponse(responseCode = "401", description = "User token is missing, expired or invalid",
+            content = {@Content(mediaType = "application/json", schema = @Schema(implementation = PaymentResponseDTO.class))})
+    public ResponseEntity<PaymentResponseDTO> handleTokenException(TokenException exception) {
+        log.warn("Request has been rejected due token error: {}", exception.getTokenError());
+        PaymentResponseDTO responseDTO = PaymentResponseDTO.builder()
+                                                            .errorCode(exception.getTokenError().errorCode)
+                                                            .success(false)
+                                                            .build();
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(responseDTO);
+    }
+
     private void saveJournal(PaymentResponseDTO paymentResponseDTO, PaymentException exception) {
         Journal journal = Journal.builder()
                                 .application(APP_NAME)
@@ -55,8 +67,8 @@ public class CoreApiExceptionHandler extends BaseExceptionHandler {
     }
 
     private String createJournalContent(PaymentResponseDTO paymentResponseDTO, PaymentException exception) {
-        return "Exception occurred during payment transaction: [".concat(exception.getPaymentTransactionId()).concat("]\n")
-                .concat("Payment error: ").concat(exception.getPaymentError().name()).concat("\n")
-                .concat("Response: ").concat(paymentResponseDTO.toString());
+        return "Exception occurred during payment transaction: [" + exception.getPaymentTransactionId() + "]\n"
+                + "Payment error: " + exception.getPaymentError().name() + "\n"
+                + "Response: " + paymentResponseDTO;
     }
 }

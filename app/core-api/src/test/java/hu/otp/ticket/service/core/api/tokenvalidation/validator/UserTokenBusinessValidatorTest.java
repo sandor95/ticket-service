@@ -33,7 +33,8 @@ class UserTokenBusinessValidatorTest {
 
     private static final String VALID_RAW_TOKEN = EMAIL + "&" + USER_ID + "&" + DEVICE_HASH;
 
-    private static final String VALID_ENCODED_TOKEN = new String(Base64.getEncoder().encode(VALID_RAW_TOKEN.getBytes(ENCODING)), ENCODING);
+    private static final String VALID_ENCODED_TOKEN =
+            new String(Base64.getEncoder().encode(VALID_RAW_TOKEN.getBytes(ENCODING)), ENCODING);
 
     private static final User USER = User.builder().id(USER_ID).email(EMAIL).build();
 
@@ -73,7 +74,8 @@ class UserTokenBusinessValidatorTest {
     void shouldThrowExceptionWhenUserNotFound() {
         when(userGateway.getUserById(eq(USER_ID))).thenReturn(Optional.empty());
 
-        TokenException exception = assertThrows(TokenException.class, () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
+        TokenException exception = assertThrows(TokenException.class,
+                () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
 
         assertEquals(TokenError.EXPIRED_OR_INVALID, exception.getTokenError());
         verify(userGateway, times(1)).getUserById(any());
@@ -87,7 +89,8 @@ class UserTokenBusinessValidatorTest {
         when(userGateway.getUserById(eq(USER_ID))).thenReturn(Optional.of(USER));
         when(tokenGateway.getTokenByTokenValue(eq(VALID_ENCODED_TOKEN))).thenReturn(Optional.empty());
 
-        TokenException exception = assertThrows(TokenException.class, () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
+        TokenException exception = assertThrows(TokenException.class,
+                () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
 
         assertEquals(TokenError.EXPIRED_OR_INVALID, exception.getTokenError());
         verify(userGateway, times(1)).getUserById(any());
@@ -103,7 +106,8 @@ class UserTokenBusinessValidatorTest {
         when(tokenGateway.getTokenByTokenValue(eq(VALID_ENCODED_TOKEN))).thenReturn(Optional.of(VALID_TOKEN));
         when(deviceGateway.isDeviceAssignedToUser(eq(USER_ID), eq(DEVICE_HASH))).thenReturn(false);
 
-        TokenException exception = assertThrows(TokenException.class, () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
+        TokenException exception = assertThrows(TokenException.class,
+                () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
 
         assertEquals(TokenError.EXPIRED_OR_INVALID, exception.getTokenError());
         verify(userGateway, times(1)).getUserById(any());
@@ -121,7 +125,8 @@ class UserTokenBusinessValidatorTest {
         when(tokenGateway.getTokenByTokenValue(eq(VALID_ENCODED_TOKEN))).thenReturn(Optional.of(VALID_TOKEN));
         when(deviceGateway.isDeviceAssignedToUser(eq(USER_ID), eq(DEVICE_HASH))).thenReturn(true);
 
-        TokenException exception = assertThrows(TokenException.class, () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
+        TokenException exception = assertThrows(TokenException.class,
+                () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
 
         assertEquals(TokenError.EXPIRED_OR_INVALID, exception.getTokenError());
         verify(userGateway, times(1)).getUserById(any());
@@ -139,7 +144,8 @@ class UserTokenBusinessValidatorTest {
         when(tokenGateway.getTokenByTokenValue(eq(VALID_ENCODED_TOKEN))).thenReturn(Optional.of(VALID_TOKEN));
         when(deviceGateway.isDeviceAssignedToUser(eq(USER_ID), eq(DEVICE_HASH))).thenReturn(true);
 
-        TokenException exception = assertThrows(TokenException.class, () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
+        TokenException exception = assertThrows(TokenException.class,
+                () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
 
         assertEquals(TokenError.EXPIRED_OR_INVALID, exception.getTokenError());
         verify(userGateway, times(1)).getUserById(any());
@@ -156,7 +162,8 @@ class UserTokenBusinessValidatorTest {
         when(tokenGateway.getTokenByTokenValue(eq(VALID_ENCODED_TOKEN))).thenReturn(Optional.of(EXPIRED_TOKEN));
         when(deviceGateway.isDeviceAssignedToUser(eq(USER_ID), eq(DEVICE_HASH))).thenReturn(true);
 
-        TokenException exception = assertThrows(TokenException.class, () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
+        TokenException exception = assertThrows(TokenException.class,
+                () -> validator.validate(USER_ID, VALID_ENCODED_TOKEN, VALID_RAW_TOKEN));
 
         assertEquals(TokenError.EXPIRED_OR_INVALID, exception.getTokenError());
         verify(userGateway, times(1)).getUserById(any());

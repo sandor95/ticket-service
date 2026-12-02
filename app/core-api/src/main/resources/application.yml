@@ -15,7 +15,7 @@ spring:
 
 
   datasource:
-    url: ${DATABASE_CONNECTION_URL:jdbc:mysql://localhost:3306/CORE_DEV}
+    url: ${DATABASE_CONNECTION_URL:jdbc:mysql://localhost:3306/CORE_DEV?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
     username: ${DATABASE_USERNAME:CORE}
     password: ${DATABASE_PASSWORD:CORE_123}
     driver-class-name: com.mysql.cj.jdbc.Driver
