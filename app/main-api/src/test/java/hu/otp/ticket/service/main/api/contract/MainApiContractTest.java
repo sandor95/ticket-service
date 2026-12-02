@@ -1,6 +1,8 @@
 package hu.otp.ticket.service.main.api.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -21,19 +23,22 @@ import hu.otp.ticket.service.main.api.controller.EventQueryController;
 import hu.otp.ticket.service.main.api.controller.ReservationController;
 import hu.otp.ticket.service.main.api.exception.MainApiExceptionHandler;
 import hu.otp.ticket.service.main.api.exception.TokenValidationException;
-import hu.otp.ticket.service.ticketapi.client.TicketApiClient;
 import hu.otp.ticket.service.ticket.api.client.model.EventDTO;
 import hu.otp.ticket.service.ticket.api.client.model.EventDetailsDTO;
 import hu.otp.ticket.service.ticket.api.client.model.ReservationResponseDTO;
 import hu.otp.ticket.service.ticket.api.client.model.SeatDTO;
+import hu.otp.ticket.service.ticketapi.client.TicketApiClient;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.HttpClientErrorException;
 
@@ -53,6 +58,8 @@ class MainApiContractTest {
     private static final String CARD_ID = "C0001";
 
     private static final Integer EXPIRED_OR_INVALID_CODE = 10051;
+
+    private static final Integer MISSING_CODE = 10050;
 
     @SpringBootConfiguration
     @Import({EventQueryController.class, ReservationController.class, MainApiExceptionHandler.class})
@@ -126,34 +133,112 @@ class MainApiContractTest {
     }
 
     @Test
-    void shouldReturnBadRequestWithCredentialErrorWhenTokenIsRejected() throws Exception {
+    void shouldReturnUnauthorizedWithErrorCodeWhenTokenIsRejected() throws Exception {
         doThrow(new TokenValidationException(EXPIRED_OR_INVALID_CODE))
                 .when(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
         String expectedBody = ContractJson.read("token-rejected.json");
 
         MockHttpServletResponse response = performReservation();
 
-        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatus());
-        ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
         verify(journalService).save(any(Journal.class));
         verifyNoInteractions(ticketApiClient);
     }
 
     @Test
-    void shouldReturnBadRequestWithoutErrorCodeWhenTicketServiceRejects() throws Exception {
-        // characterizes current behavior, known defect: the error code of the ticket service is lost
+    void shouldReturnUnauthorizedWithMissingTokenCodeWhenTokenIsMissing() throws Exception {
+        doThrow(new TokenValidationException(MISSING_CODE))
+                .when(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
+        String expectedBody = ContractJson.read("token-missing.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(ticketApiClient);
+    }
+
+    @Test
+    void shouldReturnInvalidTokenCodeWhenCoreAnswersWithoutErrorCode() throws Exception {
+        doThrow(new TokenValidationException(null)).when(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
+        String expectedBody = ContractJson.read("token-rejected.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldPassTheStatusAndBodyThroughWhenTicketServiceRejects() throws Exception {
+        String ticketApiBody = ContractJson.read("reservation-rejected.json");
         when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN))
-                .thenThrow(new HttpClientErrorException(HttpStatus.BAD_REQUEST));
-        String expectedBody = ContractJson.read("unexpected-error.json");
+                .thenThrow(downstreamError(HttpStatus.BAD_REQUEST, ticketApiBody));
 
         MockHttpServletResponse response = performReservation();
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatus());
-        ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        assertTrue(response.getContentType().startsWith(MediaType.APPLICATION_JSON_VALUE));
+        ContractJson.assertMatches(ticketApiBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
         verify(ticketApiClient).reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN);
+        ArgumentCaptor<Journal> journal = ArgumentCaptor.forClass(Journal.class);
+        verify(journalService).save(journal.capture());
+        assertTrue(journal.getValue().getContent().contains("400 BAD_REQUEST"));
+        assertTrue(journal.getValue().getContent().contains("\"errorCode\": 20010"));
+        assertFalse(journal.getValue().getContent().contains(USER_TOKEN));
+    }
+
+    @Test
+    void shouldPassTheStatusAndBodyThroughWhenTicketServiceRejectsTheToken() throws Exception {
+        String ticketApiBody = ContractJson.read("token-rejected.json");
+        when(ticketApiClient.getAllEvents(USER_ID, USER_TOKEN))
+                .thenThrow(downstreamError(HttpStatus.UNAUTHORIZED, ticketApiBody));
+
+        MockHttpServletResponse response = mockMvc.perform(get("/events/all")
+                                                               .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                               .param("userid", USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ticketApiBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldPassThroughNotFoundWhenTicketServiceDoesNotKnowTheEvent() throws Exception {
+        String ticketApiBody = ContractJson.read("event-not-found.json");
+        when(ticketApiClient.getEventDetails(USER_ID, EVENT_ID, USER_TOKEN))
+                .thenThrow(downstreamError(HttpStatus.NOT_FOUND, ticketApiBody));
+
+        MockHttpServletResponse response = mockMvc.perform(get("/events/{id}/details", EVENT_ID)
+                                                               .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                               .param("userid", USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatus());
+        ContractJson.assertMatches(ticketApiBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldReturnServerErrorWhenAnUnexpectedErrorOccurs() throws Exception {
+        when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN))
+                .thenThrow(new IllegalStateException("unexpected"));
+        String expectedBody = ContractJson.read("unexpected-error.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), response.getStatus());
+        ContractJson.assertMatchesIgnoringErrorId(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(journalService).save(any(Journal.class));
+    }
+
+    private static HttpClientErrorException downstreamError(HttpStatus status, String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return HttpClientErrorException.create(status, status.getReasonPhrase(), headers,
+                                               body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }
 
     private MockHttpServletResponse performReservation() throws Exception {
