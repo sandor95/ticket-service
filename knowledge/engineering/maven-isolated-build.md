@@ -2,7 +2,7 @@
 title: Isolated Maven build for a private project
 date: 2026-11-26
 status: decided
-source: Tickr ADR-0006 and session checks 2026-11-26
+source: the .mvn setup of this repository and session checks 2026-11-26
 ---
 
 # Isolated Maven build for a private project
@@ -44,4 +44,4 @@ A user-level `~/.m2/settings.xml` may contain a catch-all mirror (`<mirrorOf>*</
 - Maven Wrapper only; the machine's Maven is not a build tool for the project.
 - `JAVA_HOME` set explicitly to the baseline JDK; Enforcer `requireJavaVersion` and `requireMavenVersion` fail fast.
 - Enforcer also: `dependencyConvergence`, `banDuplicatePomDependencyVersions`, `requireReleaseDeps`.
-- Latest GA versions verified from public release sources and pinned; reviewed at the start of each slice (`versions:display-dependency-updates`).
+- Latest GA versions verified from public release sources and pinned; reviewed before each upgrade (`versions:display-dependency-updates`).
