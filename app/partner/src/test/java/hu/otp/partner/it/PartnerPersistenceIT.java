@@ -15,6 +15,9 @@ import hu.otp.partner.common.model.Event;
 import hu.otp.partner.common.model.Ticket;
 import hu.otp.partner.persistentlayer.EventRepository;
 import hu.otp.partner.persistentlayer.TicketRepository;
+import hu.otp.partner.query.EventConverter;
+import hu.otp.partner.query.model.EventDTO;
+import hu.otp.partner.query.model.SeatDTO;
 import hu.otp.ticket.service.model.Currency;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +48,22 @@ class PartnerPersistenceIT extends PartnerIntegrationTest {
         assertEquals(Duration.ofHours(2), Duration.between(newYearsEve.getStartTime(), newYearsEve.getEndTime()));
         List<Event> upcoming = events.stream().filter(event -> !NEW_YEARS_EVE_ID.equals(event.getId())).toList();
         assertTrue(upcoming.stream().allMatch(event -> event.getStartTime().toInstant().isAfter(now)));
+    }
+
+    @Test
+    void shouldReturnSeededEventsAndSeatsInOrderWhenConverted() {
+        EventConverter converter = new EventConverter();
+        Event event = eventRepository.findByIdWithDetails(NEW_YEARS_EVE_ID).orElseThrow();
+
+        List<Long> eventIds = converter.convertToEventListDTO(eventRepository.findAll()).getData().stream()
+                                       .map(EventDTO::eventId)
+                                       .toList();
+        List<String> seatCodes = converter.convertToEventDetailsListDTO(event).getData().seats().stream()
+                                          .map(SeatDTO::id)
+                                          .toList();
+
+        assertEquals(List.of(1L, 2L, 3L, 4L, 5L), eventIds);
+        assertEquals(List.of("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"), seatCodes);
     }
 
     @Test

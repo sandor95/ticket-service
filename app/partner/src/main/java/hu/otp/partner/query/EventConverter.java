@@ -1,10 +1,10 @@
 package hu.otp.partner.query;
 
 import java.util.Collection;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import hu.otp.partner.common.model.Event;
 import hu.otp.partner.common.model.Ticket;
@@ -15,14 +15,21 @@ import org.springframework.stereotype.Component;
 @Component
 public class EventConverter {
 
+    private static final Pattern SEAT_CODE = Pattern.compile("(\\D*)(\\d+)");
+
+    private static final Comparator<String> SEAT_CODE_ORDER = Comparator.comparing(EventConverter::seatPrefix)
+                                                                        .thenComparingLong(EventConverter::seatNumber)
+                                                                        .thenComparing(Comparator.naturalOrder());
+
     public EventDataDTO convertToEventListDTO(List<Event> events) {
-        Set<EventDTO> eventDTOS;
+        List<EventDTO> eventDTOS;
         if (CollectionUtils.isEmpty(events)) {
-            eventDTOS = Collections.emptySet();
+            eventDTOS = List.of();
         } else {
             eventDTOS = events.stream()
                     .map(this::convertEventToDTO)
-                    .collect(Collectors.toUnmodifiableSet());
+                    .sorted(Comparator.comparing(EventDTO::eventId))
+                    .toList();
         }
         return new EventDataDTO(eventDTOS, true);
     }
@@ -42,7 +49,18 @@ public class EventConverter {
     private Collection<SeatDTO> extractSeats(Event event) {
         return event.getTickets().stream()
                                 .map(this::extractSeat)
-                                .collect(Collectors.toUnmodifiableSet());
+                                .sorted(Comparator.comparing(SeatDTO::id, SEAT_CODE_ORDER))
+                                .toList();
+    }
+
+    private static String seatPrefix(String seatCode) {
+        Matcher matcher = SEAT_CODE.matcher(seatCode);
+        return matcher.matches() ? matcher.group(1) : seatCode;
+    }
+
+    private static long seatNumber(String seatCode) {
+        Matcher matcher = SEAT_CODE.matcher(seatCode);
+        return matcher.matches() ? Long.parseLong(matcher.group(2)) : 0L;
     }
 
     private SeatDTO extractSeat(Ticket ticket) {

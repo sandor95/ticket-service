@@ -17,7 +17,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-11 | done | minor | `endTime` of the reservation response is always null |
 | T-12 | open | contract | main-api interface differs from the task description |
 | T-13 | open | contract | partner interface differs from the task description |
-| T-14 | open | nit | Events and seats are returned unsorted |
+| T-14 | done | nit | Events and seats are returned unsorted |
 | T-15 | open | nit | main-api journals every error as `TOKEN_VALIDATION` |
 | FEAT-01 | open | feature | Compensation after a failed payment or reservation |
 
@@ -151,6 +151,8 @@ Done when: the product owner decides to align or to document the deviation; cont
 Smoke test of 2026-12-02: the event list and the seat list come in database order (for example S4, S8, S6, ...); the samples of the task description are sorted by id.
 
 Done when: events are sorted by id (or start time) and seats by their number, covered by tests.
+
+Resolution (2026-12-02): partner's `EventConverter` collected into sets, which lost every order. It now returns lists: events by id, seats by prefix and number (S1, S2, ..., S10). ticket-api and main-api keep the partner's order.
 
 ## T-15 main-api journals every error as `TOKEN_VALIDATION`
 
