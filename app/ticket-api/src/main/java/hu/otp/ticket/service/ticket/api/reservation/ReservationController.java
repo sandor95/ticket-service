@@ -84,6 +84,7 @@ public class ReservationController {
                                     .seatCode(reservation.getSeatCode())
                                     .transactionId(reservation.getTransactionId())
                                     .startTime(dto.getStartTime())
+                                    .endTime(dto.getEndTime())
                                     .success(true)
                                     .build();
     }

@@ -23,6 +23,8 @@ public class ReservationDTO {
 
     private ZonedDateTime startTime;
 
+    private ZonedDateTime endTime;
+
     private String seatCode;
 
     private Long amount;

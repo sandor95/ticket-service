@@ -106,6 +106,7 @@ class ReservationContractTest {
             ReservationDTO dto = invocation.getArgument(0);
             dto.setEventName(EVENT_NAME);
             dto.setStartTime(EVENT_START);
+            dto.setEndTime(EVENT_START.plusHours(2));
             return null;
         }).when(reservationService).checkSeatAvailable(any(ReservationDTO.class));
     }

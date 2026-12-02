@@ -80,6 +80,23 @@ class ReservationServiceImplTest {
     }
 
     @Test
+    void shouldLeaveEndTimeEmptyWhenEventHasNoEndTime() throws ReservationException {
+        // given
+        ReservationDTO reservationDTO = createReservationDTO(null, null);
+        EventDTO eventDTO = createEventDTO();
+        eventDTO.setEndTimeStamp(null);
+        when(partnerGateway.getAllEvents()).thenReturn(Optional.of(List.of(eventDTO)));
+        when(partnerGateway.getEvent(eq(EVENT_ID))).thenReturn(Optional.of(createEventDetails(false)));
+
+        // when
+        reservationService.checkSeatAvailable(reservationDTO);
+
+        // then
+        assertNotNull(reservationDTO.getStartTime());
+        assertNull(reservationDTO.getEndTime());
+    }
+
+    @Test
     void shouldDoNothingWhenSeatIsNotReserved() throws ReservationException {
         // given
         String expectedEventTitle = "event title";
@@ -99,6 +116,7 @@ class ReservationServiceImplTest {
         assertEquals(expectedEventTitle, reservationDTO.getEventName());
         ZonedDateTime expectedStarTime = Util.parseFromUtc(eventDTO.getStartTimeStamp());
         assertEquals(expectedStarTime, reservationDTO.getStartTime());
+        assertEquals(Util.parseFromUtc(eventDTO.getEndTimeStamp()), reservationDTO.getEndTime());
         verify(partnerGateway, times(1)).getAllEvents();
         verify(partnerGateway, times(1)).getEvent(eq(EVENT_ID));
         verifyNoMoreInteractions(partnerGateway);
@@ -455,6 +473,7 @@ class ReservationServiceImplTest {
         EventDTO eventDTO = new EventDTO();
         eventDTO.setEventId(EVENT_ID);
         eventDTO.startTimeStamp(SYSDATE.plusDays(1).toInstant().toEpochMilli());
+        eventDTO.endTimeStamp(SYSDATE.plusDays(1).plusHours(2).toInstant().toEpochMilli());
         return eventDTO;
     }
 

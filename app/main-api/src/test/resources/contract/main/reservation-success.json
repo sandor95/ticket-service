@@ -3,7 +3,7 @@
   "eventName": "Szilveszteri zártkörű rendezvény",
   "seatCode": "S2",
   "startTime": "2026-12-31T19:00:00Z",
-  "endTime": null,
+  "endTime": "2026-12-31T21:00:00Z",
   "success": true,
   "errorCode": null
 }

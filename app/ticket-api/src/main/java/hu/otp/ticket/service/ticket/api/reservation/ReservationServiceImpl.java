@@ -92,6 +92,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
         dto.setEventName(eventDTO.getTitle());
         dto.setStartTime(eventStart);
+        dto.setEndTime(eventDTO.getEndTimeStamp() == null ? null : Util.parseFromUtc(eventDTO.getEndTimeStamp()));
     }
 
     @Override

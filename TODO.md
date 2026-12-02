@@ -14,7 +14,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-08 | done | nit | README inaccuracies |
 | T-09 | done | minor | ticket-api never answers 20404 when the partner is unreachable |
 | T-10 | done | minor | A card of another user reaches the client as 20999 instead of 10100 |
-| T-11 | open | minor | `endTime` of the reservation response is always null |
+| T-11 | done | minor | `endTime` of the reservation response is always null |
 | T-12 | open | contract | main-api interface differs from the task description |
 | T-13 | open | contract | partner interface differs from the task description |
 | T-14 | open | nit | Events and seats are returned unsorted |
@@ -131,6 +131,8 @@ Resolution (2026-12-02): new `ReservationError.CARD_NOT_OWNED` (10100, HTTP 400)
 Smoke test of 2026-12-02: the successful reservation response of ticket-api and main-api carries `startTime` but `endTime: null`; `ReservationResponseDTO.endTime` is never filled.
 
 Done when: `endTime` holds the event's end time, or the field is removed from the response with the product owner's approval; contract files updated.
+
+Resolution (2026-12-02): `endTime` is filled from the partner event's end time (null only when the partner sends none); `reserve-success.json` of ticket-api and `reservation-success.json` of main-api carry the value.
 
 ## T-12 main-api interface differs from the task description
 

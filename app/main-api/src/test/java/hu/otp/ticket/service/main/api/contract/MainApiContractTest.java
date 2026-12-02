@@ -121,6 +121,7 @@ class MainApiContractTest {
         reservation.setEventName("Szilveszteri zártkörű rendezvény");
         reservation.setSeatCode(SEAT_CODE);
         reservation.setStartTime(OffsetDateTime.of(2026, 12, 31, 19, 0, 0, 0, ZoneOffset.UTC));
+        reservation.setEndTime(OffsetDateTime.of(2026, 12, 31, 21, 0, 0, 0, ZoneOffset.UTC));
         reservation.setSuccess(true);
         when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN)).thenReturn(reservation);
         String expectedBody = ContractJson.read("reservation-success.json");
