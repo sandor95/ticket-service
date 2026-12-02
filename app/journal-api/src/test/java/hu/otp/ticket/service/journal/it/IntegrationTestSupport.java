@@ -18,7 +18,8 @@ import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
 @Tag("testcontainers")
-@SpringBootTest(classes = JournalConsumerApplication.class, properties = "spring.config.import=file:src/main/resources/application.yml")
+@SpringBootTest(classes = JournalConsumerApplication.class,
+        properties = "spring.config.import=file:src/main/resources/application.yml")
 abstract class IntegrationTestSupport {
 
     private static final Path DATABASE_SCRIPTS = Path.of("../../tools/database");
@@ -48,7 +49,8 @@ abstract class IntegrationTestSupport {
     @DynamicPropertySource
     static void infrastructure(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url",
-                     () -> "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/JOURNAL_DEV");
+                     () -> "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/JOURNAL_DEV"
+                             + "?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true");
         registry.add("spring.datasource.username", () -> "JOURNAL");
         registry.add("spring.datasource.password", () -> "JOURNAL_123");
         registry.add("spring.rabbitmq.host", RABBIT::getHost);
