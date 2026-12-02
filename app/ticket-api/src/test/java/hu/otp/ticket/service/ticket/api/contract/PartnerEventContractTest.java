@@ -153,6 +153,36 @@ class PartnerEventContractTest {
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
     }
 
+    @Test
+    void shouldReturnServiceUnavailableOnEventListWhenPartnerIsNotAvailable() throws Exception {
+        when(eventQueryService.getAllEventsFromPartner())
+                .thenThrow(new PartnerRejectedException(ReservationError.PARTNER_NOT_AVAILABLE));
+        String expectedBody = ContractJson.read("partner-unavailable.json");
+
+        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/all")
+                                                               .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                               .param(USER_ID_PARAM, USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldReturnServiceUnavailableOnEventDetailsWhenPartnerIsNotAvailable() throws Exception {
+        when(eventQueryService.getEvent(EVENT_ID))
+                .thenThrow(new PartnerRejectedException(ReservationError.PARTNER_NOT_AVAILABLE));
+        String expectedBody = ContractJson.read("partner-unavailable.json");
+
+        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/{id}", EVENT_ID)
+                                                               .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                               .param(USER_ID_PARAM, USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
     private static EventDataDTO newYearsEveEvents() {
         EventDTO event = new EventDTO();
         event.setEventId(EVENT_ID);

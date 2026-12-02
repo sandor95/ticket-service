@@ -51,5 +51,6 @@ class ReservationErrorTest {
         assertEquals(HttpStatus.BAD_REQUEST, ReservationError.SEAT_RESERVED.status);
         assertEquals(HttpStatus.BAD_REQUEST, ReservationError.UNKNOWN_ERROR.status);
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, ReservationError.PARTNER_UNAUTHORIZED.status);
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ReservationError.PARTNER_NOT_AVAILABLE.status);
     }
 }

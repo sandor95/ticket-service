@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import hu.otp.ticket.service.partner.client.model.EventDTO;
@@ -42,7 +43,8 @@ class PartnerClientContractTest {
 
     @BeforeEach
     void setUp() {
-        ApiClient apiClient = new PartnerApiClientConfiguration().partnerApiConfigClient(partner.baseUrl(), API_KEY);
+        ApiClient apiClient = new PartnerApiClientConfiguration().partnerApiConfigClient(partner.baseUrl(), API_KEY,
+                Duration.ofSeconds(10), Duration.ofSeconds(30));
         client = new PartnerClient(apiClient);
     }
 

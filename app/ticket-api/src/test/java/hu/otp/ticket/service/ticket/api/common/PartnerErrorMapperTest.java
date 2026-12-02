@@ -3,6 +3,7 @@ package hu.otp.ticket.service.ticket.api.common;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.charset.StandardCharsets;
 
@@ -14,6 +15,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 class PartnerErrorMapperTest {
 
@@ -49,6 +52,48 @@ class PartnerErrorMapperTest {
         HttpClientErrorException partnerError = partnerError(status, body);
 
         assertSame(partnerError, mapper.translate(partnerError));
+    }
+
+    @Test
+    void shouldReturnTheResultWhenThePartnerCallSucceeds() {
+        assertEquals("ok", mapper.call(() -> "ok"));
+    }
+
+    @Test
+    void shouldMapTheClientErrorWhenThePartnerCallIsRejected() {
+        HttpClientErrorException partnerError = partnerError(404, "{\"success\":false,\"errorCode\":90001}");
+
+        PartnerRejectedException rejected = assertThrows(PartnerRejectedException.class,
+                () -> mapper.call(() -> failWith(partnerError)));
+
+        assertEquals(ReservationError.EVENT_NOT_EXISTS, rejected.getError());
+    }
+
+    @Test
+    void shouldMapServerErrorToPartnerNotAvailable() {
+        HttpServerErrorException serverError = HttpServerErrorException.create(HttpStatus.BAD_GATEWAY, "Bad Gateway",
+                new HttpHeaders(), new byte[0], StandardCharsets.UTF_8);
+
+        PartnerRejectedException rejected = assertThrows(PartnerRejectedException.class,
+                () -> mapper.call(() -> failWith(serverError)));
+
+        assertEquals(ReservationError.PARTNER_NOT_AVAILABLE, rejected.getError());
+        assertEquals(20404, rejected.getError().errorCode);
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, rejected.getError().status);
+    }
+
+    @Test
+    void shouldMapIoFailureToPartnerNotAvailable() {
+        ResourceAccessException ioError = new ResourceAccessException("Connection refused");
+
+        PartnerRejectedException rejected = assertThrows(PartnerRejectedException.class,
+                () -> mapper.call(() -> failWith(ioError)));
+
+        assertEquals(ReservationError.PARTNER_NOT_AVAILABLE, rejected.getError());
+    }
+
+    private static String failWith(RuntimeException exception) {
+        throw exception;
     }
 
     private static HttpClientErrorException partnerError(int status, String body) {

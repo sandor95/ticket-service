@@ -24,6 +24,7 @@ public class TicketApiExceptionHandler extends BaseExceptionHandler {
 
     @ExceptionHandler(PartnerRejectedException.class)
     @ApiResponse(responseCode = "404", description = "The event does not exist, error code 20001")
+    @ApiResponse(responseCode = "503", description = "Partner is not available, error code 20404")
     public ResponseEntity<ErrorCodeResponseDTO> handlePartnerRejectedException(PartnerRejectedException exception) {
         ReservationError error = exception.getError();
         log.warn("Partner rejected the query, error code: {}", error.errorCode);

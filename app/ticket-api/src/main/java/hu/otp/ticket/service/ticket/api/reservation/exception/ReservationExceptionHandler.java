@@ -19,6 +19,7 @@ public class ReservationExceptionHandler extends BaseExceptionHandler {
 
     @ExceptionHandler(value = {ReservationException.class})
     @ApiResponse(responseCode = "400", description = "Reservation rejected")
+    @ApiResponse(responseCode = "503", description = "Partner is not available, error code 20404")
     public ResponseEntity<ReservationResponseDTO> handlePaymentException(ReservationException ex, WebRequest request) {
         log.warn("Reservation failed [{}], error code: {}! Request: {}",
                 ex.getTransactionId(), ex.getReservationError().errorCode, request, ex);

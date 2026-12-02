@@ -41,6 +41,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 
 @WebMvcTest
 class MainApiContractTest {
@@ -222,6 +223,34 @@ class MainApiContractTest {
     }
 
     @Test
+    void shouldPassThroughServiceUnavailableWhenTicketServiceCannotReachThePartner() throws Exception {
+        String ticketApiBody = ContractJson.read("partner-unavailable.json");
+        when(ticketApiClient.getAllEvents(USER_ID, USER_TOKEN))
+                .thenThrow(downstreamServerError(HttpStatus.SERVICE_UNAVAILABLE, ticketApiBody));
+
+        MockHttpServletResponse response = mockMvc.perform(get("/events/all")
+                                                               .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                               .param("userid", USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), response.getStatus());
+        assertTrue(response.getContentType().startsWith(MediaType.APPLICATION_JSON_VALUE));
+        ContractJson.assertMatches(ticketApiBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldPassThroughServiceUnavailableWhenTheReservationCannotReachThePartner() throws Exception {
+        String ticketApiBody = ContractJson.read("reservation-partner-unavailable.json");
+        when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN))
+                .thenThrow(downstreamServerError(HttpStatus.SERVICE_UNAVAILABLE, ticketApiBody));
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), response.getStatus());
+        ContractJson.assertMatches(ticketApiBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
     void shouldReturnServerErrorWhenAnUnexpectedErrorOccurs() throws Exception {
         when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN))
                 .thenThrow(new IllegalStateException("unexpected"));
@@ -238,6 +267,13 @@ class MainApiContractTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         return HttpClientErrorException.create(status, status.getReasonPhrase(), headers,
+                                               body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
+    }
+
+    private static HttpServerErrorException downstreamServerError(HttpStatus status, String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return HttpServerErrorException.create(status, status.getReasonPhrase(), headers,
                                                body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }
 

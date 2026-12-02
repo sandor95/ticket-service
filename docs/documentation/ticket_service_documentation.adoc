@@ -46,7 +46,7 @@ A ticket-api a main-api-val analóg módon végzi a header-ben utazó token vali
 
 [.text-justify]
 A partner-api a fiktív partnert "valósítja meg". Egyes, a jegy foglaláshoz kapcsolódó logikák itt találhatóak meg.
-A partner-api csak a ticket-api hívásait szolgálja ki: minden üzleti végpont megköveteli az `x-api-name` (értéke `TICKET-API`) és az `x-api-key` header-t. A kulcsot a partner és a ticket-api is konfigurációból olvassa (`PARTNER_API_KEY_TICKET_API` környezeti változó, lokálisan egy dummy default érték), az összehasonlítás konstans idejű, a kulcs nem kerül logba. Hiányzó vagy hibás azonosítás esetén a válasz HTTP 401, `{"success": false, "errorCode": 90401}`. A Swagger UI és az API leíró (`/v3/api-docs`) azonosítás nélkül elérhető.
+A partner-api csak a ticket-api hívásait szolgálja ki: minden üzleti végpont megköveteli az `x-api-name` (értéke `TICKET-API`) és az `x-api-key` header-t. A kulcsot a partner és a ticket-api is konfigurációból olvassa (`PARTNER_API_KEY_TICKET_API` környezeti változó, lokálisan egy dummy default érték), az összehasonlítás konstans idejű, a kulcs nem kerül logba. Hiányzó vagy hibás azonosítás esetén a válasz HTTP 401, `{"success": false, "errorCode": 90401}`. A ticket-api a partnert 10 másodperces connect és 30 másodperces read timeouttal hívja (`PARTNER_API_CONNECT_TIMEOUT`, `PARTNER_API_READ_TIMEOUT`). A Swagger UI és az API leíró (`/v3/api-docs`) azonosítás nélkül elérhető.
 
 === Hibakezelés a modulok között
 
@@ -63,6 +63,7 @@ A hibakódok a hívási láncon végig eljutnak a kliensig: a core-api és a par
 |Fedezethiány, lejárt kártya |400 |10101, 10102
 |Nem létező esemény (esemény részletei) |404 |20001
 |Foglalás elutasítva (esemény, szék, foglalt szék, elkezdődött esemény) |400 |20001, 20002, 20010, 20011
+|Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz) |503 |20404
 |Partner azonosítás hibás (konfigurációs hiba) |500 |20999
 |Váratlan hiba |500 |-
 |===

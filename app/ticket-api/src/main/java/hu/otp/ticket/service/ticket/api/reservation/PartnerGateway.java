@@ -12,7 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.HttpClientErrorException;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -28,12 +27,7 @@ public class PartnerGateway {
 
     public Optional<List<EventDTO>> getAllEvents() {
         log.debug("Querying Partner for events...");
-        EventDataDTO response;
-        try {
-            response = partnerClient.getEvents();
-        } catch (HttpClientErrorException ex) {
-            throw partnerErrorMapper.translate(ex);
-        }
+        EventDataDTO response = partnerErrorMapper.call(partnerClient::getEvents);
         Optional<List<EventDTO>> result = Optional.empty();
         if (response != null && Boolean.TRUE.equals(response.getSuccess())) {
             result = Optional.ofNullable(eventConverter.convertToInternalDTO(response));
@@ -44,12 +38,7 @@ public class PartnerGateway {
 
     public Optional<EventDetailsDTO> getEvent(Long eventId) {
         log.debug("Querying Partner for event details, ID: {}...", eventId);
-        EventDetailsDataDTO response;
-        try {
-            response = partnerClient.getEvent(eventId);
-        } catch (HttpClientErrorException ex) {
-            throw partnerErrorMapper.translate(ex);
-        }
+        EventDetailsDataDTO response = partnerErrorMapper.call(() -> partnerClient.getEvent(eventId));
         Optional<EventDetailsDTO> result = Optional.empty();
         if (response != null && Boolean.TRUE.equals(response.getSuccess())) {
             result = Optional.ofNullable(eventConverter.convertToInternalDTO(response));
@@ -60,12 +49,7 @@ public class PartnerGateway {
 
     public Long reserve(String eventId, String seatCode) {
         log.debug("Reservation sent to Partner's event: eventId{}, seatCode: {}", eventId, seatCode);
-        ReservationDTO response;
-        try {
-            response = partnerClient.reserveSeat(eventId, seatCode);
-        } catch (HttpClientErrorException ex) {
-            throw partnerErrorMapper.translate(ex);
-        }
+        ReservationDTO response = partnerErrorMapper.call(() -> partnerClient.reserveSeat(eventId, seatCode));
         Long result = null;
         if (response != null && Boolean.TRUE.equals(response.getSuccess())) {
             result = response.getReservationId();

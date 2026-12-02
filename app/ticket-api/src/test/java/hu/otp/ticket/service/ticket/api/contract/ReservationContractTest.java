@@ -137,6 +137,20 @@ class ReservationContractTest {
     }
 
     @Test
+    void shouldReturnServiceUnavailableWithErrorCodeWhenPartnerIsNotAvailable() throws Exception {
+        doThrow(new ReservationException(ReservationError.PARTNER_NOT_AVAILABLE, TRANSACTION_ID))
+                .when(reservationService).checkSeatAvailable(any(ReservationDTO.class));
+        String expectedBody = ContractJson.read("reserve-partner-unavailable.json");
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), response.getStatus());
+        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        verify(reservationService).checkSeatAvailable(any(ReservationDTO.class));
+        verifyNoInteractions(journalService);
+    }
+
+    @Test
     void shouldReturnUnauthorizedWithInvalidTokenCodeWhenUserIsInvalid() throws Exception {
         doThrow(new InvalidUserException(ReservationError.TOKEN_INVALID))
                 .when(commonService).validateToken(USER_ID, USER_TOKEN);
