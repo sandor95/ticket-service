@@ -46,8 +46,28 @@ A ticket-api a main-api-val analóg módon végzi a header-ben utazó token vali
 
 [.text-justify]
 A partner-api a fiktív partnert "valósítja meg". Egyes, a jegy foglaláshoz kapcsolódó logikák itt találhatóak meg.
-Tartalmaz egy zátornyra futott security configot, melynek célja a feladat kiírásban ismertetett ticket-api azonosítására szolgált volna. Az elakadást az okozta,
-hogy a projekt Spring Boot 3 alapokra épült, melyben már deprecated-ek azok a beállítási lehetőségek, melyeket v3-nál korábbi verzióknál még használhatók voltak.
+A partner-api csak a ticket-api hívásait szolgálja ki: minden üzleti végpont megköveteli az `x-api-name` (értéke `TICKET-API`) és az `x-api-key` header-t. A kulcsot a partner és a ticket-api is konfigurációból olvassa (`PARTNER_API_KEY_TICKET_API` környezeti változó, lokálisan egy dummy default érték), az összehasonlítás konstans idejű, a kulcs nem kerül logba. Hiányzó vagy hibás azonosítás esetén a válasz HTTP 401, `{"success": false, "errorCode": 90401}`. A Swagger UI és az API leíró (`/v3/api-docs`) azonosítás nélkül elérhető.
+
+=== Hibakezelés a modulok között
+
+[.text-justify]
+A hibakódok a hívási láncon végig eljutnak a kliensig: a core-api és a partner-api hibaválaszának `errorCode` mezőjét a ticket-api a saját kódjára fordítja (például partner 90001 -> 20001, 90010 -> 20010), a core-api token hibáit (10050, 10051) változatlanul továbbadja, a main-api pedig a ticket-api és a core-api hibaválaszát státusszal és body-val együtt változatlanul adja vissza.
+
+[cols="2,1,1"]
+|===
+|Esemény |HTTP státusz |Hibakód
+
+|Hiányzó felhasználói token |401 |10050
+|Lejárt vagy értelmezhetetlen token |401 |10051
+|Hibás fizetési paraméter a core-api `/pay` hívásban (hiányzó adat, 1-nél kisebb összeg) |400 |10104 (a ticket-api 20999-re fordítja)
+|Fedezethiány, lejárt kártya |400 |10101, 10102
+|Nem létező esemény (esemény részletei) |404 |20001
+|Foglalás elutasítva (esemény, szék, foglalt szék, elkezdődött esemény) |400 |20001, 20002, 20010, 20011
+|Partner azonosítás hibás (konfigurációs hiba) |500 |20999
+|Váratlan hiba |500 |-
+|===
+
+A felhasználói token soha nem kerül logba vagy naplóbejegyzésbe, csak a felhasználó azonosítója.
 
 
 == Technikai részletek

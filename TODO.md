@@ -1,17 +1,19 @@
 # TODO
 
-Findings of the documentation-versus-behavior review of 2026-12-02. Every item is decided as "to fix"; item T-02 is deferred.
+Findings of the documentation-versus-behavior review of 2026-12-02. Every item is decided as "to fix"; item T-02 is deferred. Status `done` means fixed in the working tree and verified on 2026-12-02 by `ticket-build all` (255 unit tests, 21 integration tests with Testcontainers, 2 skipped by `@Disabled`) and Pitest (every module at or above 97%).
 
 | ID | Status | Severity | Item |
 |---|---|---|---|
-| T-01 | open | major | main-api: `ticket-api.url` reads `CORE_API_URL` |
+| T-01 | done | major | main-api: `ticket-api.url` reads `CORE_API_URL` |
 | T-02 | deferred | major | `ticket-build release` and the release plugin need `<scm>` |
-| T-03 | open | major | Hard-coded Windows local repository in `.mvn/settings.xml` |
-| T-04 | open | major | Known functional defects pinned by the regression tests |
-| T-05 | open | minor | partner-api API key authentication is commented out |
-| T-06 | open | minor | Checkstyle and Enforcer rules weaker than intended |
-| T-07 | open | minor | MySQL Dockerfile ignores its build arguments |
-| T-08 | open | nit | README inaccuracies |
+| T-03 | done | major | Hard-coded Windows local repository in `.mvn/settings.xml` |
+| T-04 | done | major | Known functional defects pinned by the regression tests |
+| T-05 | done | minor | partner-api API key authentication is commented out |
+| T-06 | done | minor | Checkstyle and Enforcer rules weaker than intended |
+| T-07 | done | minor | MySQL Dockerfile ignores its build arguments |
+| T-08 | done | nit | README inaccuracies |
+| T-09 | open | minor | ticket-api never answers 20404 when the partner is unreachable |
+| FEAT-01 | open | feature | Compensation after a failed payment or reservation |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -51,11 +53,31 @@ Further defects named in the 2026-11-26 review (`knowledge/upgrade/boot-4.1-java
 
 Done when: each defect is fixed with its contract file updated after approval, its characterization comment is removed, and the unpinned ones have a regression test.
 
+### Decisions of 2026-12-02 (product owner)
+
+The contract files may change as follows; the error body is the endpoint's existing response DTO with `success: false` and `errorCode` set.
+
+| ID | Decision |
+|---|---|
+| D1 | A missing user token answers **401** with 10050, an expired, unknown or undecodable token **401** with 10051: on core `/pay`, on every ticket-api endpoint (also the invalid user on reservation) and on main-api. ticket-api passes 10050/10051 through instead of mapping them to 20999. |
+| D2 | core `/pay` with a missing or invalid parameter (user, card, amount, currency, transaction id) answers **400** with 10104. The amount must be at least 1; zero and negative amounts are invalid. |
+| D3 | partner `GET /getEvent/{id}` for an unknown event answers **404** with 90001; ticket-api maps it to 20001. |
+| D4 | The partner reservation advice answers before the generic advice: reservation rejections answer **422** with 90001, 90002, 90010 or 90090. ticket-api reads the body of every 4xx from partner and core and maps the partner codes to 20001, 20002, 20010, 20011 and the core codes through `getErrorFromCoreApiError`. |
+| D5 | main-api passes the status and body of a ticket-api or core-api error response through unchanged; an unexpected error answers **500**, not 400. |
+| D6 | `Payment.currency` is stored as the enum name, `PAYMENT.CARD_ID` references `BANK_CARD.CARD_ID`, every JDBC URL sets `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true` (also in the ITs), so seeded times are read as seeded. No migration script: the seed holds no payment rows; a local database is rebuilt with `docker compose down -v`. |
+| D7 | Seed dates are relative to the database initialization: card expiry and event times lie in the future, except one event that stays in the past for the 20011 path. The token expiry stays unchanged (90 minutes after initialization). |
+| D8 | User tokens never appear in logs or journal entries; only the user id does. |
+| D9 | The missing compensation after a failed payment is not fixed here: it becomes feature FEAT-01. |
+
+Resolution: D1 to D8 implemented with new contract files per module; no characterization comment is left. Deviations: a core rejection with 10100, 10103, 10104 or 10105 reaches the client as 20999 (400), as `getErrorFromCoreApiError` maps them; the persistence and time-zone fixes (D6) and the seed changes (D7) are verified by the Testcontainers ITs. Not verified: a manual smoke test on the `docker compose` stack (an existing local database must be rebuilt with `docker compose down -v`).
+
 ## T-05 partner-api authentication
 
 The task description requires partner-api to authenticate ticket-api. `app/partner/src/main/java/hu/otp/partner/security/*` and the `spring-boot-starter-security` dependency are commented out, so partner-api is open. The documentation (`docs/documentation/ticket_service_documentation.adoc`) explains the gap with Spring Boot 3, which is outdated since the Spring Boot 4.1 upgrade.
 
 Done when: partner-api requires an API key on its business endpoints (Swagger UI and API docs stay reachable), the partner client in ticket-api sends the key from configuration, tests cover accepted and rejected keys, and the AsciiDoc section describes the working solution.
+
+Decision of 2026-12-02 (E1): a plain servlet filter in partner, without Spring Security; the commented-out security code and dependency are removed. ticket-api sends `x-api-name: TICKET-API` and `x-api-key`; partner compares the key in constant time with the configured key of that caller (`application.yml`, environment variable with a dummy local default). A missing or wrong name or key answers **401** with `{"success": false, "errorCode": 90401}`. Swagger UI, `/v3/api-docs` and `/error` stay open. The user token is not involved.
 
 ## T-06 Checkstyle and Enforcer rules
 
@@ -64,6 +86,8 @@ Rules intended for the build but missing:
 - Enforcer: `requireNoRepositories`, so no POM can add a repository besides Maven Central.
 - Checkstyle: `ParameterNumber` (max 4, constructors exempt), nesting depth at most 3 (`NestedIfDepth`, `NestedForDepth`, `NestedTryDepth`), `includeTestSourceDirectory=true`.
 - `MethodLength` stays at 20 (stricter than the 50 once proposed).
+
+Resolution: all rules active. `ParameterNumber` ignores methods annotated with a request mapping (an endpoint's parameters are its HTTP contract); `IT` is an allowed abbreviation (failsafe naming); `TicketApiClient.reserveSeat` carries a reasoned suppression. 96 test-code violations were fixed by refactoring.
 
 Done when: the rules are active, the existing code passes or carries reasoned suppressions, and `ticket-build all` is green.
 
@@ -79,3 +103,23 @@ Done when: either the `ARG` declarations exist, or the dead `ENV` lines and the 
 - The AsciiDoctor output is `docs/target/docs/documentation/`, not `target/docs/documentation/`.
 
 Done when: `README.md` states both correctly.
+
+## T-09 Partner unreachable is not reported as 20404
+
+The task description requires error code 20404 ("A külső rendszer nem elérhető") when the partner system is not available. `ReservationError.PARTNER_NOT_AVAILABLE` exists in ticket-api but nothing produces it: a connection failure to partner ends in the generic 500. Found while fixing T-04.
+
+Done when: a partner I/O failure (connection refused, timeout) answers 20404 on the event and reservation endpoints, with an agreed HTTP status (503 recommended), covered by a client or contract test.
+
+## FEAT-01 Compensation after a failed payment or reservation
+
+Decided on 2026-12-02 to handle as a feature of its own, not as part of T-04.
+
+Today `ticket-api` reserves the seat at the partner first (committed there), then pays at core (committed there), then stores the `RESERVATION` row. Nothing is undone on a later failure:
+
+- Payment rejected, timed out or failed: the partner seat stays reserved for good; partner has no cancel endpoint.
+- Payment succeeded but storing the reservation failed: the money is debited and the seat taken, without a ticket record; the caller gets 500.
+- The partner reservation id is not stored, so an orphan reservation cannot even be found.
+- A retry with the same transaction id hits the unique transaction id and does not return the original result.
+
+Starting points from the analysis: a `PENDING` reservation persisted before the remote calls, a partner cancel and a core refund (both idempotent, keyed by reservation id and transaction id), a status query for unknown outcomes, and a reconciler for failed compensations. This changes three service contracts (a one-way door) and needs an ADR before implementation.
+
