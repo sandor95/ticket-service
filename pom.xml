@@ -118,6 +118,8 @@
                         <configuration>
                             <rules>
                                 <dependencyConvergence/>
+                                <!-- Maven Central only: no POM may add a repository -->
+                                <requireNoRepositories/>
                             </rules>
                         </configuration>
                     </execution>
@@ -139,6 +141,7 @@
                 <configuration>
                     <configLocation>checkstyle.xml</configLocation>
                     <inputEncoding>${repo.encoding}</inputEncoding>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
                 </configuration>
                 <executions>
                     <execution>

@@ -35,6 +35,8 @@ public class TicketApiClient {
         return eventQueryControllerApi.getEvent(userId, eventId, token);
     }
 
+    // Mirrors the generated client operation, whose parameters are the ticket-api endpoint's parameters
+    @SuppressWarnings("checkstyle:ParameterNumber")
     public ReservationResponseDTO reserveSeat(Long eventId, String seatCode, Long userId, String cardId, String token) {
         return reservationControllerApi.reserveSeat(eventId, seatCode, userId, cardId, token);
 
