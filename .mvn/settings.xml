@@ -6,14 +6,16 @@
   Maven settings files cannot include another file, so the effective content is
   reproduced here: no mirrors, no servers, no credentials, Maven Central only.
 
+  No local repository is set here: the path is machine-specific. Maven uses its
+  default (~/.m2/repository) unless build.sh or the ticket-build script passes
+  another one (option maven-repo or TS_MAVEN_REPO).
+
   Activated for every build by .mvn/maven.config; the user-level
   ~/.m2/settings.xml is never read for ticket-service.
 -->
 <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
-
-    <localRepository>C:/maven/repository2</localRepository>
 
     <pluginGroups/>
     <proxies/>

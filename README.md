@@ -35,6 +35,7 @@ A gyökérben lévő `build.sh` a Maven Wrapperrel buildel, csak a projekt sajá
 
 ```bash
 export TS_JAVA_HOME=/c/java/openjdk-25.0.2   # egyszer, például a ~/.bashrc-ben; vagy --java-home
+export TS_MAVEN_REPO=/c/maven/repository2    # opcionális lokális Maven repository; vagy --maven-repo
 ./build.sh                                   # clean verify: unit és integrációs tesztek, dokumentáció
 ./build.sh --online                          # ha új függőséget kell letölteni
 ./build.sh clean verify -Pno-docker          # Docker nélkül

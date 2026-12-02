@@ -29,7 +29,7 @@ A user-level `~/.m2/settings.xml` may contain a catch-all mirror (`<mirrorOf>*</
 
 - A Maven settings file **cannot include** another settings file. To "use" an existing clean settings file, reproduce its effective content.
 - The relative path in `maven.config` assumes Maven is started from the project root.
-- A `localRepository` path in the project settings is machine-specific; document it or omit it to use the default.
+- A `localRepository` path in the project settings is machine-specific: on another OS it becomes a relative directory. Keep it out of the committed settings and pass `-Dmaven.repo.local` per machine (here: `--maven-repo` of the build scripts).
 - Whether Maven 3.x interpolates variables inside `maven.config` was **not verified**; do not rely on it.
 - The IDE must be configured to use the wrapper and the project settings, otherwise IDE imports still use the user-level settings (residual risk).
 - An agent must never work around a missing artifact by editing mirrors, proxies or truststores.
