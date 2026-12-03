@@ -20,7 +20,12 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-14 | done | nit | Events and seats are returned unsorted |
 | T-15 | done | nit | main-api journals every error as `TOKEN_VALIDATION` |
 | FEAT-01 | open | feature | Compensation after a failed payment or reservation |
-| T-16 | open | minor | A concurrent payment of the same card reaches the client as 20999 |
+| T-16 | done | minor | A concurrent payment of the same card reaches the client as 20999 |
+| T-17 | open | minor | ticket-api answers 500 for an unexpected partner answer in the pre-check |
+| T-18 | open | minor | Every integrity violation of the `PENDING` insert is read as a repeated request |
+| T-19 | open | minor | The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests (to investigate) |
+| T-20 | open | minor | A failed release of the purchase lock replaces the decided answer |
+| T-21 | open | nit | A voided payment is recorded as `payment rejected 10107` |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -188,3 +193,37 @@ Design: `specs/adr/0009-reserve-a-seat-with-hold-pay-confirm.md` (proposed, 2026
 Found in FEAT-01 phase P1 (2026-12-03). When two payments of the same card run at once, core-api now refuses the second with 409 and 10110 (`CARD_PAYMENT_IN_PROGRESS`); before P1 it answered 500. ticket-api maps the answer to 20999 (unknown error), as it did with the 500. The client cannot tell a busy card from an unexpected failure, so this is not acceptable as the final behavior.
 
 Done when: ticket-api maps 10109 and 10110 to an agreed answer (error code and HTTP status decided by the product owner) instead of 20999, main-api passes it through, and a mapping and a contract test cover it.
+
+Resolved in FEAT-01 phase P3b (2026-12-03) by plan section 3.3 and 3.5: 409 10110 answers 409 10110 with `transactionId` (contract `reserve-card-payment-in-progress.json`, scenario test S22); 409 10109 is an unknown outcome and answers 202 20999 (pending), settled by the reconciler.
+
+## T-17 ticket-api answers 500 for an unexpected partner answer in the pre-check
+
+Found in FEAT-01 phase P3b (review F1, 2026-12-03). `PartnerErrorMapper` turns a partner 5xx or connection error into 20404 and a known 900xx code into its error; anything else (a 2xx with an unparsable body, a 4xx without a code) escapes as an exception, and ticket-api answers 500 `{message, id}`. main-api reads a 5xx without `errorCode` as "no answer" and answers 202 20999, although nothing was stored: the client is told the outcome is pending, and a repeat gets the same answer.
+
+Done when: every pre-check partner answer that is not a definite rejection ends as 503 20404 without `transactionId` (plan 4 step 1), and a test per answer kind covers it.
+
+## T-18 Every integrity violation of the `PENDING` insert is read as a repeated request
+
+Found in FEAT-01 phase P3b (review F4, 2026-12-03). `ReservationServiceImpl.purchase` catches every `DataIntegrityViolationException` of `accept` as the seat key `UQ_EVENT_SEAT`. Another violation (a value too long for a column, a NOT NULL of the history row) reaches `RepeatedRequestAnswer`, which finds no row and answers 409 20012 ("retry later") on every attempt, hiding the real error.
+
+Done when: only the seat key violation leads to the repeated-request answer; any other violation is a server error that is logged with its cause, and a test covers both.
+
+## T-19 The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests
+
+Found in FEAT-01 phase P3b (review F8, 2026-12-03; not reproduced). `ReservationLockServiceImpl.lock` inserts the `RESERVATION_LOCK` row in a `SERIALIZABLE` transaction. Several parallel inserts of the same (event, user) key can deadlock on MySQL; Spring reports that as a locking failure, not as a duplicate key, so the request answers 500 (202 from main-api) instead of 409 20012.
+
+Done when: a test with several parallel lock attempts of one key shows the actual MySQL behavior, and the isolation level and the exception handling are decided by its result (every losing attempt answers 409 20012).
+
+## T-20 A failed release of the purchase lock replaces the decided answer
+
+Found in FEAT-01 phase P3b (review F3, 2026-12-03). `ReservationServiceImpl.reserve` releases the purchase lock in `finally`. If `unlock` throws (for example a transient database error), its exception replaces the answer already decided: the client gets 500, which main-api turns into 202 20999 without `transactionId`. The lock stays until the reconciler removes it as stale.
+
+Decided (product owner, 2026-12-03): when the purchase succeeded or the seat was released, a failed unlock writes an error log and the request keeps its answer; the stale lock is left to the reconciler's cleanup.
+
+Done when: a failed unlock is logged as an error and never changes the request's answer, and a test covers a successful purchase and a released seat with a failing unlock.
+
+## T-21 A voided payment is recorded as `payment rejected 10107`
+
+Found in FEAT-01 phase P3b (review F5, 2026-12-03). When `/pay` answers 409 10107 (the payment was voided), the request flow moves the row to `CANCELLING` with the reason `payment rejected 10107`. Plan section 3.4 has the reason `payment voided` for this case.
+
+Done when: a 409 10107 of `/pay` writes `payment voided`, and a test covers it.

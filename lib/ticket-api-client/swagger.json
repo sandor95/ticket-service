@@ -102,6 +102,16 @@
               }
             }
           },
+          "202": {
+            "description": "Outcome pending, error code 20999; repeat the request to learn it",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDTO"
+                }
+              }
+            }
+          },
           "400": {
             "description": "HTTP request cannot be processed due validation error",
             "content": {
@@ -118,6 +128,26 @@
               "*/*": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Purchase in progress (20012) or card payment in progress (10110)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDTO"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Partner (20404) or core-api (20999) not available",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDTO"
                 }
               }
             }

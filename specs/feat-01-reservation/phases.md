@@ -1,6 +1,6 @@
 # FEAT-01 development phases
 
-How [plan.md](plan.md) (version 7.5) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
+How [plan.md](plan.md) (version 7.6) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
 
 - P4 gets a system test module (`app/system-test`) with all services, MySQL, RabbitMQ and Toxiproxy in Testcontainers.
 - CI stays as it is (`-Pno-docker`): the Testcontainers ITs and the system tests run locally through `ticket-build` with Docker; every phase validation records that local run.
@@ -101,7 +101,7 @@ Validation V3a (M1, M4, plus):
 DoD P3a:
 - [x] V3a passed and recorded in `validation/impl-P3a.md`.
 - [x] No client-visible change yet; all contract tests unchanged.
-- [ ] Committed.
+- [x] Committed.
 
 ### P3b ticket-api request flow and main-api answers
 
@@ -113,8 +113,8 @@ Validation V3b (M1, M2, M3, M4):
 - No transaction spans a remote call (I7): checked by review and by a test that holds the stubbed call open and reads the row from another connection.
 
 DoD P3b:
-- [ ] V3b passed and recorded in `validation/impl-P3b.md`.
-- [ ] Changed and new contract files of ticket-api and main-api approved.
+- [x] V3b passed and recorded in `validation/impl-P3b.md`.
+- [x] Changed and new contract files of ticket-api and main-api approved.
 - [ ] Committed.
 
 ### P3c reconciler

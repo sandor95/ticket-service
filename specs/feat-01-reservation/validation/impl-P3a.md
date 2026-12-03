@@ -92,4 +92,4 @@ Product owner decisions (2026-12-03): D1 to D4 accepted. Plan section 3.4 and th
 
 - [x] V3a passed and recorded here; deviations D1 to D4 accepted by the product owner.
 - [x] No client-visible change yet; all contract tests unchanged.
-- [ ] Committed.
+- [x] Committed.

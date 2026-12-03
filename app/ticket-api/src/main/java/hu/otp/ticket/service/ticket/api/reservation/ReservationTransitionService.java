@@ -1,6 +1,5 @@
 package hu.otp.ticket.service.ticket.api.reservation;
 
-import static hu.otp.ticket.service.ticket.api.model.ReservationStatus.CONFIRMED;
 import static hu.otp.ticket.service.ticket.api.model.ReservationStatus.PENDING;
 
 import hu.otp.ticket.service.ticket.api.model.Reservation;
@@ -30,11 +29,6 @@ public class ReservationTransitionService {
     // IMPORTANT: call it without an outer transaction; a UQ_EVENT_SEAT violation marks a joined transaction rollback-only
     public Reservation accept(Reservation reservation) {
         return insert(reservation, PENDING, ReservationReasons.REQUEST_ACCEPTED);
-    }
-
-    // NOTE: the old flow stores a row only after the partner sale and the payment succeeded (until P3b)
-    public Reservation confirmWithoutHold(Reservation reservation) {
-        return insert(reservation, CONFIRMED, ReservationReasons.RESERVED_WITHOUT_HOLD);
     }
 
     // NOTE: the caller sets the values the target status stores (hold expiry, partner reservation id) before the call;

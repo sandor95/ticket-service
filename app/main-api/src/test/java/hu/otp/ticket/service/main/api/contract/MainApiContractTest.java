@@ -38,11 +38,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 @WebMvcTest
 class MainApiContractTest {
@@ -124,7 +126,8 @@ class MainApiContractTest {
         reservation.setStartTime(OffsetDateTime.of(2026, 12, 31, 19, 0, 0, 0, ZoneOffset.UTC));
         reservation.setEndTime(OffsetDateTime.of(2026, 12, 31, 21, 0, 0, 0, ZoneOffset.UTC));
         reservation.setSuccess(true);
-        when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN)).thenReturn(reservation);
+        when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN))
+                .thenReturn(ResponseEntity.ok(reservation));
         String expectedBody = ContractJson.read("reservation-success.json");
 
         MockHttpServletResponse response = performReservation();
@@ -251,6 +254,44 @@ class MainApiContractTest {
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), response.getStatus());
         ContractJson.assertMatches(ticketApiBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldPassTheAcceptedStatusThroughWhenTheOutcomeIsPending() throws Exception {
+        ReservationResponseDTO pending = new ReservationResponseDTO().transactionId("tx-0001").success(false).errorCode(20999);
+        when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN))
+                .thenReturn(ResponseEntity.status(HttpStatus.ACCEPTED).body(pending));
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.ACCEPTED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("reservation-pending.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldAnswerPendingWhenTicketServiceGivesNoAnswer() throws Exception {
+        assertNoAnswerIsPending(new ResourceAccessException("Read timed out"));
+    }
+
+    @Test
+    void shouldAnswerPendingWhenTicketServiceFailsWithoutBody() throws Exception {
+        assertNoAnswerIsPending(downstreamServerError(HttpStatus.BAD_GATEWAY, ""));
+    }
+
+    @Test
+    void shouldAnswerPendingWhenTicketServiceFailsWithUnparsableBody() throws Exception {
+        assertNoAnswerIsPending(downstreamServerError(HttpStatus.INTERNAL_SERVER_ERROR, "<html>crash</html>"));
+    }
+
+    private void assertNoAnswerIsPending(RuntimeException failure) throws Exception {
+        when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN)).thenThrow(failure);
+
+        MockHttpServletResponse response = performReservation();
+
+        assertEquals(HttpStatus.ACCEPTED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("reservation-no-answer.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
     }
 
     @Test

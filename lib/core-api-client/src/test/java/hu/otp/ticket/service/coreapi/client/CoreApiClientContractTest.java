@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
@@ -47,7 +48,8 @@ class CoreApiClientContractTest {
 
     @BeforeEach
     void setUp() {
-        ApiClient apiClient = new CoreApiClientConfiguration().coreApiConfigClient(core.baseUrl());
+        ApiClient apiClient = new CoreApiClientConfiguration().coreApiConfigClient(core.baseUrl(), Duration.ofSeconds(10),
+                                                                                     Duration.ofSeconds(30));
         client = new CoreApiClient(apiClient);
     }
 
@@ -107,6 +109,17 @@ class CoreApiClientContractTest {
 
         assertEquals(409, exception.getStatusCode().value());
         assertTrue(exception.getResponseBodyAsString().contains("10110"));
+    }
+
+    @Test
+    void shouldThrowUnauthorizedWithCodeWhenCoreRejectsTheTokenAtPayment() throws IOException {
+        core.stubFor(post("/pay").willReturn(json(401, "pay-token-invalid.json")));
+        PaymentRequestDTO request = paymentRequest();
+
+        HttpClientErrorException exception = assertThrows(HttpClientErrorException.class, () -> client.pay(request, USER_TOKEN));
+
+        assertEquals(401, exception.getStatusCode().value());
+        assertTrue(exception.getResponseBodyAsString().contains("10051"));
     }
 
     @Test

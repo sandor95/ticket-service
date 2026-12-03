@@ -1,0 +1,9 @@
+{
+  "transactionId": "tx-0001",
+  "eventName": null,
+  "seatCode": null,
+  "startTime": null,
+  "endTime": null,
+  "success": false,
+  "errorCode": 20999
+}

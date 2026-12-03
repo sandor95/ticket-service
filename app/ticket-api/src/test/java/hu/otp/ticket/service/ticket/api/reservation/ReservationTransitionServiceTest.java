@@ -52,19 +52,6 @@ class ReservationTransitionServiceTest {
     }
 
     @Test
-    void shouldInsertTheOldFlowSaleAsConfirmedWithItsHistoryRow() {
-        // given
-        when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // when
-        Reservation saved = service.confirmWithoutHold(reservation(null));
-
-        // then
-        assertEquals(CONFIRMED, saved.getStatus());
-        verifyHistory(null, CONFIRMED, "reserved without hold");
-    }
-
-    @Test
     void shouldMoveTheRowFromTheReadVersionAndRecordTheReason() {
         // given
         Reservation reservation = reservation(PENDING);

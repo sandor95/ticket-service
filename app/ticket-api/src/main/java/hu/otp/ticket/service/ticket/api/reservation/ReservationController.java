@@ -1,9 +1,12 @@
 package hu.otp.ticket.service.ticket.api.reservation;
 
+import static hu.otp.ticket.service.Const.BUDAPEST_ZONE_ID;
 import static hu.otp.ticket.service.Const.USER_ID_PARAM;
 import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 import static hu.otp.ticket.service.ticket.api.TicketApiApplication.APP_NAME;
 
+import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.Map;
 
 import hu.otp.ticket.service.journal.JournalService;
@@ -40,7 +43,11 @@ public class ReservationController {
     private final JournalService journalService;
 
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Seat reservation was successful", useReturnTypeSchema = true)
+        @ApiResponse(responseCode = "200", description = "Seat reservation was successful", useReturnTypeSchema = true),
+        @ApiResponse(responseCode = "202", description = "Outcome pending, error code 20999; repeat the request to learn it",
+                     useReturnTypeSchema = true),
+        @ApiResponse(responseCode = "409", description = "Purchase in progress (20012) or card payment in progress (10110)",
+                     useReturnTypeSchema = true)
     })
     @Operation(operationId = "reserveSeat",
             description = "Reserve a seat for an event",
@@ -65,7 +72,7 @@ public class ReservationController {
         log.info("Seat reservation requested for seat {} at event {} for userId {}. Transaction started with Id: {}",
                 seatCode, eventId, userId, transactionId);
         String token = headers.get(X_USER_TOKEN);
-        commonService.validateToken(userId, token);
+        commonService.validatePurchaseToken(userId, token);
         ReservationDTO reservationDTO = ReservationDTO.builder()
                                                       .userId(userId).cardId(cardId)
                                                       .eventId(eventId).seatCode(seatCode)
@@ -73,20 +80,25 @@ public class ReservationController {
                                                       .build();
         reservationService.checkSeatAvailable(reservationDTO);
         Reservation reservation = reservationService.reserve(reservationDTO);
-        ReservationResponseDTO response = buildReservationResponse(reservation, reservationDTO);
+        ReservationResponseDTO response = buildReservationResponse(reservation);
         saveJournal(reservationDTO);
         return response;
     }
 
-    private ReservationResponseDTO buildReservationResponse(Reservation reservation, ReservationDTO dto) {
+    // NOTE: built from the confirmed row, which may be the earlier purchase of a repeated request (plan section 4 step 3)
+    private ReservationResponseDTO buildReservationResponse(Reservation reservation) {
         return ReservationResponseDTO.builder()
-                                    .eventName(dto.getEventName())
+                                    .eventName(reservation.getEventName())
                                     .seatCode(reservation.getSeatCode())
                                     .transactionId(reservation.getTransactionId())
-                                    .startTime(dto.getStartTime())
-                                    .endTime(dto.getEndTime())
+                                    .startTime(toZoned(reservation.getEventStart()))
+                                    .endTime(toZoned(reservation.getEventEnd()))
                                     .success(true)
                                     .build();
+    }
+
+    private static ZonedDateTime toZoned(Instant time) {
+        return time == null ? null : time.atZone(BUDAPEST_ZONE_ID);
     }
 
     private void saveJournal(ReservationDTO reservationDTO) {

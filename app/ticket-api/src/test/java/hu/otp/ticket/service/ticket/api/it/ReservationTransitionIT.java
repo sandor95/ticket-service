@@ -195,12 +195,12 @@ class ReservationTransitionIT extends IntegrationTestSupport {
     @Test
     void shouldKeepTheSeatKeyOfConfirmedReservation() {
         // given
-        Reservation confirmed = transitions.confirmWithoutHold(newReservation(nextSeat()));
+        Reservation confirmed = acceptedReservation();
+        walk(confirmed, List.of(HELD, PAID, CONFIRMED));
 
         // when, then
-        assertEquals(List.of("null|CONFIRMED|reserved without hold"), history(confirmed.getTransactionId()));
         assertThrows(DataIntegrityViolationException.class, () -> transitions.accept(newReservation(confirmed.getSeatCode())));
-        assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM RESERVATION_HISTORY WHERE EVENT_ID = ? "
+        assertEquals(4, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM RESERVATION_HISTORY WHERE EVENT_ID = ? "
                                                     + "AND SEAT_CODE = ?", Integer.class, EVENT_ID, confirmed.getSeatCode()),
                      "the refused insert leaves no history row");
     }

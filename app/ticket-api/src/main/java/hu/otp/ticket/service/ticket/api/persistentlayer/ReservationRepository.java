@@ -1,5 +1,7 @@
 package hu.otp.ticket.service.ticket.api.persistentlayer;
 
+import java.util.Optional;
+
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,6 +12,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+
+    Optional<Reservation> findByEventIdAndSeatCode(Long eventId, String seatCode);
 
     // NOTE: the row moves only from the status and version the caller read; the database clock sets UPDATED_AT
     @Modifying(flushAutomatically = true, clearAutomatically = true)

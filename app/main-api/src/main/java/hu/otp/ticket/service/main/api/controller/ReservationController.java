@@ -16,22 +16,32 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 
+@Slf4j
 @RequiredArgsConstructor
 @RestController
 public class ReservationController {
+
+    private static final int OUTCOME_PENDING = 20999;
 
     private final TokenValidationService tokenValidationService;
 
     private final TicketApiClient ticketApiClient;
 
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Seat reservation was successful", useReturnTypeSchema = true)
+        @ApiResponse(responseCode = "200", description = "Seat reservation was successful", useReturnTypeSchema = true),
+        @ApiResponse(responseCode = "202", description = "Outcome pending, error code 20999; repeat the request to learn it",
+                     useReturnTypeSchema = true)
     })
     @Operation(operationId = "reserveSeat",
             description = "Reserve a seat for an event",
@@ -47,13 +57,31 @@ public class ReservationController {
                                 content = @Content(schema = @Schema(implementation = String.class)))}
     )
     @PostMapping("/reservation")
-    public ReservationResponseDTO reserve(@RequestHeader Map<String, String> headers,
+    public ResponseEntity<ReservationResponseDTO> reserve(@RequestHeader Map<String, String> headers,
                                           @RequestParam(EVENT_ID_PARAM) Long eventId,
                                           @RequestParam(SEAT_CODE_PARAM) String seatCode,
                                           @RequestParam(USER_ID_PARAM) Long userId,
                                           @RequestParam(CARD_ID_PARAM) String cardId) throws TokenValidationException {
         String token = headers.get(X_USER_TOKEN);
         tokenValidationService.validateToken(userId, token);
-        return ticketApiClient.reserveSeat(eventId, seatCode, userId, cardId, token);
+        try {
+            ResponseEntity<ReservationResponseDTO> answer = ticketApiClient.reserveSeat(eventId, seatCode, userId, cardId,
+                                                                                        token);
+            return ResponseEntity.status(answer.getStatusCode()).body(answer.getBody());
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().is5xxServerError() && !TicketApiAnswer.hasErrorCode(ex.getResponseBodyAsString())) {
+                return noAnswer(ex);
+            }
+            throw ex;
+        } catch (RestClientException ex) {
+            return noAnswer(ex);
+        }
+    }
+
+    // NOTE: main-api cannot tell whether ticket-api started the purchase, so no answer means pending (plan section 3.5)
+    private static ResponseEntity<ReservationResponseDTO> noAnswer(RestClientException exception) {
+        log.warn("No answer from ticket-api: the outcome is pending", exception);
+        ReservationResponseDTO pending = new ReservationResponseDTO().success(false).errorCode(OUTCOME_PENDING);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(pending);
     }
 }

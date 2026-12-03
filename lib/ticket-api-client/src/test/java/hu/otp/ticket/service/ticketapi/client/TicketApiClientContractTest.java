@@ -10,12 +10,14 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -29,6 +31,8 @@ import hu.otp.ticket.service.ticket.api.client.model.ReservationResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.HttpClientErrorException;
 
 class TicketApiClientContractTest {
 
@@ -49,7 +53,8 @@ class TicketApiClientContractTest {
 
     @BeforeEach
     void setUp() {
-        ApiClient apiClient = new TicketApiClientConfiguration().ticketApiConfigClient(ticket.baseUrl());
+        ApiClient apiClient = new TicketApiClientConfiguration().ticketApiConfigClient(ticket.baseUrl(), Duration.ofSeconds(10),
+                                                                                      Duration.ofSeconds(300));
         client = new TicketApiClient(apiClient);
     }
 
@@ -85,8 +90,10 @@ class TicketApiClientContractTest {
         ticket.stubFor(post(urlPathMatching("/reserve/event/.*")).willReturn(json("reserve-success.json")));
         OffsetDateTime expectedStart = OffsetDateTime.of(2026, 12, 31, 20, 0, 0, 0, ZoneOffset.ofHours(1));
 
-        ReservationResponseDTO reservation = client.reserveSeat(EVENT_ID, "S2", USER_ID, "C0001", USER_TOKEN);
+        ResponseEntity<ReservationResponseDTO> answer = client.reserveSeat(EVENT_ID, "S2", USER_ID, "C0001", USER_TOKEN);
 
+        assertEquals(200, answer.getStatusCode().value());
+        ReservationResponseDTO reservation = answer.getBody();
         assertTrue(reservation.getSuccess());
         assertEquals("tx-0001", reservation.getTransactionId());
         assertEquals("S2", reservation.getSeatCode());
@@ -97,9 +104,35 @@ class TicketApiClientContractTest {
                           .withQueryParam("cardid", equalTo("C0001")));
     }
 
+    @Test
+    void shouldKeepTheAcceptedStatusWhenTheOutcomeIsPending() throws IOException {
+        ticket.stubFor(post(urlPathMatching("/reserve/event/.*")).willReturn(json("reserve-pending.json", 202)));
+
+        ResponseEntity<ReservationResponseDTO> answer = client.reserveSeat(EVENT_ID, "S2", USER_ID, "C0001", USER_TOKEN);
+
+        assertEquals(202, answer.getStatusCode().value());
+        assertEquals(20999, answer.getBody().getErrorCode());
+        assertEquals("tx-0001", answer.getBody().getTransactionId());
+    }
+
+    @Test
+    void shouldKeepTheErrorCodeOfAnUnauthorizedReservation() throws IOException {
+        ticket.stubFor(post(urlPathMatching("/reserve/event/.*")).willReturn(json("reserve-unauthorized-10051.json", 401)));
+
+        HttpClientErrorException exception = assertThrows(HttpClientErrorException.class,
+                                                          () -> client.reserveSeat(EVENT_ID, "S2", USER_ID, "C0001", USER_TOKEN));
+
+        assertEquals(401, exception.getStatusCode().value());
+        assertTrue(exception.getResponseBodyAsString().contains("10051"));
+    }
+
     private static ResponseDefinitionBuilder json(String contractFile) throws IOException {
+        return json(contractFile, 200);
+    }
+
+    private static ResponseDefinitionBuilder json(String contractFile, int status) throws IOException {
         String body = Files.readString(PROVIDER_CONTRACTS.resolve(contractFile), StandardCharsets.UTF_8);
-        return aResponse().withStatus(200)
+        return aResponse().withStatus(status)
                           .withHeader("Content-Type", "application/json")
                           .withBody(body);
     }

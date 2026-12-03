@@ -21,9 +21,6 @@ public final class ReservationReasons {
 
     public static final String PAYMENT_REFUNDED = "payment refunded";
 
-    // NOTE: the old flow's reason until it is replaced by the hold, pay, confirm flow (P3b)
-    public static final String RESERVED_WITHOUT_HOLD = "reserved without hold";
-
     private ReservationReasons() {
     }
 

@@ -37,6 +37,8 @@ springdoc:
 
 core-api:
   url: '${CORE_API_URL:http://localhost:8081/}'
+  connect-timeout: ${CORE_API_CONNECT_TIMEOUT:10s}
+  read-timeout: ${CORE_API_READ_TIMEOUT:30s}
 
 partner-api:
   url: '${PARTNER_API_URL:http://localhost:8084/}'
