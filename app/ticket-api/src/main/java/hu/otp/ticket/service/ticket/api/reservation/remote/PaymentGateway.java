@@ -7,12 +7,14 @@ import hu.otp.ticket.service.core.api.client.model.PaymentRequestDTO;
 import hu.otp.ticket.service.core.api.client.model.PaymentResponseDTO;
 import hu.otp.ticket.service.core.api.client.model.PaymentStatusDTO;
 import hu.otp.ticket.service.coreapi.client.CoreApiClient;
+import hu.otp.ticket.service.ticket.api.common.RemoteErrorCode;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.reservation.model.RemoteOutcome;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -27,6 +29,8 @@ public class PaymentGateway {
     // NOTE: a 409 of a refund is a state that needs an operator, not a retry (plan section 3.3)
     private static final Map<Integer, Set<Integer>> REFUND_REJECTIONS = Map.of(409, RemoteCall.ANY_CODE);
 
+    private static final Map<Integer, Set<Integer>> NO_REJECTION = Map.of();
+
     private final CoreApiClient coreApiClient;
 
     public RemoteOutcome<Boolean> pay(Reservation reservation, String token) {
@@ -38,6 +42,35 @@ public class PaymentGateway {
         return RemoteCall.classify("Refund of " + reservation.getTransactionId(),
                                    () -> refunded(coreApiClient.refundPayment(reservation.getTransactionId())),
                                    REFUND_REJECTIONS);
+    }
+
+    // NOTE: plan section 5, HELD: the stored payment status decides; no answer waits for the next round
+    public RemoteOutcome<PaymentStatusDTO> status(Reservation reservation) {
+        return RemoteCall.classify("Payment status of " + reservation.getTransactionId(),
+                                   () -> reported(coreApiClient.getPaymentStatus(reservation.getTransactionId())), NO_REJECTION);
+    }
+
+    // NOTE: plan section 5, NOT_FOUND: 200 VOIDED or REJECTED, and 409 PAID report the payment's status; any other
+    // answer (409 10109 for a payment still running included) is unknown
+    public RemoteOutcome<PaymentStatusDTO> voidPayment(Reservation reservation) {
+        return RemoteCall.classify("Void of " + reservation.getTransactionId(), () -> voided(reservation), NO_REJECTION);
+    }
+
+    private RemoteOutcome<PaymentStatusDTO> voided(Reservation reservation) {
+        try {
+            return reported(coreApiClient.voidPayment(reservation.getTransactionId()));
+        } catch (HttpClientErrorException.Conflict ex) {
+            if (!PaymentStatusDTO.StatusEnum.PAID.getValue().equals(RemoteErrorCode.readStatus(ex))) {
+                throw ex;
+            }
+            PaymentStatusDTO paid = new PaymentStatusDTO();
+            paid.setStatus(PaymentStatusDTO.StatusEnum.PAID);
+            return RemoteOutcome.success(paid);
+        }
+    }
+
+    private static RemoteOutcome<PaymentStatusDTO> reported(PaymentStatusDTO answer) {
+        return answer != null && answer.getStatus() != null ? RemoteOutcome.success(answer) : RemoteOutcome.unknown();
     }
 
     private static RemoteOutcome<Boolean> paid(PaymentResponseDTO answer) {

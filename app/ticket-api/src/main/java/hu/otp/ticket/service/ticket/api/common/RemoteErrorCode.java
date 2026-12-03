@@ -19,4 +19,14 @@ public final class RemoteErrorCode {
             return null;
         }
     }
+
+    // NOTE: a 409 of core-api's void names the stored payment status ({status, errorCode})
+    public static String readStatus(RestClientResponseException exception) {
+        try {
+            JsonNode status = MAPPER.readTree(exception.getResponseBodyAsString()).path("status");
+            return status.isString() ? status.asString() : null;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
 }

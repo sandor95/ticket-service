@@ -1,6 +1,6 @@
 # FEAT-01 development phases
 
-How [plan.md](plan.md) (version 7.6) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
+How [plan.md](plan.md) (version 7.7) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
 
 - P4 gets a system test module (`app/system-test`) with all services, MySQL, RabbitMQ and Toxiproxy in Testcontainers.
 - CI stays as it is (`-Pno-docker`): the Testcontainers ITs and the system tests run locally through `ticket-build` with Docker; every phase validation records that local run.
@@ -115,7 +115,7 @@ Validation V3b (M1, M2, M3, M4):
 DoD P3b:
 - [x] V3b passed and recorded in `validation/impl-P3b.md`.
 - [x] Changed and new contract files of ticket-api and main-api approved.
-- [ ] Committed.
+- [x] Committed.
 
 ### P3c reconciler
 
@@ -127,8 +127,8 @@ Validation V3c (M1, M2, M4, M5):
 - After every scenario: no non-terminal row and no purchase lock left while the stubs answer (I10); every debit ends confirmed or refunded (I2).
 
 DoD P3c:
-- [ ] V3c passed and recorded in `validation/impl-P3c.md`.
-- [ ] Compose smoke (M6) of the new flow: success, rejected payment, partner stopped during a purchase; results recorded.
+- [x] V3c passed and recorded in `validation/impl-P3c.md`.
+- [x] Compose smoke (M6) of the new flow: success, rejected payment, partner stopped during a purchase; results recorded.
 - [ ] Committed.
 
 ### P4 removal of `/reserve` and system validation

@@ -1,5 +1,6 @@
 package hu.otp.ticket.service.ticket.api.reservation;
 
+import static hu.otp.ticket.service.ticket.api.model.ReservationStatus.CANCELLING;
 import static hu.otp.ticket.service.ticket.api.model.ReservationStatus.PENDING;
 
 import hu.otp.ticket.service.ticket.api.model.Reservation;
@@ -50,6 +51,23 @@ public class ReservationTransitionService {
         record(reservation, source, target, reason);
         reservation.setStatus(target);
         reservation.setVersion(reservation.getVersion() + 1);
+    }
+
+    // NOTE: plan section 5: the reconciler counts its attempt and takes the row over from the version it read
+    public void countAttempt(Reservation reservation) {
+        if (reservationRepository.countAttemptAtReadVersion(reservation) == 0) {
+            throw new ReservationConflictException(reservation.getTransactionId());
+        }
+        reservation.setAttempts(reservation.getAttempts() + 1);
+        reservation.setVersion(reservation.getVersion() + 1);
+    }
+
+    // NOTE: step 7 cancels with the reason the row was moved to CANCELLING with
+    @Transactional(readOnly = true)
+    public String cancellingReason(Reservation reservation) {
+        return historyRepository.findFirstByTransactionIdAndToStatusOrderByIdDesc(reservation.getTransactionId(), CANCELLING)
+                                .map(ReservationHistory::getReason)
+                                .orElse(ReservationReasons.HOLD_OUTCOME_UNKNOWN);
     }
 
     private Reservation insert(Reservation reservation, ReservationStatus status, String reason) {

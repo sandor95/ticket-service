@@ -2,6 +2,7 @@ package hu.otp.ticket.service.ticket.api.reservation;
 
 import static hu.otp.ticket.service.ticket.api.model.ReservationStatus.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
@@ -47,7 +48,7 @@ class ReservationSettlementTest {
     void shouldReleaseTheRowWhenThePartnerFreedTheSeat() {
         when(seatGateway.cancel(reservation, REASON)).thenReturn(RemoteOutcome.success(StatusEnum.FREE));
 
-        settlement.cancel(reservation, REASON);
+        assertTrue(settlement.cancel(reservation, REASON));
 
         verify(transitions).move(reservation, CANCELLED, "seat released");
     }
@@ -65,7 +66,7 @@ class ReservationSettlementTest {
     void shouldReportSoldSeatThatCannotBeCancelledAndKeepTheRow() {
         when(seatGateway.cancel(reservation, REASON)).thenReturn(RemoteOutcome.rejected(90011));
 
-        settlement.cancel(reservation, REASON);
+        assertFalse(settlement.cancel(reservation, REASON));
 
         verifyNoInteractions(transitions);
         assertTrue(journaledError().getContent().contains("90011"));
@@ -75,7 +76,7 @@ class ReservationSettlementTest {
     void shouldKeepTheRowWhenTheCancelOutcomeIsUnknown() {
         when(seatGateway.cancel(reservation, REASON)).thenReturn(RemoteOutcome.unknown());
 
-        settlement.cancel(reservation, REASON);
+        assertFalse(settlement.cancel(reservation, REASON));
 
         verifyNoInteractions(transitions, journalService);
     }
@@ -85,7 +86,7 @@ class ReservationSettlementTest {
         when(seatGateway.cancel(reservation, REASON)).thenReturn(RemoteOutcome.success(StatusEnum.FREE));
         doThrow(new ReservationConflictException("tx-1")).when(transitions).move(reservation, CANCELLED, "seat released");
 
-        settlement.cancel(reservation, REASON);
+        assertFalse(settlement.cancel(reservation, REASON));
 
         verifyNoInteractions(journalService);
     }
@@ -94,7 +95,7 @@ class ReservationSettlementTest {
     void shouldReleaseTheRowWhenThePaymentWasRefunded() {
         when(paymentGateway.refund(reservation)).thenReturn(RemoteOutcome.success(true));
 
-        settlement.refund(reservation);
+        assertTrue(settlement.refund(reservation));
 
         verify(transitions).move(reservation, REFUNDED, "payment refunded");
     }
@@ -103,7 +104,7 @@ class ReservationSettlementTest {
     void shouldReportRefusedRefundAndKeepTheRow() {
         when(paymentGateway.refund(reservation)).thenReturn(RemoteOutcome.rejected(10108));
 
-        settlement.refund(reservation);
+        assertFalse(settlement.refund(reservation));
 
         verifyNoInteractions(transitions);
         Journal journal = journaledError();
@@ -115,7 +116,7 @@ class ReservationSettlementTest {
     void shouldKeepTheRowWhenTheRefundOutcomeIsUnknown() {
         when(paymentGateway.refund(reservation)).thenReturn(RemoteOutcome.unknown());
 
-        settlement.refund(reservation);
+        assertFalse(settlement.refund(reservation));
 
         verifyNoInteractions(transitions, journalService);
     }

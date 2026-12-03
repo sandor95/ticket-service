@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.util.Optional;
+
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationHistory;
 import hu.otp.ticket.service.ticket.api.model.ReservationStatus;
@@ -118,6 +120,54 @@ class ReservationTransitionServiceTest {
         // when, then
         assertThrows(IllegalStateException.class, () -> service.move(reservation, CANCELLING, "payment voided"));
         verifyNoInteractions(reservationRepository, historyRepository);
+    }
+
+    @Test
+    void shouldCountTheAttemptAndTakeTheRowOverFromTheReadVersion() {
+        // given
+        Reservation reservation = reservation(HELD);
+        when(reservationRepository.countAttemptAtReadVersion(reservation)).thenReturn(1);
+
+        // when
+        service.countAttempt(reservation);
+
+        // then
+        assertEquals(1, reservation.getAttempts());
+        assertEquals(4L, reservation.getVersion());
+        verifyNoInteractions(historyRepository);
+    }
+
+    @Test
+    void shouldStopTheAttemptWhenAnotherWriterMovedTheRow() {
+        // given
+        Reservation reservation = reservation(HELD);
+        when(reservationRepository.countAttemptAtReadVersion(reservation)).thenReturn(0);
+
+        // when, then
+        assertThrows(ReservationConflictException.class, () -> service.countAttempt(reservation));
+        assertEquals(0, reservation.getAttempts());
+        assertEquals(3L, reservation.getVersion());
+    }
+
+    @Test
+    void shouldCancelWithTheReasonOfTheLastMoveToCancelling() {
+        // given
+        ReservationHistory row = ReservationHistory.builder().reason("payment rejected 10101").build();
+        when(historyRepository.findFirstByTransactionIdAndToStatusOrderByIdDesc(TRANSACTION_ID, CANCELLING))
+                .thenReturn(Optional.of(row));
+
+        // when, then
+        assertEquals("payment rejected 10101", service.cancellingReason(reservation(CANCELLING)));
+    }
+
+    @Test
+    void shouldCancelForUnknownHoldOutcomeWhenTheReasonIsMissing() {
+        // given
+        when(historyRepository.findFirstByTransactionIdAndToStatusOrderByIdDesc(TRANSACTION_ID, CANCELLING))
+                .thenReturn(Optional.empty());
+
+        // when, then
+        assertEquals("hold outcome unknown", service.cancellingReason(reservation(CANCELLING)));
     }
 
     private void verifyHistory(ReservationStatus source, ReservationStatus target, String reason) {

@@ -1,6 +1,6 @@
 # FEAT-01 plan: reserve a seat with hold, pay, confirm
 
-Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.6 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3 to 7.6 record the product owner's decisions of phases P1, P2, P3a and P3b; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
+Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.7 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3 to 7.7 record the product owner's decisions of phases P1, P2, P3a, P3b and P3c; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
 
 ## 1. Configuration and conventions
 
@@ -13,7 +13,7 @@ Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md
 | `RECONCILER_ALERT_ATTEMPTS` | 20; from then on every further round on that row also writes an `ERROR` journal entry; the reconciler keeps trying | ticket-api |
 | `PAYMENT_LOCK_TTL` | 60 s; longer than one payment's processing inside core-api | core-api |
 | job lock (`lockAtMostFor` / `lockAtLeastFor`) | reconciler 10 min / 30 s; expiry job 5 min / 30 s | ticket-api, partner |
-| `RECONCILER_BATCH_SIZE`, `RECONCILER_ROUND_BUDGET` | 50 rows, oldest `UPDATED_AT` first; 8 min (a round stops taking new rows after it, so it always ends before its job lock's `lockAtMostFor`) | ticket-api |
+| `RECONCILER_BATCH_SIZE`, `RECONCILER_ROUND_BUDGET` | 50 rows, oldest `UPDATED_AT` first; 7 min, measured as elapsed time on the instance (a round stops taking new rows after it; the last row needs at most 4 remote calls of 40 s, so the round ends by 9 min 40 s, before its job lock's `lockAtMostFor`) | ticket-api |
 | partner and core client timeouts | connect 10 s, read 30 s (durations of failed calls: section 7) | ticket-api |
 | ticket-api client timeout in main-api | connect 10 s, read 300 s; longer than ticket-api's longest request (at most 7 remote calls of 40 s each: token, two pre-check reads, hold, pay, confirm, and cancel or refund) | main-api |
 
@@ -178,7 +178,7 @@ Each numbered step that writes runs in its own short transaction; no transaction
    - success: status `CONFIRMED`, store `PARTNER_RESERVATION_ID`; answer 200.
    - definite rejection: status `REFUND_PENDING`, step 8; answer 400 20010 (90010) or 400 20011 (90090).
    - unknown: the row stays `PAID`; answer 202 20999.
-7. Cancel (from `CANCELLING`): partner cancel with the reason of the `-> CANCELLING` history row. 200 `FREE` or `NOTHING_TO_CANCEL`: delete the row, history `CANCELLING -> CANCELLED`. 409 90011 cannot happen in normal operation (a seat is sold to a transaction only by a confirm, and a confirm only follows a successful payment); it means inconsistent data: write an `ERROR` journal entry and leave the row `CANCELLING` for an operator; the reconciler repeats the cancel and the entry. Unknown: the row stays `CANCELLING`.
+7. Cancel (from `CANCELLING`): partner cancel with the reason of the `-> CANCELLING` history row (without one, from data changed by hand: `hold outcome unknown`). 200 `FREE` or `NOTHING_TO_CANCEL`: delete the row, history `CANCELLING -> CANCELLED`. 409 90011 cannot happen in normal operation (a seat is sold to a transaction only by a confirm, and a confirm only follows a successful payment); it means inconsistent data: write an `ERROR` journal entry and leave the row `CANCELLING` for an operator; the reconciler repeats the cancel and the entry. Unknown: the row stays `CANCELLING`.
 8. Refund (from `REFUND_PENDING`): core refund. 200: delete the row, history `REFUND_PENDING -> REFUNDED`. Otherwise the row stays `REFUND_PENDING`.
 9. Always: release the own `RESERVATION_LOCK`, also when the request stops early.
 
@@ -186,7 +186,7 @@ The client answer of a step is sent after the steps it starts (7 or 8) have run;
 
 ## 5. Reconciler (ticket-api, cluster-wide)
 
-Every `RECONCILER_INTERVAL` each instance tries the job lock; the instance that gets it runs the round, the others skip it. A round takes up to `RECONCILER_BATCH_SIZE` non-terminal rows whose `UPDATED_AT` is older than `RECONCILER_MIN_AGE`, oldest first, stops taking rows when `RECONCILER_ROUND_BUDGET` has passed, increments `ATTEMPTS` (which also sets `UPDATED_AT`) and handles each by status:
+Every `RECONCILER_INTERVAL` each instance tries the job lock; the instance that gets it runs the round, the others skip it. A round takes up to `RECONCILER_BATCH_SIZE` non-terminal rows whose `UPDATED_AT` is older than `RECONCILER_MIN_AGE`, oldest first, stops taking rows when `RECONCILER_ROUND_BUDGET` has passed, increments `ATTEMPTS` and `VERSION` (which also sets `UPDATED_AT`; conditioned on the read status and `VERSION`, so a row another writer moved is skipped, and a request that read the earlier version stops at its next move) and handles each by status:
 
 | Status | Action |
 |---|---|
@@ -196,7 +196,7 @@ Every `RECONCILER_INTERVAL` each instance tries the job lock; the instance that 
 | `CANCELLING` | step 7 |
 | `REFUND_PENDING` | step 8 |
 
-It also deletes every `RESERVATION_LOCK` older than `RECONCILER_MIN_AGE`. Every outcome it reaches (a status change) also writes a `RECONCILIATION` journal entry (new `JournalType`); from the `RECONCILER_ALERT_ATTEMPTS`-th attempt on a row, it writes an `ERROR` journal entry in every further round on that row. The reconciler never answers a client.
+It also deletes every `RESERVATION_LOCK` older than `RECONCILER_MIN_AGE`. Every outcome it reaches (a status change) also writes a `RECONCILIATION` journal entry (new `JournalType`); from the `RECONCILER_ALERT_ATTEMPTS`-th attempt on a row, it writes an `ERROR` journal entry in every further round on that row. The entry names the source and target status; the reason is in `RESERVATION_HISTORY`. Journal entries are best-effort: a crash or a broker outage after the status change can lose one. An unexpected error on one row is logged and the round goes on; the row waits for the next round. The reconciler never answers a client.
 
 An unsettled row is therefore retried about every `RECONCILER_MIN_AGE` plus `RECONCILER_INTERVAL` (4 min); within a 30-minute hold it gets about 7 attempts.
 
@@ -283,6 +283,7 @@ Version 7 and 7.1 (review of version 6, validation round 7):
 - 7.4 (product owner, phase P2): until `/reserve` is removed (P4) it writes a `TICKET_HISTORY` row `RESERVE` with the reason `reserved without hold`; a missing or invalid `x-transaction-id` (blank, over 64 characters) or cancel `reason` (blank, over 255 characters) answers 400 `{message, id}`, the shape of the existing 400 answers; confirm of an unknown event or seat answers 422 90001 or 90002, cancel of an unknown event or seat answers 200 `NOTHING_TO_CANCEL`.
 - 7.5 (product owner, phase P3a): until P3b replaces the old ticket-api flow, it stores its sale as `CONFIRMED` with a `RESERVATION_HISTORY` row `null -> CONFIRMED` and the reason `reserved without hold`; rows of the old flow migrate from `NEW` to `CONFIRMED` without a history row (their price, card and event columns stay empty, their times are the migration time); V2 of ticket-api is deployed with no older ticket-api instance running, and journal-api gets the `RECONCILIATION` type before ticket-api writes it; section 3.4 names the sources of `-> CANCELLING` (`PENDING`, `HELD`) as in 10.4.
 - 7.6 (product owner, phase P3b): the old ticket-api flow is gone, so section 3.4 no longer has `null -> CONFIRMED` `reserved without hold`; if the existing row disappears between the refused insert and its read, a repeated request answers 409 20012 without `transactionId`; rows of the old flow (migrated `CONFIRMED`) answer a repeated request with 200 and empty event data; the token rule of step 1 (any answer other than `SUCCESS` or `FAILURE` with 10050 or 10051 is 503 20999) applies to the purchase only, event queries keep their answers; the core-api and ticket-api clients use the JDK HTTP client pinned to HTTP/1.1, because `HttpURLConnection` drops the body of a 401 to a POST.
+- 7.7 (product owner, phase P3c): `RECONCILER_ROUND_BUDGET` 7 min instead of 8, so a round ends before the job lock's `lockAtMostFor` (section 1); the reconciler's attempt also increments `VERSION`; the round budget is elapsed time on the instance; an unexpected error on one row does not stop the round; `RECONCILIATION` entries name the statuses, not the reason; journal entries are best-effort; a `CANCELLING` row without a `-> CANCELLING` history row (data changed by hand) is cancelled with `hold outcome unknown`.
 
 ## 9. Delivery slices
 
@@ -406,7 +407,7 @@ sequenceDiagram
 flowchart TD
   start([every minute on every pod]) --> lock{job lock taken?}
   lock -- no --> skip([skip this round])
-  lock -- yes --> pick["take up to 50 rows, UPDATED_AT older than 3 min, oldest first, stop taking rows after 8 min"]
+  lock -- yes --> pick["take up to 50 rows, UPDATED_AT older than 3 min, oldest first, stop taking rows after 7 min"]
   pick --> att["ATTEMPTS plus 1, from the 20th attempt also an ERROR journal entry"]
   att --> each{status of the row}
   each -- PENDING --> c1[CANCELLING: hold outcome unknown] --> cancel[partner cancel]

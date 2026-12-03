@@ -30,6 +30,17 @@ class RemoteErrorCodeTest {
         assertNull(RemoteErrorCode.read(error("<html>")));
     }
 
+    @Test
+    void shouldReadThePaymentStatusFromTheBody() {
+        assertEquals("PAID", RemoteErrorCode.readStatus(error("{\"status\":\"PAID\",\"errorCode\":10108}")));
+    }
+
+    @Test
+    void shouldReturnNoStatusWhenTheBodyHasNone() {
+        assertNull(RemoteErrorCode.readStatus(error("{\"errorCode\":10109}")));
+        assertNull(RemoteErrorCode.readStatus(error("<html>")));
+    }
+
     private static HttpClientErrorException error(String body) {
         return HttpClientErrorException.create(HttpStatus.BAD_REQUEST, "Bad Request", new HttpHeaders(),
                                                body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);

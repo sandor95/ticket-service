@@ -50,6 +50,8 @@ abstract class IntegrationTestSupport {
         registry.add("spring.datasource.password", () -> "TICKET_123");
         registry.add("spring.rabbitmq.host", RABBIT::getHost);
         registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
+        // NOTE: tests run reconciler rounds themselves; the scheduled round would touch their rows
+        registry.add("reconciler.initial-delay", () -> "PT1H");
     }
 
     private static void initializeDatabases() {

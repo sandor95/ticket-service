@@ -108,4 +108,4 @@ Decided by the product owner on 2026-12-03: D1 to D5 accepted (plan version 7.6)
 
 - [x] V3b passed and recorded here.
 - [x] Changed and new contract files of ticket-api and main-api approved.
-- [ ] Committed.
+- [x] Committed.

@@ -36,7 +36,7 @@ public final class ReservationReasons {
         return "sale confirmed " + partnerReservationId;
     }
 
-    public static String paymentRejected(int coreCode) {
+    public static String paymentRejected(Integer coreCode) {
         return "payment rejected " + coreCode;
     }
 

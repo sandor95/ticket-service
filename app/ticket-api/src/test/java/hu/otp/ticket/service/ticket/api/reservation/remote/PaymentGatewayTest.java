@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import hu.otp.ticket.service.core.api.client.model.PaymentRequestDTO;
@@ -17,10 +18,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentGatewayTest {
@@ -112,6 +117,70 @@ class PaymentGatewayTest {
         when(coreApiClient.refundPayment(TX)).thenThrow(RemoteErrors.error(409, 10108));
 
         assertEquals(RemoteOutcome.rejected(10108), paymentGateway.refund(reservation));
+    }
+
+    @Test
+    void shouldReportTheStoredPaymentStatus() {
+        PaymentStatusDTO paid = status(PaymentStatusDTO.StatusEnum.PAID);
+        when(coreApiClient.getPaymentStatus(TX)).thenReturn(paid);
+
+        assertEquals(RemoteOutcome.success(paid), paymentGateway.status(reservation));
+    }
+
+    @Test
+    void shouldTreatStatusAnswerWithoutStatusAsUnknown() {
+        when(coreApiClient.getPaymentStatus(TX)).thenReturn(new PaymentStatusDTO());
+
+        assertEquals(RemoteOutcome.unknown(), paymentGateway.status(reservation));
+    }
+
+    @Test
+    void shouldTreatEmptyStatusAnswerAsUnknown() {
+        when(coreApiClient.getPaymentStatus(TX)).thenReturn(null);
+
+        assertEquals(RemoteOutcome.unknown(), paymentGateway.status(reservation));
+    }
+
+    @Test
+    void shouldTreatFailedStatusQueryAsUnknown() {
+        when(coreApiClient.getPaymentStatus(TX)).thenThrow(RemoteErrors.error(500, ""));
+
+        assertEquals(RemoteOutcome.unknown(), paymentGateway.status(reservation));
+    }
+
+    @Test
+    void shouldReportTheVoidedPayment() {
+        PaymentStatusDTO voided = status(PaymentStatusDTO.StatusEnum.VOIDED);
+        when(coreApiClient.voidPayment(TX)).thenReturn(voided);
+
+        assertEquals(RemoteOutcome.success(voided), paymentGateway.voidPayment(reservation));
+    }
+
+    @Test
+    void shouldReportThePaidPaymentThatCannotBeVoided() {
+        when(coreApiClient.voidPayment(TX)).thenThrow(conflict("{\"status\":\"PAID\"}"));
+
+        assertEquals(PaymentStatusDTO.StatusEnum.PAID, paymentGateway.voidPayment(reservation).value().getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"errorCode\":10109}", "{\"status\":\"REFUNDED\"}", "<html/>"})
+    void shouldTreatOtherConflictsOfTheVoidAsUnknown(String body) {
+        when(coreApiClient.voidPayment(TX)).thenThrow(conflict(body));
+
+        assertEquals(RemoteOutcome.unknown(), paymentGateway.voidPayment(reservation));
+    }
+
+    @Test
+    void shouldTreatFailedVoidAsUnknown() {
+        when(coreApiClient.voidPayment(TX)).thenThrow(RemoteErrors.error(500, ""));
+
+        assertEquals(RemoteOutcome.unknown(), paymentGateway.voidPayment(reservation));
+    }
+
+    private static HttpClientErrorException conflict(String body) {
+        return HttpClientErrorException.create(HttpStatus.CONFLICT, "Conflict", HttpHeaders.EMPTY,
+                                               body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }
 
     private static PaymentResponseDTO payment(boolean success) {

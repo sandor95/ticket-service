@@ -38,35 +38,45 @@ public class ReservationSettlement {
 
     private final JournalService journalService;
 
-    public void cancel(Reservation reservation, String reason) {
+    // NOTE: true when this call settled the row
+    public boolean cancel(Reservation reservation, String reason) {
         RemoteOutcome<StatusEnum> outcome = seatGateway.cancel(reservation, reason);
-        switch (outcome.kind()) {
+        return switch (outcome.kind()) {
             case SUCCESS -> settle(reservation, ReservationStatus.CANCELLED, outcome.value() == StatusEnum.FREE
                     ? ReservationReasons.SEAT_RELEASED : ReservationReasons.NOTHING_TO_RELEASE);
             case REJECTED -> reportInconsistency(reservation, SOLD_SEAT_NOT_CANCELLABLE);
-            default -> log.warn("Cancel of {} has no outcome; the row stays CANCELLING", reservation.getTransactionId());
-        }
+            default -> {
+                log.warn("Cancel of {} has no outcome; the row stays CANCELLING", reservation.getTransactionId());
+                yield false;
+            }
+        };
     }
 
-    public void refund(Reservation reservation) {
+    // NOTE: true when this call settled the row
+    public boolean refund(Reservation reservation) {
         RemoteOutcome<Boolean> outcome = paymentGateway.refund(reservation);
-        switch (outcome.kind()) {
+        return switch (outcome.kind()) {
             case SUCCESS -> settle(reservation, ReservationStatus.REFUNDED, ReservationReasons.PAYMENT_REFUNDED);
             case REJECTED -> reportInconsistency(reservation, "core-api refused the refund (" + outcome.errorCode() + ")");
-            default -> log.warn("Refund of {} has no outcome; the row stays REFUND_PENDING", reservation.getTransactionId());
-        }
+            default -> {
+                log.warn("Refund of {} has no outcome; the row stays REFUND_PENDING", reservation.getTransactionId());
+                yield false;
+            }
+        };
     }
 
-    private void settle(Reservation reservation, ReservationStatus target, String reason) {
+    private boolean settle(Reservation reservation, ReservationStatus target, String reason) {
         try {
             transitions.move(reservation, target, reason);
+            return true;
         } catch (ReservationConflictException ex) {
             log.warn("Reservation {} was settled by another writer", reservation.getTransactionId());
+            return false;
         }
     }
 
     // NOTE: data that only a manual change can produce waits for an operator (plan section 6)
-    private void reportInconsistency(Reservation reservation, String problem) {
+    private boolean reportInconsistency(Reservation reservation, String problem) {
         String content = "Reservation " + reservation.getTransactionId() + " stays " + reservation.getStatus()
                          + " for an operator: " + problem;
         log.error(content);
@@ -77,5 +87,6 @@ public class ReservationSettlement {
                                    .user(String.valueOf(reservation.getUserId()))
                                    .content(content)
                                    .build());
+        return false;
     }
 }
