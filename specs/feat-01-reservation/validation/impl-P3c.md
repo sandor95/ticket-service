@@ -125,4 +125,4 @@ Decided by the product owner on 2026-12-03: D1 to D7 accepted (plan version 7.7)
 
 - [x] V3c passed and recorded here.
 - [x] Compose smoke (M6) of the new flow: success, rejected payment, partner stopped during a purchase; results recorded.
-- [ ] Committed.
+- [x] Committed.

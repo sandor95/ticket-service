@@ -24,7 +24,6 @@ import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import hu.otp.ticket.service.partner.client.model.EventDTO;
 import hu.otp.ticket.service.partner.client.model.EventDataDTO;
 import hu.otp.ticket.service.partner.client.model.EventDetailsDataDTO;
-import hu.otp.ticket.service.partner.client.model.ReservationDTO;
 import hu.otp.ticket.service.partner.client.model.SeatDTO;
 import hu.otp.ticket.service.partner.client.model.TicketStatusDTO;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,17 +71,17 @@ class PartnerClientContractTest {
     void shouldSendApiNameAndKeyOnEveryCall() throws IOException {
         partner.stubFor(get("/getEvents").willReturn(json(200, "get-events.json")));
         partner.stubFor(get("/getEvent/123").willReturn(json(200, "get-event-details.json")));
-        partner.stubFor(post("/reserve/event/1/seat/S2").willReturn(json(200, "reserve-success.json")));
+        partner.stubFor(post("/hold/event/1/seat/S2").willReturn(json(200, "hold-held.json")));
 
         client.getEvents();
         client.getEvent(123L);
-        client.reserveSeat("1", "S2");
+        client.holdSeat("1", "S2", "tx-1");
 
         partner.verify(getRequestedFor(urlPathEqualTo("/getEvents")).withHeader("x-api-name", equalTo("TICKET-API"))
                                                                     .withHeader("x-api-key", equalTo(API_KEY)));
         partner.verify(getRequestedFor(urlPathEqualTo("/getEvent/123")).withHeader("x-api-name", equalTo("TICKET-API"))
                                                                        .withHeader("x-api-key", equalTo(API_KEY)));
-        partner.verify(postRequestedFor(urlPathEqualTo("/reserve/event/1/seat/S2"))
+        partner.verify(postRequestedFor(urlPathEqualTo("/hold/event/1/seat/S2"))
                                .withHeader("x-api-name", equalTo("TICKET-API"))
                                .withHeader("x-api-key", equalTo(API_KEY)));
     }
@@ -107,22 +106,11 @@ class PartnerClientContractTest {
     }
 
     @Test
-    void shouldMapReservationIdWhenPartnerAcceptsTheReservation() throws IOException {
-        partner.stubFor(post("/reserve/event/1/seat/S2").willReturn(json(200, "reserve-success.json")));
-
-        ReservationDTO reservation = client.reserveSeat("1", "S2");
-
-        assertTrue(reservation.getSuccess());
-        assertEquals(42L, reservation.getReservationId());
-        assertNull(reservation.getErrorCode());
-        partner.verify(postRequestedFor(urlPathEqualTo("/reserve/event/1/seat/S2")));
-    }
-
-    @Test
     void shouldThrowServerErrorWhenPartnerAnswersWithServerError() throws IOException {
-        partner.stubFor(post("/reserve/event/1/seat/S2").willReturn(json(500, "server-error.json")));
+        partner.stubFor(post("/hold/event/1/seat/S2").willReturn(json(500, "server-error.json")));
 
-        HttpServerErrorException exception = assertThrows(HttpServerErrorException.class, () -> client.reserveSeat("1", "S2"));
+        HttpServerErrorException exception = assertThrows(HttpServerErrorException.class,
+                                                          () -> client.holdSeat("1", "S2", "tx-1"));
 
         assertEquals(500, exception.getStatusCode().value());
     }

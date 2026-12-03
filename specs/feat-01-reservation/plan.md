@@ -1,6 +1,6 @@
 # FEAT-01 plan: reserve a seat with hold, pay, confirm
 
-Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.7 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3 to 7.7 record the product owner's decisions of phases P1, P2, P3a, P3b and P3c; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
+Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.8 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3 to 7.8 record the product owner's decisions of phases P1, P2, P3a, P3b, P3c and P4; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
 
 ## 1. Configuration and conventions
 
@@ -134,7 +134,6 @@ A consequence of the job-based expiry (decided 2026-12-02): when the expiry job 
 | | `CONFIRM_REJECTED` | `seat sold to another transaction`, `seat held by another transaction`, or `event started` |
 | | `CANCEL` | the caller's reason |
 | | `EXPIRE` | `hold expired at <HOLD_EXPIRES_AT>` |
-| | `RESERVE` (until `/reserve` is removed in P4) | `reserved without hold` |
 
 ### 3.5 Client answers of ticket-api (main-api passes them through unchanged, status code included: a 202 stays 202)
 
@@ -284,6 +283,7 @@ Version 7 and 7.1 (review of version 6, validation round 7):
 - 7.5 (product owner, phase P3a): until P3b replaces the old ticket-api flow, it stores its sale as `CONFIRMED` with a `RESERVATION_HISTORY` row `null -> CONFIRMED` and the reason `reserved without hold`; rows of the old flow migrate from `NEW` to `CONFIRMED` without a history row (their price, card and event columns stay empty, their times are the migration time); V2 of ticket-api is deployed with no older ticket-api instance running, and journal-api gets the `RECONCILIATION` type before ticket-api writes it; section 3.4 names the sources of `-> CANCELLING` (`PENDING`, `HELD`) as in 10.4.
 - 7.6 (product owner, phase P3b): the old ticket-api flow is gone, so section 3.4 no longer has `null -> CONFIRMED` `reserved without hold`; if the existing row disappears between the refused insert and its read, a repeated request answers 409 20012 without `transactionId`; rows of the old flow (migrated `CONFIRMED`) answer a repeated request with 200 and empty event data; the token rule of step 1 (any answer other than `SUCCESS` or `FAILURE` with 10050 or 10051 is 503 20999) applies to the purchase only, event queries keep their answers; the core-api and ticket-api clients use the JDK HTTP client pinned to HTTP/1.1, because `HttpURLConnection` drops the body of a 401 to a POST.
 - 7.7 (product owner, phase P3c): `RECONCILER_ROUND_BUDGET` 7 min instead of 8, so a round ends before the job lock's `lockAtMostFor` (section 1); the reconciler's attempt also increments `VERSION`; the round budget is elapsed time on the instance; an unexpected error on one row does not stop the round; `RECONCILIATION` entries name the statuses, not the reason; journal entries are best-effort; a `CANCELLING` row without a `-> CANCELLING` history row (data changed by hand) is cancelled with `hold outcome unknown`.
+- 7.8 (product owner, phase P4): `/reserve` is removed, so section 3.4 no longer has the `TICKET_HISTORY` row `RESERVE`; the system scenario suite emulates what cannot be timed from outside (lost answers and requests through an HTTP proxy, a death inside a payment or a job run by the state it leaves behind) and runs on a scaled clock, set by a separate `scenario` profile of the services (the default configuration keeps the durations of section 1); the decisions D1 to D9 are in [validation/impl-P4.md](validation/impl-P4.md); scenarios.md gives price 2000 for `E3/S1`, the seed has 3000.
 
 ## 9. Delivery slices
 

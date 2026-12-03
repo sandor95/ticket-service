@@ -2,6 +2,7 @@ package hu.otp.ticket.service.ticket.api.reconciler;
 
 import static hu.otp.ticket.service.ticket.api.model.ReservationStatus.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -23,8 +24,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class ReconciliationHandlerTest {
 
     @Mock
@@ -77,7 +80,7 @@ class ReconciliationHandlerTest {
     }
 
     @Test
-    void shouldWaitWhileThePaymentStatusIsUnknown() {
+    void shouldWaitWhileThePaymentStatusIsUnknown(CapturedOutput output) {
         // given
         Reservation reservation = row(HELD);
         when(paymentGateway.status(reservation)).thenReturn(RemoteOutcome.unknown());
@@ -87,10 +90,11 @@ class ReconciliationHandlerTest {
 
         // then
         verifyNoInteractions(transitions, settlement, seatGateway, journal);
+        assertStays(output, "HELD: payment status unknown");
     }
 
     @Test
-    void shouldWaitWhileThePaymentIsInProgress() {
+    void shouldWaitWhileThePaymentIsInProgress(CapturedOutput output) {
         // given
         Reservation reservation = row(HELD);
         when(paymentGateway.status(reservation)).thenReturn(payment(StatusEnum.IN_PROGRESS));
@@ -100,6 +104,7 @@ class ReconciliationHandlerTest {
 
         // then
         verifyNoInteractions(transitions, settlement, seatGateway, journal);
+        assertStays(output, "HELD: payment in progress");
     }
 
     @Test
@@ -200,7 +205,7 @@ class ReconciliationHandlerTest {
     }
 
     @Test
-    void shouldWaitWhenTheVoidOutcomeIsUnknown() {
+    void shouldWaitWhenTheVoidOutcomeIsUnknown(CapturedOutput output) {
         // given
         Reservation reservation = row(HELD);
         when(paymentGateway.status(reservation)).thenReturn(payment(StatusEnum.NOT_FOUND));
@@ -211,11 +216,12 @@ class ReconciliationHandlerTest {
 
         // then
         verifyNoInteractions(transitions, settlement, seatGateway, journal);
+        assertStays(output, "HELD: void outcome unknown");
     }
 
     @ParameterizedTest
     @EnumSource(value = StatusEnum.class, names = {"REFUNDED", "IN_PROGRESS", "NOT_FOUND"})
-    void shouldWaitWhenTheVoidReportsAnotherStatus(StatusEnum status) {
+    void shouldWaitWhenTheVoidReportsAnotherStatus(StatusEnum status, CapturedOutput output) {
         // given
         Reservation reservation = row(HELD);
         when(paymentGateway.status(reservation)).thenReturn(payment(StatusEnum.NOT_FOUND));
@@ -226,6 +232,7 @@ class ReconciliationHandlerTest {
 
         // then
         verifyNoInteractions(transitions, settlement, seatGateway, journal);
+        assertStays(output, "HELD: payment " + status);
     }
 
     @Test
@@ -246,7 +253,7 @@ class ReconciliationHandlerTest {
     }
 
     @Test
-    void shouldWaitWhileTheConfirmOutcomeIsUnknown() {
+    void shouldWaitWhileTheConfirmOutcomeIsUnknown(CapturedOutput output) {
         // given
         Reservation reservation = row(PAID);
         when(seatGateway.confirm(reservation)).thenReturn(RemoteOutcome.unknown());
@@ -256,6 +263,7 @@ class ReconciliationHandlerTest {
 
         // then
         verifyNoInteractions(transitions, settlement, journal);
+        assertStays(output, "PAID: confirm outcome unknown");
     }
 
     @Test
@@ -288,12 +296,18 @@ class ReconciliationHandlerTest {
 
     @ParameterizedTest
     @EnumSource(value = ReservationStatus.class, names = {"CONFIRMED", "CANCELLED", "REFUNDED", "FAILED"})
-    void shouldLeaveTerminalRowsAlone(ReservationStatus status) {
+    void shouldLeaveTerminalRowsAlone(ReservationStatus status, CapturedOutput output) {
         // when
         handler.handle(row(status));
 
         // then
         verifyNoInteractions(transitions, settlement, seatGateway, paymentGateway, journal);
+        assertStays(output, status + ": nothing to reconcile");
+    }
+
+    // NOTE: a waiting row changes nothing; the log line is the operator's only trace of why it waits
+    private static void assertStays(CapturedOutput output, String statusAndWhy) {
+        assertTrue(output.getOut().contains("Reservation tx-1 stays " + statusAndWhy), output::getOut);
     }
 
     private void moves() {

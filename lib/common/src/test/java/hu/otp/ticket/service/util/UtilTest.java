@@ -17,15 +17,6 @@ class UtilTest {
     }
 
     @Test
-    void shouldGenerateReservationId() {
-        Long firstId = Util.nextReservationId();
-        Long secondId = Util.nextReservationId();
-
-        assertEquals(2, firstId);
-        assertEquals(4, secondId);
-    }
-
-    @Test
     void shouldThrowExceptionWhenConstructorCalled() {
         assertThrows(UnsupportedOperationException.class, Util::new);
     }

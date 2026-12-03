@@ -16,75 +16,6 @@
     }
   ],
   "paths": {
-    "/reserve/event/{eventId}/seat/{seatId}": {
-      "post": {
-        "tags": [
-          "reservation-controller"
-        ],
-        "description": "Reserve seat for event.",
-        "operationId": "reserve",
-        "parameters": [
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "seatId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Seat reservation was successful",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReservationDTO"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "User and/or session values are invalid, details in response body",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReservationDTO"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Seat reservation failed, details in response body",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReservationDTO"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server error occurred",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorMessage"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/getEvents": {
       "get": {
         "tags": [
@@ -409,22 +340,6 @@
           },
           "id": {
             "type": "string"
-          }
-        }
-      },
-      "ReservationDTO": {
-        "type": "object",
-        "properties": {
-          "reservationId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "errorCode": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "success": {
-            "type": "boolean"
           }
         }
       },

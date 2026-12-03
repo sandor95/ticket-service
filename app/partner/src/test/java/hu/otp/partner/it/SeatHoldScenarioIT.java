@@ -222,20 +222,15 @@ class SeatHoldScenarioIT extends PartnerIntegrationTest {
     }
 
     @Test
-    void legacyReserveShouldRespectHoldsAndRecordItsSale() throws Exception {
-        free(EVENT_IN_7_DAYS, "S4");
+    void removedReserveShouldBeUnknownAndSellNothing() throws Exception {
         free(EVENT_IN_7_DAYS, "S5");
-        otherReseller.hold(EVENT_IN_7_DAYS, "S4", "reserve-check-tx").assertStatus(200, "HELD");
 
-        Answer held = ticketApi.reserve(EVENT_IN_7_DAYS, "S4");
-        Answer free = ticketApi.reserve(EVENT_IN_7_DAYS, "S5");
+        Answer answer = ticketApi.reserve(EVENT_IN_7_DAYS, "S5");
 
-        held.assertError(422, 90010);
-        assertEquals(200, free.status());
-        assertTrue(free.body().get("success").asBoolean());
-        assertEquals(1, jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM TICKET_HISTORY WHERE EVENT_ID = 2 AND SEAT_CODE = 'S5' AND ACTION = 'RESERVE' "
-                + "AND CALLER = 'TICKET-API' AND TRANSACTION_ID = ?", Integer.class, soldTx(EVENT_IN_7_DAYS, "S5")));
+        assertEquals(404, answer.status());
+        assertFalse(reserved(EVENT_IN_7_DAYS, "S5"));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM TICKET_HISTORY WHERE EVENT_ID = 2 AND SEAT_CODE = 'S5'",
+                                                    Integer.class));
     }
 
     @Test

@@ -54,7 +54,7 @@ class ApiKeyFilterTest {
 
     @Test
     void shouldRejectWhenNameIsUnknown() throws ServletException, IOException {
-        filter.doFilter(request("/reserve/event/1/seat/S1", "OTHER-API", KEY), response, chain);
+        filter.doFilter(request("/hold/event/1/seat/S1", "OTHER-API", KEY), response, chain);
 
         assertRejected();
     }

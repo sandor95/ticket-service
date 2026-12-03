@@ -6,6 +6,5 @@ public enum TicketAction {
     CONFIRM,
     CONFIRM_REJECTED,
     CANCEL,
-    EXPIRE,
-    RESERVE
+    EXPIRE
 }

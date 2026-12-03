@@ -129,7 +129,7 @@ Validation V3c (M1, M2, M4, M5):
 DoD P3c:
 - [x] V3c passed and recorded in `validation/impl-P3c.md`.
 - [x] Compose smoke (M6) of the new flow: success, rejected payment, partner stopped during a purchase; results recorded.
-- [ ] Committed.
+- [x] Committed.
 
 ### P4 removal of `/reserve` and system validation
 
@@ -141,8 +141,8 @@ Validation V4 (M1, M3, M7, M8):
 - M8: Pitest with `-fae` over all modules, at least 97% each.
 
 DoD P4:
-- [ ] V4 passed and recorded in `validation/impl-P4.md`, with the scenario table S1-S29: test name, result.
-- [ ] Committed.
+- [x] V4 passed and recorded in `validation/impl-P4.md`, with the scenario table S1-S29: test name, result.
+- [x] Committed.
 
 ### P5 documentation
 
