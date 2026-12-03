@@ -180,3 +180,5 @@ Today `ticket-api` reserves the seat at the partner first (committed there), the
 
 Starting points from the analysis: a `PENDING` reservation persisted before the remote calls, a partner cancel and a core refund (both idempotent, keyed by reservation id and transaction id), a status query for unknown outcomes, and a reconciler for failed compensations. This changes three service contracts (a one-way door) and needs an ADR before implementation.
 
+Design: `specs/adr/0009-reserve-a-seat-with-hold-pay-confirm.md` (proposed, 2026-12-02): hold with a 30-minute expiry, pay, confirm; cancel on a rejected payment; reconciler; seat history tables. Detailed plan: `specs/feat-01-reservation/plan.md` (version 5.1), validated by simulating 21 scenarios (`specs/feat-01-reservation/validation/`).
+
