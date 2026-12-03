@@ -26,6 +26,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-19 | open | minor | The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests (to investigate) |
 | T-20 | open | minor | A failed release of the purchase lock replaces the decided answer |
 | T-21 | open | nit | A voided payment is recorded as `payment rejected 10107` |
+| T-22 | open | minor | The Postman collection is not verified against the running services |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -227,3 +228,9 @@ Done when: a failed unlock is logged as an error and never changes the request's
 Found in FEAT-01 phase P3b (review F5, 2026-12-03). When `/pay` answers 409 10107 (the payment was voided), the request flow moves the row to `CANCELLING` with the reason `payment rejected 10107`. Plan section 3.4 has the reason `payment voided` for this case.
 
 Done when: a 409 10107 of `/pay` writes `payment voided`, and a test covers it.
+
+## T-22 The Postman collection is not verified against the running services
+
+Found in FEAT-01 phase P5 (2026-12-03). `tools/ticket_service_requests.postman_collection_v2_1.json` was rewritten for the hold, pay and confirm flow: new partner operations (`/hold`, `/confirm`, `/cancel`) with the caller headers, core-api payment status, void and refund, collection variables, and example responses taken from the contract files. It was checked only as valid JSON and against the code by review; no request was sent.
+
+Done when: every request of the collection was run against the compose landscape with the seed data, each answers as its example or description says (or the collection is corrected), and the run is recorded.

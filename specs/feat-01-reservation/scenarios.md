@@ -4,7 +4,7 @@ Each scenario starts from the initial state below unless it says otherwise. Time
 
 ## Initial state
 
-- partner: event `E2` starts at `T0 + 7 days`; event `E3` starts at `T0 + 14 days`; event `E4` starts at `T0 + 20 min`; event `E1` started at `T0 - 30 days`. Seats `S1` and `S2` of `E2`, seat `S1` of `E3` and seat `S1` of `E4` are `FREE`, price 2000 HUF. No history rows. Configured callers: `TICKET-API`, `OTHER-RESELLER`.
+- partner: event `E2` starts at `T0 + 7 days`; event `E3` starts at `T0 + 14 days`; event `E4` starts at `T0 + 20 min`; event `E1` started at `T0 - 30 days`. Seats `S1` and `S2` of `E2`, seat `S1` of `E3` and seat `S1` of `E4` are `FREE`; price 2000 HUF, except `E3/S1`: 3000 HUF (the seed price). No history rows. Configured callers: `TICKET-API`, `OTHER-RESELLER`.
 - core-api: user 2000 owns card `C0002` with balance 2000 HUF; user 1000 owns card `C0001` with balance 1000 HUF; user 3000 owns card `C0003` with balance 3000 HUF. All cards expire at `T0 + 3 years`. All tokens are valid while `NOW() < T0 + 90 min`. No `PAYMENT` rows.
 - ticket-api: no `RESERVATION`, `RESERVATION_HISTORY` or `RESERVATION_LOCK` rows.
 - core-api: no `PAYMENT_LOCK` rows; `PAYMENT_LOCK_TTL` is 60 s.

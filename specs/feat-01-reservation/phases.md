@@ -151,7 +151,7 @@ Tasks: AsciiDoc (flow, error codes, operations: hold length, reconciler, alerts)
 Validation V5: a review of the documentation against the code and the contract files; every documented path and code exists, every new answer is documented.
 
 DoD P5:
-- [ ] V5 passed; committed.
+- [x] V5 passed; committed.
 
 ## 4. Scenario coverage by phase
 
