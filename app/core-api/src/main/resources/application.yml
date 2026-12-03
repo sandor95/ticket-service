@@ -34,3 +34,6 @@ springdoc:
     syntax-highlight:
       activated: true
       theme: "agate"
+
+core-api:
+  payment-lock-ttl: ${PAYMENT_LOCK_TTL:60s}

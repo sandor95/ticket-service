@@ -3,6 +3,7 @@ package hu.otp.ticket.service.coreapi.client;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -22,6 +23,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import hu.otp.ticket.service.core.api.client.ApiClient;
 import hu.otp.ticket.service.core.api.client.model.PaymentRequestDTO;
 import hu.otp.ticket.service.core.api.client.model.PaymentResponseDTO;
+import hu.otp.ticket.service.core.api.client.model.PaymentStatusDTO;
 import hu.otp.ticket.service.core.api.client.model.TokenValidationResultDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -94,6 +96,58 @@ class CoreApiClientContractTest {
 
         assertEquals(400, exception.getStatusCode().value());
         assertTrue(exception.getResponseBodyAsString().contains("10101"));
+    }
+
+    @Test
+    void shouldThrowConflictWithCodeWhenCoreRefusesThePayment() throws IOException {
+        core.stubFor(post("/pay").willReturn(json(409, "pay-card-payment-in-progress.json")));
+        PaymentRequestDTO request = paymentRequest();
+
+        HttpClientErrorException exception = assertThrows(HttpClientErrorException.class, () -> client.pay(request, USER_TOKEN));
+
+        assertEquals(409, exception.getStatusCode().value());
+        assertTrue(exception.getResponseBodyAsString().contains("10110"));
+    }
+
+    @Test
+    void shouldMapPaymentStatusWhenStatusIsQueried() throws IOException {
+        core.stubFor(get("/pay/tx-0001").willReturn(json(200, "payment-status-rejected.json")));
+
+        PaymentStatusDTO status = client.getPaymentStatus("tx-0001");
+
+        assertEquals(PaymentStatusDTO.StatusEnum.REJECTED, status.getStatus());
+        assertEquals(10101, status.getErrorCode());
+        assertEquals("tx-0001", status.getPaymentTransactionId());
+    }
+
+    @Test
+    void shouldMapVoidedWhenCoreVoidsTheTransaction() throws IOException {
+        core.stubFor(post("/pay/tx-0001/void").willReturn(json(200, "void-voided.json")));
+
+        PaymentStatusDTO status = client.voidPayment("tx-0001");
+
+        assertEquals(PaymentStatusDTO.StatusEnum.VOIDED, status.getStatus());
+        assertNull(status.getErrorCode());
+    }
+
+    @Test
+    void shouldThrowConflictWithStatusWhenTransactionCannotBeVoided() throws IOException {
+        core.stubFor(post("/pay/tx-0001/void").willReturn(json(409, "void-conflict-in-progress.json")));
+
+        HttpClientErrorException exception = assertThrows(HttpClientErrorException.class, () -> client.voidPayment("tx-0001"));
+
+        assertEquals(409, exception.getStatusCode().value());
+        assertTrue(exception.getResponseBodyAsString().contains("IN_PROGRESS"));
+    }
+
+    @Test
+    void shouldMapRefundedWhenCoreRefundsThePayment() throws IOException {
+        core.stubFor(post("/pay/tx-0001/refund").willReturn(json(200, "refund-refunded.json")));
+
+        PaymentStatusDTO status = client.refundPayment("tx-0001");
+
+        assertEquals(PaymentStatusDTO.StatusEnum.REFUNDED, status.getStatus());
+        assertEquals("tx-0001", status.getPaymentTransactionId());
     }
 
     private static PaymentRequestDTO paymentRequest() {

@@ -1,6 +1,6 @@
 # FEAT-01 development phases
 
-How [plan.md](plan.md) (version 7.2) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
+How [plan.md](plan.md) (version 7.3) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
 
 - P4 gets a system test module (`app/system-test`) with all services, MySQL, RabbitMQ and Toxiproxy in Testcontainers.
 - CI stays as it is (`-Pno-docker`): the Testcontainers ITs and the system tests run locally through `ticket-build` with Docker; every phase validation records that local run.
@@ -70,10 +70,10 @@ Validation V1 (M1, M2, M3, M4):
 - M4 over plan sections 2.1 and 3.2.
 
 DoD P1:
-- [ ] V1 passed and recorded in `validation/impl-P1.md`; every finding fixed or accepted by the product owner.
-- [ ] Existing ticket-api calls to `/pay` still work (expand only).
-- [ ] New contract files listed in the validation record.
-- [ ] Committed.
+- [x] V1 passed and recorded in `validation/impl-P1.md`; every finding fixed or accepted by the product owner.
+- [x] Existing ticket-api calls to `/pay` still work (expand only).
+- [x] New contract files listed in the validation record.
+- [x] Committed.
 
 ### P2 partner (slice 2)
 

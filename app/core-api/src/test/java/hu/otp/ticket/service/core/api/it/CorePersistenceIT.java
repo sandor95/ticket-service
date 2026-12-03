@@ -4,8 +4,10 @@ import static hu.otp.ticket.service.Const.BUDAPEST_ZONE_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
@@ -14,6 +16,7 @@ import java.util.Map;
 import hu.otp.ticket.service.core.api.model.BankCard;
 import hu.otp.ticket.service.core.api.model.Payment;
 import hu.otp.ticket.service.core.api.model.PaymentLock;
+import hu.otp.ticket.service.core.api.model.PaymentStatus;
 import hu.otp.ticket.service.core.api.model.Token;
 import hu.otp.ticket.service.core.api.model.User;
 import hu.otp.ticket.service.core.api.persistentlayer.BankCardRepository;
@@ -125,36 +128,51 @@ class CorePersistenceIT extends IntegrationTestSupport {
         Payment reloaded = paymentRepository.findById(paymentId).orElseThrow();
 
         assertEquals(Currency.HUF, reloaded.getCurrency());
-        assertEquals(CARD_ID, reloaded.getCard().getCardId());
+        assertEquals(CARD_ID, reloaded.getCardId());
+        assertEquals(PaymentStatus.PAID, reloaded.getStatus());
     }
 
     private Payment newPayment(String transactionId) {
-        User user = userRepository.findById(USER_ID).orElseThrow();
-        BankCard card = bankCardRepository.findByCardId(CARD_ID).orElseThrow();
         return Payment.builder()
-                      .user(user)
-                      .card(card)
+                      .userId(USER_ID)
+                      .cardId(CARD_ID)
                       .amount(500L)
                       .currency(Currency.HUF)
                       .paymentTransactionId(transactionId)
                       .transactionTime(PAID_AT)
+                      .status(PaymentStatus.PAID)
+                      .updatedAt(PAID_AT)
                       .build();
     }
 
     @Test
-    void shouldFindPaymentLockWhenLockIsSaved() {
-        PaymentLock lock = PaymentLock.builder()
-                                      .userId(USER_ID)
-                                      .cardId(CARD_ID)
-                                      .transactionId("it-lock-0001")
-                                      .createdAt(PAID_AT)
-                                      .build();
+    void shouldStoreVoidedPaymentWithoutCardWhenInsertedNatively() {
+        paymentRepository.insert(Payment.builder().paymentTransactionId("it-payment-0003").status(PaymentStatus.VOIDED).build());
 
-        paymentLockRepository.saveAndFlush(lock);
-        entityManager.clear();
+        Payment stored = paymentRepository.findByPaymentTransactionId("it-payment-0003").orElseThrow();
 
-        PaymentLock reloaded = paymentLockRepository.findByUserIdAndCardIdAndTransactionId(USER_ID, CARD_ID, "it-lock-0001")
-                                                    .orElseThrow();
-        assertEquals(PAID_AT.toInstant(), reloaded.getCreatedAt().toInstant());
+        assertEquals(PaymentStatus.VOIDED, stored.getStatus());
+        assertNull(stored.getCardId());
+        assertNotNull(stored.getTransactionTime());
+        assertNotNull(stored.getUpdatedAt());
+    }
+
+    @Test
+    void shouldExpireLockAfterItsTtlWhenLockIsInserted() {
+        paymentLockRepository.insert(PaymentLock.builder().transactionId("it-lock-0001").cardId(CARD_ID).userId(USER_ID)
+                                                .owner("owner-1").build(), 60L);
+
+        PaymentLock lock = paymentLockRepository.findAll().stream()
+                                                .filter(l -> "it-lock-0001".equals(l.getTransactionId()))
+                                                .findFirst()
+                                                .orElseThrow();
+
+        assertEquals(60L, Duration.between(lock.getCreatedAt(), lock.getExpiresAt()).toSeconds());
+        assertEquals(1L, paymentLockRepository.countActive("it-lock-0001"));
+        assertEquals(0, paymentLockRepository.deleteExpired("it-lock-0001"));
+        assertEquals(0, paymentLockRepository.deleteExpiredOfCard(CARD_ID, USER_ID));
+        assertEquals(0, paymentLockRepository.deleteOwned("it-lock-0001", "owner-2"));
+        assertEquals(1, paymentLockRepository.deleteOwned("it-lock-0001", "owner-1"));
+        assertEquals(0L, paymentLockRepository.countActive("it-lock-0001"));
     }
 }

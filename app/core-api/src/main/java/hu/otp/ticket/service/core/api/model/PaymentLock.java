@@ -31,4 +31,9 @@ public class PaymentLock extends DatabaseEntry {
     @Column(name = "CREATED_AT", nullable = false, columnDefinition = "TIMESTAMP")
     private ZonedDateTime createdAt;
 
+    @Column(name = "EXPIRES_AT", nullable = false, columnDefinition = "TIMESTAMP")
+    private ZonedDateTime expiresAt;
+
+    @Column(name = "OWNER", length = 36)
+    private String owner;
 }

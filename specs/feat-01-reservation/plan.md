@@ -1,6 +1,6 @@
 # FEAT-01 plan: reserve a seat with hold, pay, confirm
 
-Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.2 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
+Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.3 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3 records the product owner's decisions of phase P1; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
 
 ## 1. Configuration and conventions
 
@@ -99,10 +99,10 @@ A consequence of the job-based expiry (decided 2026-12-02): when the expiry job 
 
 | Operation | Rules, in order | Answer |
 |---|---|---|
-| `POST /pay` (body with `paymentTransactionId`) | invalid parameters: 400 10104 (not stored); token missing: 401 10050, token expired or invalid: 401 10051 (not stored); a `PAYMENT` row with this tx exists: its stored outcome (`PAID`: 200 success; `REJECTED`: 400 with its code; `VOIDED`: 409 10107; `REFUNDED`: 409 10108); an active `PAYMENT_LOCK` with this tx: 409 10109; an active lock of another tx for the same card and user: 409 10110 (not stored, nothing debited); otherwise take the lock (an expired lock of the same card and user, or of this tx, is replaced in the same transaction) and check: card not owned by the user 10100, card not found 10103, card expired 10102, currency mismatch 10105, balance lower than the amount 10101; a business rejection stores `REJECTED` and answers 400 with the code; success debits and stores `PAID`; release the lock after the success or the business rejection. The debit is one conditional update (`AMOUNT = AMOUNT - ?` where `AMOUNT >= ?`); no update means 10101 | 200 `{success: true, paymentTransactionId}`; error `{success: false, errorCode, paymentTransactionId}` |
+| `POST /pay` (body with `paymentTransactionId`) | invalid parameters: 400 10104 (not stored); token missing: 401 10050, token expired or invalid: 401 10051 (not stored); a `PAYMENT` row with this tx exists: its stored outcome (`PAID`: 200 success; `REJECTED`: 400 with its code; `VOIDED`: 409 10107; `REFUNDED`: 409 10108); an active `PAYMENT_LOCK` with this tx: 409 10109; an active lock of another tx for the same card and user: 409 10110 (not stored, nothing debited); otherwise take the lock (an expired lock of the same card and user, or of this tx, is replaced in the same transaction) and check: card not owned by the user or not found 10100 (10103 is not used, so a caller cannot find out whether a card exists), card expired 10102, currency mismatch 10105, balance lower than the amount 10101; a business rejection stores `REJECTED` and answers 400 with the code; success debits and stores `PAID`; release the lock after the success or the business rejection. The debit is one conditional update (`AMOUNT = AMOUNT - ?` where `AMOUNT >= ?`); no update means 10101 | 200 `{success: true, paymentTransactionId}`; error `{success: false, errorCode, paymentTransactionId}` |
 | `POST /token/validate/{userId}` with header `x-user-token` (existing) | | 200 `{result: SUCCESS}` or 200 `{result: FAILURE, errorCode: 10050 / 10051}` |
 | `GET /pay/{transactionId}` | `IN_PROGRESS` means an active lock of this tx and no `PAYMENT` row; an expired lock without a row counts as `NOT_FOUND` (the payment transaction rolled back) | 200 `{status: PAID / REJECTED / VOIDED / REFUNDED / IN_PROGRESS / NOT_FOUND, errorCode}` |
-| `POST /pay/{transactionId}/void` | no row and no active lock of this tx: store `VOIDED` (and delete an expired lock of this tx); `REJECTED` or `VOIDED`: idempotent success; `PAID` or `REFUNDED`: 409 with that status; active lock of this tx: 409 10109 | 200 `{status: VOIDED}`; 409 `{status, errorCode}` |
+| `POST /pay/{transactionId}/void` | no row and no active lock of this tx: store `VOIDED` (and delete an expired lock of this tx); `REJECTED` or `VOIDED`: idempotent success with the stored status (`REJECTED` keeps its code); `PAID` or `REFUNDED`: 409 with that status; active lock of this tx: 409 10109 | 200 `{status: VOIDED}` or `{status: REJECTED, errorCode}`; 409 `{status, errorCode}` |
 | `POST /pay/{transactionId}/refund` | `PAID`: credit the card back with one update (`AMOUNT = AMOUNT + ?`) and set `REFUNDED` in the same transaction, with the `PAYMENT` row locked; it does not take the payment lock; `REFUNDED`: idempotent success; otherwise 409 | 200 `{status: REFUNDED}`; 409 |
 
 ### 3.3 Classifying a remote answer in ticket-api
@@ -190,7 +190,7 @@ Every `RECONCILER_INTERVAL` each instance tries the job lock; the instance that 
 | Status | Action |
 |---|---|
 | `PENDING` | `CANCELLING` (reason `hold outcome unknown`), then step 7 |
-| `HELD` | `GET /pay/{tx}`: `PAID` -> `PAID`, step 6; `REJECTED` -> `CANCELLING` (reason with the code), step 7; `VOIDED` -> `CANCELLING`, step 7; `NOT_FOUND` -> void: 200 -> `CANCELLING` (reason `payment voided`), step 7; 409 `PAID` -> `PAID`, step 6; 409 10109 or any other void answer -> wait; `IN_PROGRESS` -> wait; `REFUNDED` -> `ERROR` journal entry, wait; unknown -> wait |
+| `HELD` | `GET /pay/{tx}`: `PAID` -> `PAID`, step 6; `REJECTED` -> `CANCELLING` (reason with the code), step 7; `VOIDED` -> `CANCELLING`, step 7; `NOT_FOUND` -> void: 200 `VOIDED` -> `CANCELLING` (reason `payment voided`), step 7; 200 `REJECTED` -> `CANCELLING` (reason with the code), step 7; 409 `PAID` -> `PAID`, step 6; 409 10109 or any other void answer -> wait; `IN_PROGRESS` -> wait; `REFUNDED` -> `ERROR` journal entry, wait; unknown -> wait |
 | `PAID` | step 6 |
 | `CANCELLING` | step 7 |
 | `REFUND_PENDING` | step 8 |
@@ -278,6 +278,7 @@ Version 7 and 7.1 (review of version 6, validation round 7):
 - 7.1 states the retry cadence of an unsettled row and the refund consequence of a confirm after expiry when the event has started.
 - 7.1: a cancel answered with 90011 no longer moves the row to `PAID` (that would confirm a sale whose payment failed); it is reported as inconsistent data.
 - 7.2: cancel checks the sale before the hold; the partner cancel classification excludes 90011; labels with commas only (a semicolon breaks a Mermaid flowchart); the request diagram nests the branches so that no branch continues after its answer; the reconciler diagram shows the round budget and the `RECONCILIATION` entries; any other void answer waits; the invariants hold for data changed only by the services (S29).
+- 7.3 (product owner, phase P1): a card that is not found answers 10100 like a card of another user, so a caller cannot find out whether a card exists; a void of a rejected payment answers 200 with `REJECTED` and its code (the stored outcome), and the reconciler cancels with the rejection's reason.
 
 ## 9. Delivery slices
 

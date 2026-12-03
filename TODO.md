@@ -20,6 +20,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-14 | done | nit | Events and seats are returned unsorted |
 | T-15 | done | nit | main-api journals every error as `TOKEN_VALIDATION` |
 | FEAT-01 | open | feature | Compensation after a failed payment or reservation |
+| T-16 | open | minor | A concurrent payment of the same card reaches the client as 20999 |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -182,3 +183,8 @@ Starting points from the analysis: a `PENDING` reservation persisted before the 
 
 Design: `specs/adr/0009-reserve-a-seat-with-hold-pay-confirm.md` (proposed, 2026-12-02): hold with a 30-minute expiry, pay, confirm; cancel on a rejected payment; reconciler; seat history tables. Detailed plan: `specs/feat-01-reservation/plan.md` (version 5.1), validated by simulating 21 scenarios (`specs/feat-01-reservation/validation/`).
 
+## T-16 A concurrent payment of the same card reaches the client as 20999
+
+Found in FEAT-01 phase P1 (2026-12-03). When two payments of the same card run at once, core-api now refuses the second with 409 and 10110 (`CARD_PAYMENT_IN_PROGRESS`); before P1 it answered 500. ticket-api maps the answer to 20999 (unknown error), as it did with the 500. The client cannot tell a busy card from an unexpected failure, so this is not acceptable as the final behavior.
+
+Done when: ticket-api maps 10109 and 10110 to an agreed answer (error code and HTTP status decided by the product owner) instead of 20999, main-api passes it through, and a mapping and a contract test cover it.

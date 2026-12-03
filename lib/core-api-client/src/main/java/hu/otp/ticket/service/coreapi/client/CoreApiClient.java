@@ -5,6 +5,7 @@ import hu.otp.ticket.service.core.api.client.api.PaymentControllerApi;
 import hu.otp.ticket.service.core.api.client.api.TokenValidationControllerApi;
 import hu.otp.ticket.service.core.api.client.model.PaymentRequestDTO;
 import hu.otp.ticket.service.core.api.client.model.PaymentResponseDTO;
+import hu.otp.ticket.service.core.api.client.model.PaymentStatusDTO;
 import hu.otp.ticket.service.core.api.client.model.TokenValidationResultDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -31,5 +32,17 @@ public class CoreApiClient {
 
     public PaymentResponseDTO pay(PaymentRequestDTO paymentRequestDTO, String token) {
         return paymentControllerApi.pay(paymentRequestDTO, token);
+    }
+
+    public PaymentStatusDTO getPaymentStatus(String transactionId) {
+        return paymentControllerApi.getPaymentStatus(transactionId);
+    }
+
+    public PaymentStatusDTO voidPayment(String transactionId) {
+        return paymentControllerApi.voidPayment(transactionId);
+    }
+
+    public PaymentStatusDTO refundPayment(String transactionId) {
+        return paymentControllerApi.refundPayment(transactionId);
     }
 }

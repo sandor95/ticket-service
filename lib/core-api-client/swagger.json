@@ -139,10 +139,133 @@
               }
             }
           },
+          "409": {
+            "description": "The transaction was voided (10107) or refunded (10108), is in progress (10109), or another payment of the card is in progress (10110)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponseDTO"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Technical error occurred, details in response body",
             "content": {
               "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/pay/{transactionId}": {
+      "get": {
+        "tags": [
+          "payment-controller"
+        ],
+        "description": "Returns the status of a payment transaction: PAID, REJECTED, VOIDED, REFUNDED, IN_PROGRESS or NOT_FOUND",
+        "operationId": "getPaymentStatus",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status of the payment transaction",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pay/{transactionId}/void": {
+      "post": {
+        "tags": [
+          "payment-controller"
+        ],
+        "description": "Makes sure that a payment transaction never debits",
+        "operationId": "voidPayment",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transaction is voided or was rejected",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusDTO"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The transaction is paid, refunded or in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pay/{transactionId}/refund": {
+      "post": {
+        "tags": [
+          "payment-controller"
+        ],
+        "description": "Credits a paid transaction back to its card",
+        "operationId": "refundPayment",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The payment is refunded",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusDTO"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The transaction is not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusDTO"
+                }
+              }
             }
           }
         }
@@ -205,6 +328,29 @@
           },
           "currency": {
             "type": "string"
+          },
+          "paymentTransactionId": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentStatusDTO": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "REJECTED",
+              "VOIDED",
+              "REFUNDED",
+              "IN_PROGRESS",
+              "NOT_FOUND"
+            ]
+          },
+          "errorCode": {
+            "type": "integer",
+            "format": "int32"
           },
           "paymentTransactionId": {
             "type": "string"
