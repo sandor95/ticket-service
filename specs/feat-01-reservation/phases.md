@@ -181,15 +181,17 @@ DoD P5:
 
 ## 5. Definition of Done of the feature
 
-- [ ] Phases P0 to P5 done; every phase validation recorded under `validation/`.
-- [ ] All 29 scenarios pass as system tests (P4) and as component tests of their phases.
-- [ ] Invariants I1 to I12 asserted by tests, not only by review.
-- [ ] `ticket-build all` green with Docker: Checkstyle, Enforcer, JaCoCo at least 97% per class; Pitest at least 97% per module.
-- [ ] Contract files: every new and changed one approved by the product owner.
-- [ ] Flyway: every service starts against an empty database and against the previous phase's database.
-- [ ] Two-pod behavior proven by tests (reconciler, expiry job, purchase and payment locks).
-- [ ] Compose smoke of the final flow recorded.
-- [ ] plan.md, ADR-0009 to ADR-0011, AsciiDoc and Postman match the code; deviations found during development are in the plan's change log.
-- [ ] `TODO.md`: FEAT-01 done; any new finding is a new item.
-- [ ] No Javadoc; comments only with the agreed prefixes; no `@Autowired` on constructors; no new `@SuppressWarnings` without a reason.
+- [x] Phases P0 to P5 done; every phase validation recorded under `validation/`.
+- [x] All 29 scenarios pass as system tests (P4) and as component tests of their phases.
+- [x] Invariants I1 to I12 asserted by tests, not only by review.
+- [x] `ticket-build all` green with Docker: Checkstyle, Enforcer, JaCoCo at least 97% per class; Pitest at least 97% per module.
+- [x] Contract files: every new and changed one approved by the product owner.
+- [x] Flyway: every service starts against an empty database and against the previous phase's database.
+- [x] Two-pod behavior proven by tests (reconciler, expiry job, purchase and payment locks).
+- [x] Compose smoke of the final flow recorded.
+- [x] plan.md, ADR-0009 to ADR-0011, AsciiDoc and Postman match the code; deviations found during development are in the plan's change log.
+- [x] `TODO.md`: FEAT-01 done; any new finding is a new item.
+- [x] No Javadoc; comments only with the agreed prefixes; no `@Autowired` on constructors; no new `@SuppressWarnings` without a reason.
 - [ ] The feature branch is merged through one pull request after review; CI green (CI runs without Docker; the Docker-based ITs and the system tests are green in the recorded local runs).
+
+Review record: [validation/dod.md](validation/dod.md).

@@ -15,3 +15,18 @@ The plan was validated by simulation: haiku models simulated every scenario of [
 Reports: `round-<n>-<group>.md` in this folder.
 
 Residual risk accepted by the design: a client that gets 202 and never repeats its request does not learn that the purchase ended confirmed or cancelled (decided 2026-12-02: no status endpoint for now).
+
+## Implementation records
+
+Each phase of [../phases.md](../phases.md) is validated against the plan and recorded here; the feature's Definition of Done review is in [dod.md](dod.md).
+
+| Phase | Content | Record |
+|---|---|---|
+| P0 | Flyway | [impl-P0.md](impl-P0.md) |
+| P1 | core-api: payment status, void, refund, expiring payment lock | [impl-P1.md](impl-P1.md) |
+| P2 | partner: hold, confirm, cancel, expiry job | [impl-P2.md](impl-P2.md) |
+| P3a | ticket-api: reservation status, history, purchase lock owner | [impl-P3a.md](impl-P3a.md) |
+| P3b | ticket-api and main-api: request flow and answers | [impl-P3b.md](impl-P3b.md) |
+| P3c | ticket-api: reconciler | [impl-P3c.md](impl-P3c.md) |
+| P4 | removal of `/reserve`, system scenario suite, Pitest | [impl-P4.md](impl-P4.md) |
+| P5 | documentation, Postman collection | [impl-P5.md](impl-P5.md) |

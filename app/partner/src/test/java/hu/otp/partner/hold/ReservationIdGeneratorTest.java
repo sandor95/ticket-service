@@ -38,7 +38,7 @@ class ReservationIdGeneratorTest {
     @Test
     void shouldDrawPositiveIdsThatFitTheColumn() {
         // given
-        ReservationIdGenerator generator = new ReservationIdGenerator(ticketRepository);
+        ReservationIdGenerator generator = new ReservationIdConfiguration().reservationIdGenerator(ticketRepository);
 
         // when
         Long reservationId = generator.next();

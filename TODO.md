@@ -19,14 +19,16 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-13 | done | contract | partner interface differs from the task description |
 | T-14 | done | nit | Events and seats are returned unsorted |
 | T-15 | done | nit | main-api journals every error as `TOKEN_VALIDATION` |
-| FEAT-01 | open | feature | Compensation after a failed payment or reservation |
+| FEAT-01 | done | feature | Compensation after a failed payment or reservation |
 | T-16 | done | minor | A concurrent payment of the same card reaches the client as 20999 |
 | T-17 | open | minor | ticket-api answers 500 for an unexpected partner answer in the pre-check |
 | T-18 | open | minor | Every integrity violation of the `PENDING` insert is read as a repeated request |
 | T-19 | open | minor | The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests (to investigate) |
 | T-20 | open | minor | A failed release of the purchase lock replaces the decided answer |
 | T-21 | open | nit | A voided payment is recorded as `payment rejected 10107` |
-| T-22 | open | minor | The Postman collection is not verified against the running services |
+| T-22 | done | minor | The Postman collection is not verified against the running services |
+| T-23 | open | minor | Header names of `x-user-token` are matched case-sensitively |
+| T-24 | open | nit | Postman: `Pay` ignores the collection variables; the default seat is sold in the seed |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -189,6 +191,8 @@ Starting points from the analysis: a `PENDING` reservation persisted before the 
 
 Design: `specs/adr/0009-reserve-a-seat-with-hold-pay-confirm.md` (proposed, 2026-12-02): hold with a 30-minute expiry, pay, confirm; cancel on a rejected payment; reconciler; seat history tables. Detailed plan: `specs/feat-01-reservation/plan.md` (version 5.1), validated by simulating 21 scenarios (`specs/feat-01-reservation/validation/`).
 
+Resolution (2026-12-03): implemented on branch `feature/feat-01-reservation` in phases P0 to P5 (`specs/feat-01-reservation/phases.md`) by plan version 7.8 and ADR-0009 to ADR-0011: hold, pay, confirm; cancel, void and refund; `PENDING` row and status history before the remote calls; reconciler and expiry job with cluster-wide locks; 202 for a pending outcome; Flyway migrations. The 29 scenarios pass as system tests; Definition of Done review: `specs/feat-01-reservation/validation/dod.md`. Findings of the work that stay open: T-17 to T-21, T-23, T-24.
+
 ## T-16 A concurrent payment of the same card reaches the client as 20999
 
 Found in FEAT-01 phase P1 (2026-12-03). When two payments of the same card run at once, core-api now refuses the second with 409 and 10110 (`CARD_PAYMENT_IN_PROGRESS`); before P1 it answered 500. ticket-api maps the answer to 20999 (unknown error), as it did with the 500. The client cannot tell a busy card from an unexpected failure, so this is not acceptable as the final behavior.
@@ -234,3 +238,13 @@ Done when: a 409 10107 of `/pay` writes `payment voided`, and a test covers it.
 Found in FEAT-01 phase P5 (2026-12-03). `tools/ticket_service_requests.postman_collection_v2_1.json` was rewritten for the hold, pay and confirm flow: new partner operations (`/hold`, `/confirm`, `/cancel`) with the caller headers, core-api payment status, void and refund, collection variables, and example responses taken from the contract files. It was checked only as valid JSON and against the code by review; no request was sent.
 
 Done when: every request of the collection was run against the compose landscape with the seed data, each answers as its example or description says (or the collection is corrected), and the run is recorded.
+
+Resolution (2026-12-03, FEAT-01 DoD review): every request was run against the compose landscape (separate compose project, seed data, the jars of the `all` run), once with the shipped variables and once with a free seat, fresh transaction ids and user 12000. Every answer with an example matched one of its examples by status and `errorCode`; the requests without an example answered as their description says. Record: `specs/feat-01-reservation/validation/dod.md`. Findings: T-23, T-24.
+
+## T-23 Header names of `x-user-token` are matched case-sensitively
+
+Found in the FEAT-01 DoD review (2026-12-03); present on master. core-api (`PaymentController`, `TokenValidationController`) and main-api (`EventQueryController`, `ReservationController`) take the headers as `@RequestHeader Map<String, String>` and read `headers.get("x-user-token")`. That map is case-sensitive, while HTTP header names are not (RFC 9110). A client that sends `X-User-Token` (Python `urllib` does) gets 401 10050 (token missing). Fix: `@RequestHeader(X_USER_TOKEN)` or `HttpHeaders`; a contract or controller test with a differently cased header.
+
+## T-24 Postman: `Pay` ignores the collection variables; the default seat is sold in the seed
+
+Found in the FEAT-01 DoD review (2026-12-03). The body of core-api `Pay` has `userId` 2000 and `cardId` `C0002` written out instead of `{{userId}}` and `{{cardId}}`. The default `eventId` 2 and `seatCode` `S2` is a seat the seed sells, so with the shipped variables the hold, confirm and reservation requests answer the rejection examples (90010, 20010); a success needs a free seat. Fix: use the variables in the body; default to a free seat and describe in the collection that repeated runs need new transaction ids.
