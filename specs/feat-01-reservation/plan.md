@@ -293,6 +293,8 @@ Expand and contract: every slice builds and passes all tests on its own; no slic
 
 Documentation (AsciiDoc) and the Postman collection follow in a separate change after slice 4 (decided 2026-12-03). Pitest runs once at the end of slice 4.
 
+The development phases, the validation at the end of each phase and the Definitions of Done are in [phases.md](phases.md).
+
 ## 10. Diagrams
 
 The diagrams show the rules of sections 2 to 5; when a diagram and the text differ, the text wins.
