@@ -1,6 +1,6 @@
 # FEAT-01 development phases
 
-How [plan.md](plan.md) (version 7.3) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
+How [plan.md](plan.md) (version 7.4) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
 
 - P4 gets a system test module (`app/system-test`) with all services, MySQL, RabbitMQ and Toxiproxy in Testcontainers.
 - CI stays as it is (`-Pno-docker`): the Testcontainers ITs and the system tests run locally through `ticket-build` with Docker; every phase validation records that local run.
@@ -85,10 +85,10 @@ Validation V2 (M1, M2, M3, M4, M5):
 - Every change writes one history row with the reason of plan section 3.4 (I5).
 
 DoD P2:
-- [ ] V2 passed and recorded in `validation/impl-P2.md`.
-- [ ] `/reserve` and today's ticket-api flow still work.
-- [ ] ShedLock version verified as the latest GA for the project's Spring line and pinned.
-- [ ] Committed.
+- [x] V2 passed and recorded in `validation/impl-P2.md`.
+- [x] `/reserve` and today's ticket-api flow still work.
+- [x] ShedLock version verified as the latest GA for the project's Spring line and pinned.
+- [x] Committed.
 
 ### P3a ticket-api foundation
 

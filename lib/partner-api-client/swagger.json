@@ -177,6 +177,226 @@
           }
         }
       }
+    },
+    "/hold/event/{eventId}/seat/{seatCode}": {
+      "post": {
+        "tags": [
+          "seat-hold-controller"
+        ],
+        "description": "Hold a seat for the caller's transaction until the hold expires.",
+        "operationId": "hold",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seatCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-transaction-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seat held by this transaction, or already sold to it",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketStatusDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid transaction id"
+          },
+          "422": {
+            "description": "Hold rejected, details in response body",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerErrorDTO"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error occurred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/confirm/event/{eventId}/seat/{seatCode}": {
+      "post": {
+        "tags": [
+          "seat-hold-controller"
+        ],
+        "description": "Sell the seat held by the caller's transaction, or a free seat.",
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seatCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-transaction-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seat sold to this transaction",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketStatusDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid transaction id"
+          },
+          "422": {
+            "description": "Confirm rejected, details in response body",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerErrorDTO"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error occurred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cancel/event/{eventId}/seat/{seatCode}": {
+      "post": {
+        "tags": [
+          "seat-hold-controller"
+        ],
+        "description": "Release the seat held by the caller's transaction.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seatCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-transaction-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hold released, or nothing to cancel",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketStatusDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid transaction id or reason"
+          },
+          "409": {
+            "description": "The seat is sold to this transaction",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerErrorDTO"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error occurred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRequestDTO"
+              }
+            }
+          },
+          "required": true
+        }
+      }
     }
   },
   "components": {
@@ -286,6 +506,49 @@
           },
           "reserved": {
             "type": "boolean"
+          }
+        }
+      },
+      "TicketStatusDTO": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "HELD",
+              "SOLD",
+              "FREE",
+              "NOTHING_TO_CANCEL"
+            ]
+          },
+          "holdExpiresAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reservationId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CancelRequestDTO": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 255
+          }
+        }
+      },
+      "PartnerErrorDTO": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "errorCode": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       }

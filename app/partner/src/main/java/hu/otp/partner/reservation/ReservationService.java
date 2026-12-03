@@ -4,6 +4,9 @@ import static hu.otp.partner.reservation.exception.ReservationError.*;
 
 import hu.otp.partner.common.model.Event;
 import hu.otp.partner.common.model.Ticket;
+import hu.otp.partner.common.model.TicketAction;
+import hu.otp.partner.hold.TicketHistoryRecorder;
+import hu.otp.partner.hold.model.TicketRequest;
 import hu.otp.partner.persistentlayer.EventPersistentLayerGateway;
 import hu.otp.partner.persistentlayer.TicketPersistentLayerGateway;
 import hu.otp.partner.reservation.exception.ReservationException;
@@ -23,18 +26,23 @@ public class ReservationService {
 
     private final EventPersistentLayerGateway eventGateway;
 
+    private final TicketHistoryRecorder history;
+
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
-    public Long reserveSeat(Long eventId, String seatCode) throws ReservationException {
+    public Long reserveSeat(Long eventId, String seatCode, String caller) throws ReservationException {
         checkEvent(eventId);
-        Ticket ticket = ticketGateway.getTicketByEventIdAndSeatCode(eventId, seatCode)
+        Ticket ticket = ticketGateway.lockTicketByEventIdAndSeatCode(eventId, seatCode)
                         .orElseThrow(() -> new ReservationException(INVALID_SEAT_ID));
         checkSeatIsNotReserved(ticket);
         log.info("Seat reservation started for event id: {}, ticket id: {} and seat code: {}", eventId, ticket.getId(), seatCode);
         Long reservationId = generateReservationId();
         log.debug("Successful reservation ID generation ({}) for event: {} ", reservationId, eventId);
         ticket.setReservationId(reservationId);
+        ticket.setSoldCaller(caller);
+        ticket.setSoldTxId(Util.randomUuid());
         ticketGateway.saveTicket(ticket);
-        // NOTE: itt lehetne még naplózni, de csúnya lenne a partner naplóját becsatornázni a közösbe
+        history.record(ticket, new TicketRequest(eventId, seatCode, caller, ticket.getSoldTxId()), TicketAction.RESERVE,
+                       "reserved without hold");
         log.info("Successful ticket reservation! Reservation ID: {}", reservationId);
         return reservationId;
     }
@@ -47,7 +55,7 @@ public class ReservationService {
     }
 
     private void checkSeatIsNotReserved(Ticket ticket) throws ReservationException {
-        if (ticket.getReservationId() != null) {
+        if (ticket.getReservationId() != null || ticket.getHoldTxId() != null) {
             throw new ReservationException(SEAT_RESERVED);
         }
     }

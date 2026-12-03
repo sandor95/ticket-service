@@ -86,6 +86,19 @@ class EventConverterTest {
         assertEquals(List.of("B3", "S", "S1", "S2", "S10", "VIP"), seatCodes);
     }
 
+    @Test
+    void shouldReportHeldSeatAsReservedWhenConvertingEventDetails() {
+        Ticket held = Ticket.builder().price(1).currency(Currency.HUF).seat(Seat.builder().seatCode("S1").build())
+                            .holdTxId("tx-1").build();
+        Ticket free = Ticket.builder().price(1).currency(Currency.HUF).seat(Seat.builder().seatCode("S2").build()).build();
+        Event event = Event.builder().id(1L).tickets(Set.of(held, free)).build();
+
+        List<SeatDTO> seats = List.copyOf(converter.convertToEventDetailsListDTO(event).getData().seats());
+
+        assertTrue(seats.get(0).reserved());
+        assertFalse(seats.get(1).reserved());
+    }
+
     private static Set<Ticket> tickets(String... seatCodes) {
         return Set.of(seatCodes).stream()
                   .map(code -> Ticket.builder()

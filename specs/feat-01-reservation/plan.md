@@ -1,6 +1,6 @@
 # FEAT-01 plan: reserve a seat with hold, pay, confirm
 
-Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.3 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3 records the product owner's decisions of phase P1; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
+Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.4 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3 and 7.4 record the product owner's decisions of phases P1 and P2; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
 
 ## 1. Configuration and conventions
 
@@ -134,6 +134,7 @@ A consequence of the job-based expiry (decided 2026-12-02): when the expiry job 
 | | `CONFIRM_REJECTED` | `seat sold to another transaction`, `seat held by another transaction`, or `event started` |
 | | `CANCEL` | the caller's reason |
 | | `EXPIRE` | `hold expired at <HOLD_EXPIRES_AT>` |
+| | `RESERVE` (until `/reserve` is removed in P4) | `reserved without hold` |
 
 ### 3.5 Client answers of ticket-api (main-api passes them through unchanged, status code included: a 202 stays 202)
 
@@ -279,6 +280,7 @@ Version 7 and 7.1 (review of version 6, validation round 7):
 - 7.1: a cancel answered with 90011 no longer moves the row to `PAID` (that would confirm a sale whose payment failed); it is reported as inconsistent data.
 - 7.2: cancel checks the sale before the hold; the partner cancel classification excludes 90011; labels with commas only (a semicolon breaks a Mermaid flowchart); the request diagram nests the branches so that no branch continues after its answer; the reconciler diagram shows the round budget and the `RECONCILIATION` entries; any other void answer waits; the invariants hold for data changed only by the services (S29).
 - 7.3 (product owner, phase P1): a card that is not found answers 10100 like a card of another user, so a caller cannot find out whether a card exists; a void of a rejected payment answers 200 with `REJECTED` and its code (the stored outcome), and the reconciler cancels with the rejection's reason.
+- 7.4 (product owner, phase P2): until `/reserve` is removed (P4) it writes a `TICKET_HISTORY` row `RESERVE` with the reason `reserved without hold`; a missing or invalid `x-transaction-id` (blank, over 64 characters) or cancel `reason` (blank, over 255 characters) answers 400 `{message, id}`, the shape of the existing 400 answers; confirm of an unknown event or seat answers 422 90001 or 90002, cancel of an unknown event or seat answers 200 `NOTHING_TO_CANCEL`.
 
 ## 9. Delivery slices
 

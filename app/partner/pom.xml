@@ -32,6 +32,18 @@
             <artifactId>flyway-mysql</artifactId>
         </dependency>
 
+        <!-- Cluster-wide lock of the hold expiry job (ADR-0011) -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+
         <!-- TestRestTemplate of the (disabled) EventQueryControllerIT -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

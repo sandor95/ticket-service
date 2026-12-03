@@ -15,6 +15,9 @@ import java.util.stream.Stream;
 
 import hu.otp.partner.common.model.Event;
 import hu.otp.partner.common.model.Ticket;
+import hu.otp.partner.common.model.TicketAction;
+import hu.otp.partner.hold.TicketHistoryRecorder;
+import hu.otp.partner.hold.model.TicketRequest;
 import hu.otp.partner.persistentlayer.EventPersistentLayerGateway;
 import hu.otp.partner.persistentlayer.TicketPersistentLayerGateway;
 import hu.otp.partner.reservation.exception.ReservationException;
@@ -45,11 +48,16 @@ class ReservationServiceTest {
 
     private static final String SEAT_CODE = _30Y_CONCERT_S2.getSeat().getSeatCode();
 
+    private static final String CALLER = "TICKET-API";
+
     @Mock
     TicketPersistentLayerGateway ticketGateway;
 
     @Mock
     EventPersistentLayerGateway eventGateway;
+
+    @Mock
+    TicketHistoryRecorder history;
 
     @InjectMocks
     ReservationService service;
@@ -72,7 +80,7 @@ class ReservationServiceTest {
         // given
         Long expectedReservationId = 345324L;
         when(eventGateway.getById(eq(EVENT_ID))).thenReturn(Optional.of(EVENT));
-        when(ticketGateway.getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE))).thenReturn(Optional.of(ticket));
+        when(ticketGateway.lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE))).thenReturn(Optional.of(ticket));
         when(ticketGateway.isReservationIdAlreadyExists(eq(expectedReservationId))).thenReturn(false);
 
         try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
@@ -80,14 +88,15 @@ class ReservationServiceTest {
             utilities.when(Util::sysdate).thenReturn(sysdate);
 
             // when
-            Long actualReservationId = service.reserveSeat(EVENT_ID, SEAT_CODE);
+            Long actualReservationId = service.reserveSeat(EVENT_ID, SEAT_CODE, CALLER);
 
             // then
             assertEquals(expectedReservationId, actualReservationId);
         }
 
+        verifySaleRecorded();
         verify(eventGateway, times(1)).getById(eq(EVENT_ID));
-        verify(ticketGateway, times(1)).getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE));
+        verify(ticketGateway, times(1)).lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE));
         verify(ticketGateway, times(1)).isReservationIdAlreadyExists(eq(expectedReservationId));
         verify(ticketGateway, times(1)).saveTicket(eq(ticket));
         verifyNoMoreInteractions(ticketGateway);
@@ -101,7 +110,7 @@ class ReservationServiceTest {
         Long reservedId2 = 321L;
         Long expectedReservationId = 678654332L;
         when(eventGateway.getById(eq(EVENT_ID))).thenReturn(Optional.of(EVENT));
-        when(ticketGateway.getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE))).thenReturn(Optional.of(ticket));
+        when(ticketGateway.lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE))).thenReturn(Optional.of(ticket));
         when(ticketGateway.isReservationIdAlreadyExists(any())).thenReturn(true).thenReturn(true).thenReturn(false);
 
         try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
@@ -110,7 +119,7 @@ class ReservationServiceTest {
             utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
 
             // when
-            Long actualReservationId = service.reserveSeat(EVENT_ID, SEAT_CODE);
+            Long actualReservationId = service.reserveSeat(EVENT_ID, SEAT_CODE, CALLER);
 
             // then
             assertEquals(expectedReservationId, actualReservationId);
@@ -119,9 +128,15 @@ class ReservationServiceTest {
         verifyTicketSavedAfterRetries(reservedId1, reservedId2, expectedReservationId);
     }
 
+    private void verifySaleRecorded() {
+        assertEquals(CALLER, ticket.getSoldCaller());
+        verify(history).record(ticket, new TicketRequest(EVENT_ID, SEAT_CODE, CALLER, ticket.getSoldTxId()),
+                               TicketAction.RESERVE, "reserved without hold");
+    }
+
     private void verifyTicketSavedAfterRetries(Long reservedId1, Long reservedId2, Long expectedReservationId) {
         verify(eventGateway, times(1)).getById(eq(EVENT_ID));
-        verify(ticketGateway, times(1)).getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE));
+        verify(ticketGateway, times(1)).lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE));
         verify(ticketGateway, times(1)).isReservationIdAlreadyExists(eq(reservedId1));
         verify(ticketGateway, times(1)).isReservationIdAlreadyExists(eq(reservedId2));
         verify(ticketGateway, times(1)).isReservationIdAlreadyExists(eq(expectedReservationId));
@@ -141,7 +156,7 @@ class ReservationServiceTest {
 
             // when
             ReservationException exception = assertThrows(ReservationException.class,
-                    () -> service.reserveSeat(EVENT_ID, seatCode));
+                    () -> service.reserveSeat(EVENT_ID, seatCode, CALLER));
             assertEquals(EVENT_ALREADY_FINISHED, exception.getReservationError());
         }
 
@@ -159,7 +174,7 @@ class ReservationServiceTest {
 
         // when
         ReservationException exception = assertThrows(ReservationException.class,
-                    () -> service.reserveSeat(EVENT_ID, seatCode));
+                    () -> service.reserveSeat(EVENT_ID, seatCode, CALLER));
         assertEquals(INVALID_EVENT_ID, exception.getReservationError());
 
         // then
@@ -173,20 +188,20 @@ class ReservationServiceTest {
         // given
         String seatCode = ticket.getSeat().getSeatCode();
         when(eventGateway.getById(eq(EVENT_ID))).thenReturn(Optional.of(EVENT));
-        when(ticketGateway.getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode))).thenReturn(Optional.empty());
+        when(ticketGateway.lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode))).thenReturn(Optional.empty());
 
         try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
             utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
 
             // when
             ReservationException exception = assertThrows(ReservationException.class,
-                    () -> service.reserveSeat(EVENT_ID, seatCode));
+                    () -> service.reserveSeat(EVENT_ID, seatCode, CALLER));
             assertEquals(INVALID_SEAT_ID, exception.getReservationError());
         }
 
         // then
         verify(eventGateway, times(1)).getById(eq(EVENT_ID));
-        verify(ticketGateway, times(1)).getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode));
+        verify(ticketGateway, times(1)).lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode));
         verifyNoMoreInteractions(ticketGateway);
         verifyNoMoreInteractions(eventGateway);
     }
@@ -196,22 +211,42 @@ class ReservationServiceTest {
         // given
         String seatCode = ticket.getSeat().getSeatCode();
         when(eventGateway.getById(eq(EVENT_ID))).thenReturn(Optional.of(EVENT));
-        when(ticketGateway.getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode))).thenReturn(Optional.of(_30Y_CONCERT_S3));
+        when(ticketGateway.lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode))).thenReturn(Optional.of(_30Y_CONCERT_S3));
 
         try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
             utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
 
             // when
             ReservationException exception = assertThrows(ReservationException.class,
-                    () -> service.reserveSeat(EVENT_ID, seatCode));
+                    () -> service.reserveSeat(EVENT_ID, seatCode, CALLER));
             assertEquals(SEAT_RESERVED, exception.getReservationError());
         }
 
         // then
         verify(eventGateway, times(1)).getById(eq(EVENT_ID));
-        verify(ticketGateway, times(1)).getTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode));
+        verify(ticketGateway, times(1)).lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(seatCode));
         verifyNoMoreInteractions(ticketGateway);
         verifyNoMoreInteractions(eventGateway);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenSeatIsHeld() {
+        // given
+        ticket.setHoldTxId("tx-other");
+        when(eventGateway.getById(eq(EVENT_ID))).thenReturn(Optional.of(EVENT));
+        when(ticketGateway.lockTicketByEventIdAndSeatCode(eq(EVENT_ID), eq(SEAT_CODE))).thenReturn(Optional.of(ticket));
+
+        try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
+            utilities.when(Util::sysdate).thenReturn(BEFORE_EVENT_TIME);
+
+            // when
+            ReservationException exception = assertThrows(ReservationException.class,
+                    () -> service.reserveSeat(EVENT_ID, SEAT_CODE, CALLER));
+
+            // then
+            assertEquals(SEAT_RESERVED, exception.getReservationError());
+        }
+        verifyNoInteractions(history);
     }
 
     public static Stream<Arguments> momentsWhenTicketReservationAllowed() {

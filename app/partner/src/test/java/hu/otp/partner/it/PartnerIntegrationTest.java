@@ -17,7 +17,9 @@ import org.testcontainers.mysql.MySQLContainer;
 
 @Tag("testcontainers")
 @SpringBootTest(classes = PartnerApplication.class,
-                properties = {"spring.config.import=file:src/main/resources/application.yml", "spring.autoconfigure.exclude="})
+                properties = {"spring.config.import=file:src/main/resources/application.yml", "spring.autoconfigure.exclude=",
+                              "partner.expiry-job.initial-delay=PT1H", "partner.expiry-job.lock-at-least-for=PT0S",
+                              "partner.api-keys.TICKET-API=test-partner-key", "partner.api-keys.OTHER-RESELLER=other-test-key"})
 abstract class PartnerIntegrationTest {
 
     // NOTE: databases, users and grants only; the application context migrates its schema with Flyway
@@ -43,7 +45,7 @@ abstract class PartnerIntegrationTest {
         registry.add("spring.flyway.locations", () -> "classpath:db/migration,classpath:db/seed");
     }
 
-    private static String jdbcUrl(String database) {
+    static String jdbcUrl(String database) {
         return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/" + database
                + "?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
     }

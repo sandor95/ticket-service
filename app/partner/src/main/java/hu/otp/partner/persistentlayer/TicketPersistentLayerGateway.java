@@ -13,8 +13,8 @@ public class TicketPersistentLayerGateway {
 
     private final TicketRepository ticketRepository;
 
-    public Optional<Ticket> getTicketByEventIdAndSeatCode(@NotNull Long eventId, @NotNull String seatcode) {
-        return ticketRepository.findByEventIdAndSeatId(eventId, seatcode);
+    public Optional<Ticket> lockTicketByEventIdAndSeatCode(@NotNull Long eventId, @NotNull String seatCode) {
+        return ticketRepository.lockByEventIdAndSeatCode(eventId, seatCode);
     }
 
     public boolean isReservationIdAlreadyExists(Long reservationId) {

@@ -40,6 +40,8 @@ class ReservationContractTest {
 
     private static final Long RESERVATION_ID = 42L;
 
+    private static final String CALLER = ContractHeaders.CALLER;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -48,27 +50,27 @@ class ReservationContractTest {
 
     @Test
     void shouldReturnReservationIdWhenSeatIsReserved() throws Exception {
-        when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE)).thenReturn(RESERVATION_ID);
+        when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE, CALLER)).thenReturn(RESERVATION_ID);
         String expectedBody = ContractJson.read("reserve-success.json");
 
         MockHttpServletResponse response = reserve(EVENT_ID, SEAT_CODE.toLowerCase());
 
         assertEquals(HttpStatus.OK.value(), response.getStatus());
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
-        verify(reservationService).reserveSeat(EVENT_ID, SEAT_CODE);
+        verify(reservationService).reserveSeat(EVENT_ID, SEAT_CODE, CALLER);
     }
 
     @ParameterizedTest
-    @EnumSource(ReservationError.class)
+    @EnumSource(value = ReservationError.class, names = "SOLD_SEAT_NOT_CANCELLABLE", mode = EnumSource.Mode.EXCLUDE)
     void shouldReturnUnprocessableEntityWhenReservationIsRejected(ReservationError error) throws Exception {
-        when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE)).thenThrow(new ReservationException(error));
+        when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE, CALLER)).thenThrow(new ReservationException(error));
         String expectedBody = ContractJson.read("reserve-rejected-" + error.errorCode + ".json");
 
         MockHttpServletResponse response = reserve(EVENT_ID, SEAT_CODE);
 
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY.value(), response.getStatus());
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
-        verify(reservationService).reserveSeat(EVENT_ID, SEAT_CODE);
+        verify(reservationService).reserveSeat(EVENT_ID, SEAT_CODE, CALLER);
     }
 
     @Test
@@ -84,7 +86,7 @@ class ReservationContractTest {
 
     @Test
     void shouldReturnServerErrorWhenReservationFailsUnexpectedly() throws Exception {
-        when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE)).thenThrow(new IllegalStateException("boom"));
+        when(reservationService.reserveSeat(EVENT_ID, SEAT_CODE, CALLER)).thenThrow(new IllegalStateException("boom"));
         String expectedBody = ContractJson.read("server-error.json");
 
         MockHttpServletResponse response = reserve(EVENT_ID, SEAT_CODE);

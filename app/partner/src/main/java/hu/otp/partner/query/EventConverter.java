@@ -68,7 +68,7 @@ public class EventConverter {
                     .id(ticket.getSeat().getSeatCode())
                     .price(ticket.getPrice())
                     .currency(ticket.getCurrency())
-                    .reserved(ticket.getReservationId() != null)
+                    .reserved(ticket.getReservationId() != null || ticket.getHoldTxId() != null)
                     .build();
     }
 
