@@ -5,5 +5,6 @@ public enum JournalType {
     TOKEN_VALIDATION,
     PAYMENT,
     SEAT_RESERVATION,
+    RECONCILIATION,
     ERROR
 }

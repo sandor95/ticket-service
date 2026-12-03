@@ -1,6 +1,6 @@
 # FEAT-01 development phases
 
-How [plan.md](plan.md) (version 7.4) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
+How [plan.md](plan.md) (version 7.5) is built: phases in order, each ending with a validation that measures whether the finished part behaves as the plan says, and a Definition of Done (DoD). The feature has its own DoD at the end. Status: decided (product owner, 2026-12-03):
 
 - P4 gets a system test module (`app/system-test`) with all services, MySQL, RabbitMQ and Toxiproxy in Testcontainers.
 - CI stays as it is (`-Pno-docker`): the Testcontainers ITs and the system tests run locally through `ticket-build` with Docker; every phase validation records that local run.
@@ -99,8 +99,8 @@ Validation V3a (M1, M4, plus):
 - The purchase lock: only the owner releases it; a lock older than `RECONCILER_MIN_AGE` is found by the cleanup query.
 
 DoD P3a:
-- [ ] V3a passed and recorded in `validation/impl-P3a.md`.
-- [ ] No client-visible change yet; all contract tests unchanged.
+- [x] V3a passed and recorded in `validation/impl-P3a.md`.
+- [x] No client-visible change yet; all contract tests unchanged.
 - [ ] Committed.
 
 ### P3b ticket-api request flow and main-api answers

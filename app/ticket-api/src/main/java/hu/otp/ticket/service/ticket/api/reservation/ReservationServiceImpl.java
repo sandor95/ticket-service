@@ -3,6 +3,7 @@ package hu.otp.ticket.service.ticket.api.reservation;
 import static hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError.*;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -17,7 +18,6 @@ import hu.otp.ticket.service.ticket.api.common.RemoteErrorCode;
 import hu.otp.ticket.service.ticket.api.exception.PartnerRejectedException;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationLock;
-import hu.otp.ticket.service.ticket.api.persistentlayer.ReservationGateway;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationException;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
@@ -41,7 +41,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     private final ReservationLockService lockService;
 
-    private final ReservationGateway reservationGateway;
+    private final ReservationTransitionService transitionService;
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void checkSeatAvailable(ReservationDTO dto) throws ReservationException {
@@ -162,18 +162,26 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     private Reservation saveReservation(ReservationDTO dto) {
-        Reservation reservation = createReservation(dto);
-        reservation = reservationGateway.save(reservation);
-        return reservation;
+        return transitionService.confirmWithoutHold(createReservation(dto));
     }
 
-    private Reservation createReservation(ReservationDTO dto) {
+    private static Reservation createReservation(ReservationDTO dto) {
         return Reservation.builder()
                         .eventId(dto.getEventId())
                         .seatCode(dto.getSeatCode())
                         .userId(dto.getUserId())
-                        .status("NEW") // this status has been placed supporting for future features
+                        .cardId(dto.getCardId())
+                        .amount(dto.getAmount())
+                        .currency(dto.getCurrency())
+                        .eventName(dto.getEventName())
+                        .eventStart(toInstant(dto.getStartTime()))
+                        .eventEnd(toInstant(dto.getEndTime()))
+                        .partnerReservationId(dto.getReservationId())
                         .transactionId(dto.getTransactionId())
                         .build();
+    }
+
+    private static Instant toInstant(ZonedDateTime time) {
+        return time == null ? null : time.toInstant();
     }
 }

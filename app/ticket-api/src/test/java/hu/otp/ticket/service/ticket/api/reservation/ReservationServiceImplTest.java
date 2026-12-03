@@ -20,7 +20,6 @@ import hu.otp.ticket.service.partner.client.model.SeatDTO;
 import hu.otp.ticket.service.ticket.api.exception.PartnerRejectedException;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationLock;
-import hu.otp.ticket.service.ticket.api.persistentlayer.ReservationGateway;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationException;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
@@ -64,7 +63,7 @@ class ReservationServiceImplTest {
     private ReservationLockService lockService;
 
     @Mock
-    private ReservationGateway reservationGateway;
+    private ReservationTransitionService transitionService;
 
     @InjectMocks
     private ReservationServiceImpl reservationService;
@@ -288,7 +287,7 @@ class ReservationServiceImplTest {
 
         when(partnerGateway.reserve(EVENT_ID.toString(), SEAT_CODE)).thenReturn(RESERVATION_ID);
 
-        when(reservationGateway.save(any(Reservation.class))).thenAnswer(iom -> iom.getArgument(0));
+        when(transitionService.confirmWithoutHold(any(Reservation.class))).thenAnswer(iom -> iom.getArgument(0));
 
         // when
         ReservationDTO reservationDTO = createReservationDTO((long) PRICE, CURRENCY);
@@ -300,17 +299,42 @@ class ReservationServiceImplTest {
         verifyReservationCompleted(lock);
     }
 
+    @Test
+    void shouldStoreThePaidSaleWithItsPaymentAndEventDataAsConfirmed() throws ReservationException {
+        // given
+        when(lockService.lock(EVENT_ID, USER_ID, TRANSACTION_ID)).thenReturn(new ReservationLock());
+        when(coreApiClient.pay(any(PaymentRequestDTO.class), eq(TOKEN))).thenReturn(createPaymentResponse(true));
+        when(partnerGateway.reserve(EVENT_ID.toString(), SEAT_CODE)).thenReturn(RESERVATION_ID);
+        when(transitionService.confirmWithoutHold(any(Reservation.class))).thenAnswer(iom -> iom.getArgument(0));
+        ReservationDTO reservationDTO = createReservationDTO((long) PRICE, CURRENCY);
+        reservationDTO.setEventName("event title");
+        reservationDTO.setStartTime(SYSDATE.plusDays(1));
+        reservationDTO.setEndTime(SYSDATE.plusDays(2));
+
+        // when
+        Reservation result = reservationService.reserve(reservationDTO);
+
+        // then
+        assertEquals(List.of(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, (long) PRICE, CURRENCY, TRANSACTION_ID, RESERVATION_ID),
+                     List.of(result.getEventId(), result.getSeatCode(), result.getUserId(), result.getCardId(),
+                             result.getAmount(), result.getCurrency(), result.getTransactionId(),
+                             result.getPartnerReservationId()));
+        assertEquals("event title", result.getEventName());
+        assertEquals(SYSDATE.plusDays(1).toInstant(), result.getEventStart());
+        assertEquals(SYSDATE.plusDays(2).toInstant(), result.getEventEnd());
+    }
+
     private void verifyReservationCompleted(ReservationLock lock) {
         ArgumentCaptor<PaymentRequestDTO> paymentCaptor = ArgumentCaptor.forClass(PaymentRequestDTO.class);
         verify(lockService, times(1)).lock(EVENT_ID, USER_ID, TRANSACTION_ID);
         verify(coreApiClient, times(1)).pay(paymentCaptor.capture(), eq(TOKEN));
         verify(partnerGateway, times(1)).reserve(EVENT_ID.toString(), SEAT_CODE);
-        verify(reservationGateway, times(1)).save(any(Reservation.class));
+        verify(transitionService, times(1)).confirmWithoutHold(any(Reservation.class));
         verify(lockService, times(1)).unlock(lock);
         verifyNoMoreInteractions(lockService);
         verifyNoMoreInteractions(coreApiClient);
         verifyNoMoreInteractions(partnerGateway);
-        verifyNoMoreInteractions(reservationGateway);
+        verifyNoMoreInteractions(transitionService);
 
         assertEquals(1, paymentCaptor.getAllValues().size());
         PaymentRequestDTO capturedPayment = paymentCaptor.getValue();
@@ -341,7 +365,7 @@ class ReservationServiceImplTest {
         verifyNoMoreInteractions(lockService);
         verifyNoMoreInteractions(partnerGateway);
         verifyNoInteractions(coreApiClient);
-        verifyNoInteractions(reservationGateway);
+        verifyNoInteractions(transitionService);
     }
 
     @ParameterizedTest
@@ -368,7 +392,7 @@ class ReservationServiceImplTest {
         verifyNoMoreInteractions(lockService);
         verifyNoMoreInteractions(coreApiClient);
         verifyNoMoreInteractions(partnerGateway);
-        verifyNoInteractions(reservationGateway);
+        verifyNoInteractions(transitionService);
     }
 
     @ParameterizedTest
@@ -388,7 +412,7 @@ class ReservationServiceImplTest {
         assertEquals(expectedError, exception.getReservationError());
         assertEquals(TRANSACTION_ID, exception.getTransactionId());
         verify(lockService).unlock(lock);
-        verifyNoInteractions(reservationGateway);
+        verifyNoInteractions(transitionService);
     }
 
     public static Stream<Arguments> coreApiRejections() {
@@ -420,7 +444,7 @@ class ReservationServiceImplTest {
         assertEquals(ReservationError.SEAT_RESERVED, exception.getReservationError());
         assertEquals(TRANSACTION_ID, exception.getTransactionId());
         verify(lockService).unlock(lock);
-        verifyNoInteractions(coreApiClient, reservationGateway);
+        verifyNoInteractions(coreApiClient, transitionService);
     }
 
     @Test

@@ -1,6 +1,6 @@
 # FEAT-01 plan: reserve a seat with hold, pay, confirm
 
-Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.4 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3 and 7.4 record the product owner's decisions of phases P1 and P2; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
+Design decisions: [ADR-0009](../adr/0009-reserve-a-seat-with-hold-pay-confirm.md). This plan is precise enough to simulate every scenario in [scenarios.md](scenarios.md) step by step. Version: 7.5 (2026-12-03): review of version 6 (section 8) and diagrams (section 10), validated in round 7; 7.3, 7.4 and 7.5 record the product owner's decisions of phases P1, P2 and P3a; validation status in [validation/README.md](validation/README.md); the changes against earlier versions are listed in section 8. Related decisions: [ADR-0010](../adr/0010-database-migrations-with-flyway.md) (schema migrations), [ADR-0011](../adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md) (scheduled jobs).
 
 ## 1. Configuration and conventions
 
@@ -124,10 +124,11 @@ A consequence of the job-based expiry (decided 2026-12-02): when the expiry job 
 | | `PENDING -> FAILED` | `hold rejected <partner code>` |
 | | `HELD -> PAID` | `payment accepted` (request) or `payment found paid` (reconciler) |
 | | `PAID -> CONFIRMED` | `sale confirmed <partner reservation id>` |
-| | `* -> CANCELLING` | `payment rejected <core code>`, `payment voided`, or `hold outcome unknown` |
+| | `PENDING` or `HELD -> CANCELLING` | `payment rejected <core code>`, `payment voided`, or `hold outcome unknown` |
 | | `CANCELLING -> CANCELLED` | `seat released` or `nothing to release` |
 | | `PAID -> REFUND_PENDING` | `confirm rejected <partner code>` |
 | | `REFUND_PENDING -> REFUNDED` | `payment refunded` |
+| | `null -> CONFIRMED` (old flow, until P3b replaces it) | `reserved without hold` |
 | `TICKET_HISTORY` | `HOLD` | `held until <HOLD_EXPIRES_AT>` |
 | | `HOLD_REJECTED` | `seat sold` or `seat held by another transaction` |
 | | `CONFIRM` | `sold` (own hold not past its expiry), `sold after hold expiry` (own hold past its expiry, not yet cleared), or `sold from free seat` (the seat was `FREE`: no hold of this transaction, or it was already cleared) |
@@ -281,6 +282,7 @@ Version 7 and 7.1 (review of version 6, validation round 7):
 - 7.2: cancel checks the sale before the hold; the partner cancel classification excludes 90011; labels with commas only (a semicolon breaks a Mermaid flowchart); the request diagram nests the branches so that no branch continues after its answer; the reconciler diagram shows the round budget and the `RECONCILIATION` entries; any other void answer waits; the invariants hold for data changed only by the services (S29).
 - 7.3 (product owner, phase P1): a card that is not found answers 10100 like a card of another user, so a caller cannot find out whether a card exists; a void of a rejected payment answers 200 with `REJECTED` and its code (the stored outcome), and the reconciler cancels with the rejection's reason.
 - 7.4 (product owner, phase P2): until `/reserve` is removed (P4) it writes a `TICKET_HISTORY` row `RESERVE` with the reason `reserved without hold`; a missing or invalid `x-transaction-id` (blank, over 64 characters) or cancel `reason` (blank, over 255 characters) answers 400 `{message, id}`, the shape of the existing 400 answers; confirm of an unknown event or seat answers 422 90001 or 90002, cancel of an unknown event or seat answers 200 `NOTHING_TO_CANCEL`.
+- 7.5 (product owner, phase P3a): until P3b replaces the old ticket-api flow, it stores its sale as `CONFIRMED` with a `RESERVATION_HISTORY` row `null -> CONFIRMED` and the reason `reserved without hold`; rows of the old flow migrate from `NEW` to `CONFIRMED` without a history row (their price, card and event columns stay empty, their times are the migration time); V2 of ticket-api is deployed with no older ticket-api instance running, and journal-api gets the `RECONCILIATION` type before ticket-api writes it; section 3.4 names the sources of `-> CANCELLING` (`PENDING`, `HELD`) as in 10.4.
 
 ## 9. Delivery slices
 

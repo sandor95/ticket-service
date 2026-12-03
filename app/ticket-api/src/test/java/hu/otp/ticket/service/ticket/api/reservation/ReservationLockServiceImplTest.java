@@ -3,10 +3,11 @@ package hu.otp.ticket.service.ticket.api.reservation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import java.time.ZonedDateTime;
-import java.util.Optional;
+import java.time.Duration;
 
 import hu.otp.ticket.service.ticket.api.model.ReservationLock;
 import hu.otp.ticket.service.ticket.api.persistentlayer.ReservationLockRepository;
@@ -39,43 +40,57 @@ class ReservationLockServiceImplTest {
         assertEquals(EVENT_ID, result.getEventId());
         assertEquals(USER_ID, result.getUserId());
         assertEquals(TRANSACTION_ID, result.getTransactionId());
-        assertNotNull(result.getCreatedAt());
+        assertNull(result.getCreatedAt(), "the database clock sets the creation time");
 
         verify(lockRepository, times(1)).save(any());
         verifyNoMoreInteractions(lockRepository);
     }
 
     @Test
-    void shouldUnlockWhenLockExists() {
+    void shouldReleaseOnlyTheLockOwnedByTheTransaction() {
         ReservationLock lock = ReservationLock.builder()
-                                            .eventId(EVENT_ID)
-                                            .userId(USER_ID)
-                                            .transactionId(TRANSACTION_ID)
-                                            .createdAt(ZonedDateTime.now())
-                                            .build();
-
-        when(lockRepository.findByUserIdAndEventId(eq(USER_ID), eq(EVENT_ID))).thenReturn(Optional.of(lock));
+                                              .eventId(EVENT_ID)
+                                              .userId(USER_ID)
+                                              .transactionId(TRANSACTION_ID)
+                                              .build();
+        when(lockRepository.deleteOwnedBy(TRANSACTION_ID)).thenReturn(1);
 
         reservationLockService.unlock(lock);
 
-        verify(lockRepository, times(1)).delete(eq(lock));
+        verify(lockRepository).deleteOwnedBy(TRANSACTION_ID);
         verifyNoMoreInteractions(lockRepository);
     }
 
     @Test
-    void shouldDoNothingWhenLockNotExists() {
+    void shouldReleaseNothingWhenTheTransactionOwnsNoLock() {
         ReservationLock lock = ReservationLock.builder()
-                                            .eventId(EVENT_ID)
-                                            .userId(USER_ID)
-                                            .transactionId(TRANSACTION_ID)
-                                            .createdAt(ZonedDateTime.now())
-                                            .build();
-
-        when(lockRepository.findByUserIdAndEventId(eq(USER_ID), eq(EVENT_ID))).thenReturn(Optional.empty());
+                                              .eventId(EVENT_ID)
+                                              .userId(USER_ID)
+                                              .transactionId(TRANSACTION_ID)
+                                              .build();
+        when(lockRepository.deleteOwnedBy(TRANSACTION_ID)).thenReturn(0);
 
         reservationLockService.unlock(lock);
 
-        verify(lockRepository, times(1)).findByUserIdAndEventId(eq(USER_ID), eq(EVENT_ID));
+        verify(lockRepository).deleteOwnedBy(TRANSACTION_ID);
         verifyNoMoreInteractions(lockRepository);
+    }
+
+    @Test
+    void shouldReleaseLocksOlderThanTheMinimumAge() {
+        when(lockRepository.deleteOlderThan(180L)).thenReturn(2);
+
+        int released = reservationLockService.releaseStaleLocks(Duration.ofMinutes(3));
+
+        assertEquals(2, released);
+    }
+
+    @Test
+    void shouldReportNoReleaseWhenNoLockIsStale() {
+        when(lockRepository.deleteOlderThan(180L)).thenReturn(0);
+
+        int released = reservationLockService.releaseStaleLocks(Duration.ofMinutes(3));
+
+        assertEquals(0, released);
     }
 }

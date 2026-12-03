@@ -22,6 +22,7 @@ import hu.otp.ticket.service.ticket.api.common.CommonService;
 import hu.otp.ticket.service.ticket.api.exception.InvalidUserException;
 import hu.otp.ticket.service.ticket.api.exception.TicketApiExceptionHandler;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
+import hu.otp.ticket.service.ticket.api.model.ReservationStatus;
 import hu.otp.ticket.service.ticket.api.reservation.ReservationController;
 import hu.otp.ticket.service.ticket.api.reservation.ReservationService;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
@@ -117,7 +118,7 @@ class ReservationContractTest {
                                              .seatCode(SEAT_CODE)
                                              .userId(USER_ID)
                                              .transactionId(TRANSACTION_ID)
-                                             .status("NEW")
+                                             .status(ReservationStatus.CONFIRMED)
                                              .build();
         when(reservationService.reserve(any(ReservationDTO.class))).thenReturn(reservation);
     }
