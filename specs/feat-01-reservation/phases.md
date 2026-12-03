@@ -51,14 +51,14 @@ Tasks:
 Validation V0 (M1, M6, plus):
 - Each service starts against an empty database: all tables exist, `flyway_schema_history` has `V1` and the seed version; a second start applies nothing.
 - The upgrade path: a local database built by the old init scripts is rebuilt once (`docker compose down -v`, ADR-0010); after that a second start of every service applies nothing.
-- All existing tests (255 unit, 23 IT) pass unchanged; no contract file changes.
+- All existing tests (298: 274 unit, 24 IT, 2 skipped, as on master 2026-12-02) pass unchanged; no contract file changes.
 - M6 with today's flows (the 2026-12-02 smoke test results are the baseline).
 
 DoD P0:
-- [ ] V0 passed and recorded in `validation/impl-P0.md`.
-- [ ] No schema object is created outside Flyway; `ddl-auto` stays `none`.
-- [ ] README note for developers: rebuild the local database once (`docker compose down -v`).
-- [ ] Committed on the feature branch.
+- [x] V0 passed and recorded in `validation/impl-P0.md`.
+- [x] No schema object is created outside Flyway; `ddl-auto` stays `none`.
+- [x] README note for developers: rebuild the local database once (`docker compose down -v`).
+- [x] Committed on the feature branch.
 
 ### P1 core-api (slice 1)
 

@@ -28,6 +28,5 @@ GRANT ALL PRIVILEGES ON TICKET_DEV.* TO 'DB_ADMIN'@'%';
 GRANT ALL PRIVILEGES ON JOURNAL_DEV.* TO 'DB_ADMIN'@'%';
 GRANT ALL PRIVILEGES ON PARTNER.* TO 'DB_ADMIN'@'%';
 
--- The schema scripts run after this file, in this order (docker-entrypoint-initdb.d,
--- integration tests): partner_db.sql, core_db.sql, ticket_db.sql, journal_db.sql.
--- MySQL 9 clients do not execute "source" in batch mode.
+-- NOTE: databases, users and grants only. Each service creates and migrates its own schema
+-- with Flyway at startup (ADR-0010), connecting as DB_ADMIN (FLYWAY_USER) locally.

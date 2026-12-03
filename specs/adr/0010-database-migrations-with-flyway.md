@@ -12,7 +12,7 @@ FEAT-01 (ADR-0009) adds columns and tables in four services, and the services wi
 
 ## Decision
 
-1. Each service owns its schema and applies it with Flyway at startup (`flyway-core`, `flyway-mysql`, versions managed by the Spring Boot BOM). Migrations live in `src/main/resources/db/migration` of the service, named `V<n>__<description>.sql`, forward-only.
+1. Each service owns its schema and applies it with Flyway at startup (`spring-boot-starter-flyway`, which brings `flyway-core` and the Spring Boot 4 auto-configuration, and `flyway-mysql`; versions managed by the Spring Boot BOM). Migrations live in `src/main/resources/db/migration` of the service, named `V<n>__<description>.sql`, forward-only.
 2. The first migration of each service is today's schema from its init script, without seed data (`V1__baseline.sql`).
 3. Seed data moves to `src/main/resources/db/seed` of the service, a location that only the local profile and the ITs add (`spring.flyway.locations`). Production-like environments never load it.
 4. `tools/database/init.sql` keeps only what an application cannot create for itself: databases, users and grants. The other init scripts are removed.

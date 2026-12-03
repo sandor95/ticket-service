@@ -14,7 +14,17 @@ Fő verziók: Spring Boot 4.1, Spring Framework 7, Jackson 3, Hibernate 7, MySQL
 
 ### Előkészületek
 
-A projekt dokumentációjában ismertetett infrastruktúra lokális felépítéséhez a `tools` mappában ki kell adni a `docker compose up` parancsot, mely egy MySQL 9.7 adatbázist épít fel, illetve tölti be a default adatokat (első indításkor, a `docker-entrypoint-initdb.d` sorrendjében), e mellett pedig egy RabbitMQ 4.4 broker-t is.
+A projekt dokumentációjában ismertetett infrastruktúra lokális felépítéséhez a `tools` mappában ki kell adni a `docker compose up` parancsot, mely egy MySQL 9.7 adatbázist épít fel (első indításkor csak az adatbázisokat, a felhasználókat és a jogosultságokat hozza létre, `tools/database/init.sql`), e mellett pedig egy RabbitMQ 4.4 broker-t is.
+
+A sémákat a service-ek maguk hozzák létre és frissítik induláskor Flyway-jel (`src/main/resources/db/migration`, [ADR-0010](specs/adr/0010-database-migrations-with-flyway.md)), a `DB_ADMIN` felhasználóval (`FLYWAY_USER`, `FLYWAY_PASSWORD`). A default adatokat (`src/main/resources/db/seed`) a core-api és a partner csak a `local` profillal tölti be, ezért lokálisan ezzel a profillal kell indítani őket (`--spring.profiles.active=local`).
+
+**Egyszeri teendő:** ha a lokális adatbázis még a régi init szkriptekkel épült fel (Flyway előtt), egyszer újra kell építeni, különben a Flyway nem indul el nem üres, migrációs történet nélküli sémán:
+
+```bash
+cd tools
+docker compose down -v
+docker compose up
+```
 
 ### API-k indítása
 

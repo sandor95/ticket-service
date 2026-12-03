@@ -1,6 +1,3 @@
-SET NAMES utf8mb4;
-USE TICKET_DEV;
-
 CREATE TABLE USER_CARD
 (
     ID             INT(10)      NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT 'Unique identifier',
@@ -31,4 +28,4 @@ CREATE TABLE RESERVATION_LOCK
     INDEX IDX_EVENT_USER (EVENT_ID, USER_ID),
     INDEX IDX_TRANSACTION (TRANSACTION_ID),
     UNIQUE KEY UQ_EVENT_USER (EVENT_ID, USER_ID) -- NOTE: fails the lock insert if the user wants to reserve seats parallel for an event
-)
+);
