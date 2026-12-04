@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
-import java.util.List;
 import java.util.TimeZone;
 
 import hu.otp.partner.PartnerApplication;
@@ -18,14 +17,13 @@ import org.testcontainers.mysql.MySQLContainer;
 
 @Tag("testcontainers")
 @SpringBootTest(classes = PartnerApplication.class,
-                properties = {"spring.config.import=file:src/main/resources/application.yml", "spring.autoconfigure.exclude="})
+                properties = {"spring.config.import=file:src/main/resources/application.yml", "spring.autoconfigure.exclude=",
+                              "partner.expiry-job.initial-delay=PT1H", "partner.expiry-job.lock-at-least-for=PT0S",
+                              "partner.api-keys.TICKET-API=test-partner-key", "partner.api-keys.OTHER-RESELLER=other-test-key"})
 abstract class PartnerIntegrationTest {
 
-    private static final Path DATABASE_SCRIPTS = Path.of("../../tools/database");
-
-    // Same order as docker-entrypoint-initdb.d in tools/docker-compose.yml
-    private static final List<String> SCHEMA_SCRIPTS =
-            List.of("init.sql", "partner_db.sql", "core_db.sql", "ticket_db.sql", "journal_db.sql");
+    // NOTE: databases, users and grants only; the application context migrates its schema with Flyway
+    private static final Path DATABASE_INIT = Path.of("../../tools/database/init.sql");
 
     static final MySQLContainer MYSQL = new MySQLContainer("mysql:9.7.4-oracle")
             .withDatabaseName("DB_ADMIN")
@@ -36,7 +34,7 @@ abstract class PartnerIntegrationTest {
     static {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Budapest"));
         MYSQL.start();
-        initializeSchemas();
+        initializeDatabases();
     }
 
     @DynamicPropertySource
@@ -44,18 +42,17 @@ abstract class PartnerIntegrationTest {
         registry.add("spring.datasource.url", () -> jdbcUrl("PARTNER"));
         registry.add("spring.datasource.username", () -> "PARTNER");
         registry.add("spring.datasource.password", () -> "PARTNER_123");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration,classpath:db/seed");
     }
 
-    private static String jdbcUrl(String database) {
+    static String jdbcUrl(String database) {
         return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/" + database
                + "?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
     }
 
-    private static void initializeSchemas() {
-        for (String script : SCHEMA_SCRIPTS) {
-            copy(MYSQL, DATABASE_SCRIPTS.resolve(script), "/etc/db_scripts/" + script);
-            run(MYSQL, "sh", "-c", "mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" < /etc/db_scripts/" + script);
-        }
+    private static void initializeDatabases() {
+        copy(MYSQL, DATABASE_INIT, "/etc/db_scripts/init.sql");
+        run(MYSQL, "sh", "-c", "mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" < /etc/db_scripts/init.sql");
     }
 
     private static void copy(GenericContainer<?> container, Path hostFile, String containerPath) {

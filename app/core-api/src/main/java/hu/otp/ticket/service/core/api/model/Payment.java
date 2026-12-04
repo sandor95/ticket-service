@@ -16,13 +16,11 @@ import lombok.*;
 @Table(name = "PAYMENT")
 public class Payment extends DatabaseEntry {
 
-    @ManyToOne
-    @JoinColumn(name = "USER_ID")
-    private User user;
+    @Column(name = "USER_ID")
+    private Long userId;
 
-    @ManyToOne
-    @JoinColumn(name = "CARD_ID", referencedColumnName = "CARD_ID")
-    private BankCard card;
+    @Column(name = "CARD_ID")
+    private String cardId;
 
     @Column(name = "AMOUNT")
     private Long amount;
@@ -39,4 +37,11 @@ public class Payment extends DatabaseEntry {
 
     @Column(name = "ERROR_CODE")
     private Integer errorCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "STATUS", nullable = false)
+    private PaymentStatus status;
+
+    @Column(name = "UPDATED_AT", columnDefinition = "TIMESTAMP")
+    private ZonedDateTime updatedAt;
 }

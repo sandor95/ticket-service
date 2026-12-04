@@ -3,7 +3,9 @@ package hu.otp.ticket.service.core.api.exception;
 import static hu.otp.ticket.service.core.api.CoreApiApplication.APP_NAME;
 
 import hu.otp.ticket.service.core.api.payment.exception.PaymentException;
+import hu.otp.ticket.service.core.api.payment.exception.PaymentStatusConflictException;
 import hu.otp.ticket.service.core.api.payment.model.PaymentResponseDTO;
+import hu.otp.ticket.service.core.api.payment.model.PaymentStatusDTO;
 import hu.otp.ticket.service.exception.BaseExceptionHandler;
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
@@ -40,7 +42,15 @@ public class CoreApiExceptionHandler extends BaseExceptionHandler {
                                                             .success(false)
                                                             .build();
         saveJournal(responseDTO, exception);
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(responseDTO);
+        return ResponseEntity.status(exception.getPaymentError().httpStatus).body(responseDTO);
+    }
+
+    @ExceptionHandler(PaymentStatusConflictException.class)
+    @ApiResponse(responseCode = "409", description = "The payment transaction is in a conflicting status",
+            content = {@Content(mediaType = "application/json", schema = @Schema(implementation = PaymentStatusDTO.class))})
+    public ResponseEntity<PaymentStatusDTO> handleStatusConflict(PaymentStatusConflictException exception) {
+        log.warn("Payment status conflict: {}", exception.getStatus());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getStatus());
     }
 
     @ExceptionHandler(TokenException.class)

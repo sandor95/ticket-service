@@ -1,0 +1,3 @@
+# NOTE: system scenario suite only (app/system-test): one scenario minute is one second; never active in production
+core-api:
+  payment-lock-ttl: 3s

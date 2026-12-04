@@ -14,6 +14,9 @@
 |---|---|---|
 | [0007](0007-upgrade-to-spring-boot-4-1-and-java-25.md) | Upgrade to Spring Boot 4.1 and Java 25 | accepted |
 | [0008](0008-keep-the-implemented-api-instead-of-the-task-description.md) | Keep the implemented API instead of the task description's | accepted |
+| [0009](0009-reserve-a-seat-with-hold-pay-confirm.md) | Reserve a seat with hold, pay, confirm | accepted |
+| [0010](0010-database-migrations-with-flyway.md) | Database migrations with Flyway | accepted |
+| [0011](0011-cluster-wide-scheduled-jobs-with-shedlock.md) | Cluster-wide scheduled jobs with ShedLock | accepted |
 
 ## 3. Template
 

@@ -41,6 +41,8 @@
 
         <openapi.version>3.1.1</openapi.version>
         <openapi-generator.version>7.28.0</openapi-generator.version>
+        <!-- Latest GA (2026-11-23); the 7.x line is tested with Spring Framework 7 and Spring Boot 4 -->
+        <shedlock.version>7.12.0</shedlock.version>
 
         <!-- Build plugins; the properties with Spring Boot names override the versions the parent manages -->
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>

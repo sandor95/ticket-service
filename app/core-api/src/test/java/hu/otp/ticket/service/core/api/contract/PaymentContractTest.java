@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.nio.charset.StandardCharsets;
@@ -15,19 +16,24 @@ import java.nio.charset.StandardCharsets;
 import hu.otp.ticket.service.core.api.exception.TokenError;
 import hu.otp.ticket.service.core.api.exception.TokenException;
 import hu.otp.ticket.service.core.api.model.Payment;
+import hu.otp.ticket.service.core.api.model.PaymentStatus;
 import hu.otp.ticket.service.core.api.payment.PaymentController;
 import hu.otp.ticket.service.core.api.payment.PaymentConverter;
 import hu.otp.ticket.service.core.api.payment.PaymentService;
+import hu.otp.ticket.service.core.api.payment.PaymentStatusService;
 import hu.otp.ticket.service.core.api.payment.exception.PaymentError;
 import hu.otp.ticket.service.core.api.payment.exception.PaymentException;
+import hu.otp.ticket.service.core.api.payment.exception.PaymentStatusConflictException;
 import hu.otp.ticket.service.core.api.payment.model.PaymentRequestDTO;
 import hu.otp.ticket.service.core.api.payment.model.PaymentResponseDTO;
+import hu.otp.ticket.service.core.api.payment.model.PaymentStatusDTO;
 import hu.otp.ticket.service.core.api.tokenvalidation.validator.UserTokenValidator;
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.model.Currency;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -43,6 +49,8 @@ class PaymentContractTest {
     private static final String PAY_PATH = "/pay";
 
     private static final String USER_TOKEN_HEADER = "x-user-token";
+
+    private static final String TRANSACTION_ID = "tx-0001";
 
     private static final String USER_TOKEN =
             "dGVzenQuYWxhZGFyQG90cG1vYmlsLmNvbSYxMDAwJkY2N0My"
@@ -69,6 +77,9 @@ class PaymentContractTest {
     private PaymentService paymentService;
 
     @MockitoBean
+    private PaymentStatusService paymentStatusService;
+
+    @MockitoBean
     private JournalService journalService;
 
     @Test
@@ -78,8 +89,7 @@ class PaymentContractTest {
                                                                 .success(true)
                                                                 .paymentTransactionId(PAYMENT_REQUEST.paymentTransactionId())
                                                                 .build();
-        when(paymentConverter.convertToEntity(PAYMENT_REQUEST)).thenReturn(payment);
-        when(paymentService.pay(payment)).thenReturn(payment);
+        when(paymentService.pay(PAYMENT_REQUEST)).thenReturn(payment);
         when(paymentConverter.convertToDTO(payment)).thenReturn(approvedResponse);
         String expectedBody = ContractJson.read("pay-success.json");
 
@@ -88,19 +98,16 @@ class PaymentContractTest {
         assertEquals(HttpStatus.OK.value(), response.getStatus());
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(tokenValidator).validate(PAYMENT_REQUEST.userId(), USER_TOKEN, null);
-        verify(paymentConverter).convertToEntity(PAYMENT_REQUEST);
-        verify(paymentService).pay(payment);
+        verify(paymentService).pay(PAYMENT_REQUEST);
         verify(paymentConverter).convertToDTO(payment);
         verify(journalService).save(any(Journal.class));
     }
 
     @Test
     void shouldReturnBadRequestWithErrorCodeWhenPaymentIsRejected() throws Exception {
-        Payment payment = Payment.builder().paymentTransactionId(PAYMENT_REQUEST.paymentTransactionId()).build();
         PaymentException limitExceeded = new PaymentException(PaymentError.CARD_LIMIT_EXCEEDS,
                                                               PAYMENT_REQUEST.paymentTransactionId());
-        when(paymentConverter.convertToEntity(PAYMENT_REQUEST)).thenReturn(payment);
-        when(paymentService.pay(payment)).thenThrow(limitExceeded);
+        when(paymentService.pay(PAYMENT_REQUEST)).thenThrow(limitExceeded);
         String expectedBody = ContractJson.read("pay-rejected.json");
 
         MockHttpServletResponse response = performPay(ContractJson.read("pay-request.json"));
@@ -108,9 +115,90 @@ class PaymentContractTest {
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatus());
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
         verify(tokenValidator).validate(PAYMENT_REQUEST.userId(), USER_TOKEN, null);
-        verify(paymentConverter).convertToEntity(PAYMENT_REQUEST);
-        verify(paymentService).pay(payment);
+        verify(paymentService).pay(PAYMENT_REQUEST);
         verify(journalService).save(any(Journal.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PAYMENT_VOIDED, pay-voided.json", "PAYMENT_REFUNDED, pay-refunded.json",
+                "PAYMENT_IN_PROGRESS, pay-in-progress.json", "CARD_PAYMENT_IN_PROGRESS, pay-card-payment-in-progress.json"})
+    void shouldReturnConflictWithErrorCodeWhenTransactionCannotBePaid(PaymentError error, String contract) throws Exception {
+        when(paymentService.pay(PAYMENT_REQUEST))
+                .thenThrow(new PaymentException(error, PAYMENT_REQUEST.paymentTransactionId()));
+
+        MockHttpServletResponse response = performPay(ContractJson.read("pay-request.json"));
+
+        assertEquals(HttpStatus.CONFLICT.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read(contract), response.getContentAsString(StandardCharsets.UTF_8));
+        verify(journalService).save(any(Journal.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PAID, , payment-status-paid.json", "REJECTED, 10101, payment-status-rejected.json",
+                "IN_PROGRESS, , payment-status-in-progress.json", "NOT_FOUND, , payment-status-not-found.json"})
+    void shouldReturnPaymentStatusWhenStatusIsQueried(PaymentStatus status, Integer errorCode, String contract)
+            throws Exception {
+        when(paymentStatusService.getStatus(TRANSACTION_ID)).thenReturn(statusOf(status, errorCode));
+
+        MockHttpServletResponse response = mockMvc.perform(get(PAY_PATH + "/" + TRANSACTION_ID)).andReturn().getResponse();
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read(contract), response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(tokenValidator, paymentService);
+    }
+
+    @Test
+    void shouldReturnVoidedWhenTransactionIsVoided() throws Exception {
+        when(paymentStatusService.voidPayment(TRANSACTION_ID)).thenReturn(statusOf(PaymentStatus.VOIDED, null));
+
+        MockHttpServletResponse response = postTo("/void");
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("void-voided.json"), response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PAID, , void-conflict-paid.json", "IN_PROGRESS, 10109, void-conflict-in-progress.json"})
+    void shouldReturnConflictWhenTransactionCannotBeVoided(PaymentStatus status, Integer errorCode, String contract)
+            throws Exception {
+        when(paymentStatusService.voidPayment(TRANSACTION_ID))
+                .thenThrow(new PaymentStatusConflictException(statusOf(status, errorCode)));
+
+        MockHttpServletResponse response = postTo("/void");
+
+        assertEquals(HttpStatus.CONFLICT.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read(contract), response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldReturnRefundedWhenPaymentIsRefunded() throws Exception {
+        when(paymentStatusService.refund(TRANSACTION_ID)).thenReturn(statusOf(PaymentStatus.REFUNDED, null));
+
+        MockHttpServletResponse response = postTo("/refund");
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("refund-refunded.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldReturnConflictWhenPaymentCannotBeRefunded() throws Exception {
+        when(paymentStatusService.refund(TRANSACTION_ID))
+                .thenThrow(new PaymentStatusConflictException(statusOf(PaymentStatus.NOT_FOUND, null)));
+
+        MockHttpServletResponse response = postTo("/refund");
+
+        assertEquals(HttpStatus.CONFLICT.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("refund-conflict-not-found.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    private MockHttpServletResponse postTo(String action) throws Exception {
+        return mockMvc.perform(post(PAY_PATH + "/" + TRANSACTION_ID + action)).andReturn().getResponse();
+    }
+
+    private static PaymentStatusDTO statusOf(PaymentStatus status, Integer errorCode) {
+        return new PaymentStatusDTO(status, errorCode, TRANSACTION_ID);
     }
 
     @Test
@@ -182,7 +270,7 @@ class PaymentContractTest {
 
     @Test
     void shouldReturnServerErrorWhenUnexpectedExceptionOccurs() throws Exception {
-        when(paymentConverter.convertToEntity(PAYMENT_REQUEST)).thenThrow(new IllegalStateException("boom"));
+        when(paymentService.pay(PAYMENT_REQUEST)).thenThrow(new IllegalStateException("boom"));
 
         MockHttpServletResponse response = performPay(ContractJson.read("pay-request.json"));
 

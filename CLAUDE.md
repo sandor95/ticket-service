@@ -10,6 +10,7 @@ ticket-service simulates a ticket reservation system as Spring Boot microservice
 | `docs/` | AsciiDoc documentation, architecture diagram, original task description |
 | `tools/` | local infrastructure (`docker compose`), seed SQL, RabbitMQ definitions, Postman collection |
 | `specs/adr/` | architecture decision records |
+| `specs/feat-*/` | feature plans, validation scenarios and their simulation reports |
 | `knowledge/` | project knowledge: environment facts, lessons learned, upgrade runbook |
 | `TODO.md` | open findings to fix |
 

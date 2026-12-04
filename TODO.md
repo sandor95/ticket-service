@@ -19,7 +19,21 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-13 | done | contract | partner interface differs from the task description |
 | T-14 | done | nit | Events and seats are returned unsorted |
 | T-15 | done | nit | main-api journals every error as `TOKEN_VALIDATION` |
-| FEAT-01 | open | feature | Compensation after a failed payment or reservation |
+| FEAT-01 | done | feature | Compensation after a failed payment or reservation |
+| T-16 | done | minor | A concurrent payment of the same card reaches the client as 20999 |
+| T-17 | open | minor | ticket-api answers 500 for an unexpected partner answer in the pre-check |
+| T-18 | open | minor | Every integrity violation of the `PENDING` insert is read as a repeated request |
+| T-19 | open | minor | The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests (to investigate) |
+| T-20 | open | minor | A failed release of the purchase lock replaces the decided answer |
+| T-21 | open | nit | A voided payment is recorded as `payment rejected 10107` |
+| T-22 | done | minor | The Postman collection is not verified against the running services |
+| T-23 | open | minor | Header names of `x-user-token` are matched case-sensitively |
+| T-24 | open | nit | Postman: `Pay` ignores the collection variables; the default seat is sold in the seed |
+| T-25 | open | critical | The REST APIs are code-first; migrate them to OpenAPI contract-first |
+| T-26 | open | minor | core-api: a parallel `/pay` with the same transaction id can answer 10110 for a debited payment |
+| T-27 | open | minor | Structural mappings are handwritten; introduce MapStruct |
+| T-28 | open | major | No trace id across the services; calls cannot be followed in the logs |
+| T-29 | open | major | Money amounts are integers; use `BigDecimal` |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -180,3 +194,150 @@ Today `ticket-api` reserves the seat at the partner first (committed there), the
 
 Starting points from the analysis: a `PENDING` reservation persisted before the remote calls, a partner cancel and a core refund (both idempotent, keyed by reservation id and transaction id), a status query for unknown outcomes, and a reconciler for failed compensations. This changes three service contracts (a one-way door) and needs an ADR before implementation.
 
+Design: `specs/adr/0009-reserve-a-seat-with-hold-pay-confirm.md` (proposed, 2026-12-02): hold with a 30-minute expiry, pay, confirm; cancel on a rejected payment; reconciler; seat history tables. Detailed plan: `specs/feat-01-reservation/plan.md` (version 5.1), validated by simulating 21 scenarios (`specs/feat-01-reservation/validation/`).
+
+Resolution (2026-12-03): implemented on branch `feature/feat-01-reservation` in phases P0 to P5 (`specs/feat-01-reservation/phases.md`) by plan version 7.8 and ADR-0009 to ADR-0011: hold, pay, confirm; cancel, void and refund; `PENDING` row and status history before the remote calls; reconciler and expiry job with cluster-wide locks; 202 for a pending outcome; Flyway migrations. The 29 scenarios pass as system tests; Definition of Done review: `specs/feat-01-reservation/validation/dod.md`. Findings of the work that stay open: T-17 to T-21, T-23, T-24.
+
+## T-16 A concurrent payment of the same card reaches the client as 20999
+
+Found in FEAT-01 phase P1 (2026-12-03). When two payments of the same card run at once, core-api now refuses the second with 409 and 10110 (`CARD_PAYMENT_IN_PROGRESS`); before P1 it answered 500. ticket-api maps the answer to 20999 (unknown error), as it did with the 500. The client cannot tell a busy card from an unexpected failure, so this is not acceptable as the final behavior.
+
+Done when: ticket-api maps 10109 and 10110 to an agreed answer (error code and HTTP status decided by the product owner) instead of 20999, main-api passes it through, and a mapping and a contract test cover it.
+
+Resolved in FEAT-01 phase P3b (2026-12-03) by plan section 3.3 and 3.5: 409 10110 answers 409 10110 with `transactionId` (contract `reserve-card-payment-in-progress.json`, scenario test S22); 409 10109 is an unknown outcome and answers 202 20999 (pending), settled by the reconciler.
+
+## T-17 ticket-api answers 500 for an unexpected partner answer in the pre-check
+
+Found in FEAT-01 phase P3b (review F1, 2026-12-03). `PartnerErrorMapper` turns a partner 5xx or connection error into 20404 and a known 900xx code into its error; anything else (a 2xx with an unparsable body, a 4xx without a code) escapes as an exception, and ticket-api answers 500 `{message, id}`. main-api reads a 5xx without `errorCode` as "no answer" and answers 202 20999, although nothing was stored: the client is told the outcome is pending, and a repeat gets the same answer.
+
+Done when: every pre-check partner answer that is not a definite rejection ends as 503 20404 without `transactionId` (plan 4 step 1), and a test per answer kind covers it.
+
+## T-18 Every integrity violation of the `PENDING` insert is read as a repeated request
+
+Found in FEAT-01 phase P3b (review F4, 2026-12-03). `ReservationServiceImpl.purchase` catches every `DataIntegrityViolationException` of `accept` as the seat key `UQ_EVENT_SEAT`. Another violation (a value too long for a column, a NOT NULL of the history row) reaches `RepeatedRequestAnswer`, which finds no row and answers 409 20012 ("retry later") on every attempt, hiding the real error.
+
+Done when: only the seat key violation leads to the repeated-request answer; any other violation is a server error that is logged with its cause, and a test covers both.
+
+## T-19 The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests
+
+Found in FEAT-01 phase P3b (review F8, 2026-12-03; not reproduced). `ReservationLockServiceImpl.lock` inserts the `RESERVATION_LOCK` row in a `SERIALIZABLE` transaction. Several parallel inserts of the same (event, user) key can deadlock on MySQL; Spring reports that as a locking failure, not as a duplicate key, so the request answers 500 (202 from main-api) instead of 409 20012.
+
+Done when: a test with several parallel lock attempts of one key shows the actual MySQL behavior, and the isolation level and the exception handling are decided by its result (every losing attempt answers 409 20012).
+
+## T-20 A failed release of the purchase lock replaces the decided answer
+
+Found in FEAT-01 phase P3b (review F3, 2026-12-03). `ReservationServiceImpl.reserve` releases the purchase lock in `finally`. If `unlock` throws (for example a transient database error), its exception replaces the answer already decided: the client gets 500, which main-api turns into 202 20999 without `transactionId`. The lock stays until the reconciler removes it as stale.
+
+Decided (product owner, 2026-12-03): when the purchase succeeded or the seat was released, a failed unlock writes an error log and the request keeps its answer; the stale lock is left to the reconciler's cleanup.
+
+Done when: a failed unlock is logged as an error and never changes the request's answer, and a test covers a successful purchase and a released seat with a failing unlock.
+
+## T-21 A voided payment is recorded as `payment rejected 10107`
+
+Found in FEAT-01 phase P3b (review F5, 2026-12-03). When `/pay` answers 409 10107 (the payment was voided), the request flow moves the row to `CANCELLING` with the reason `payment rejected 10107`. Plan section 3.4 has the reason `payment voided` for this case.
+
+Done when: a 409 10107 of `/pay` writes `payment voided`, and a test covers it.
+
+## T-22 The Postman collection is not verified against the running services
+
+Found in FEAT-01 phase P5 (2026-12-03). `tools/ticket_service_requests.postman_collection_v2_1.json` was rewritten for the hold, pay and confirm flow: new partner operations (`/hold`, `/confirm`, `/cancel`) with the caller headers, core-api payment status, void and refund, collection variables, and example responses taken from the contract files. It was checked only as valid JSON and against the code by review; no request was sent.
+
+Done when: every request of the collection was run against the compose landscape with the seed data, each answers as its example or description says (or the collection is corrected), and the run is recorded.
+
+Resolution (2026-12-03, FEAT-01 DoD review): every request was run against the compose landscape (separate compose project, seed data, the jars of the `all` run), once with the shipped variables and once with a free seat, fresh transaction ids and user 12000. Every answer with an example matched one of its examples by status and `errorCode`; the requests without an example answered as their description says. Record: `specs/feat-01-reservation/validation/dod.md`. Findings: T-23, T-24.
+
+## T-23 Header names of `x-user-token` are matched case-sensitively
+
+Found in the FEAT-01 DoD review (2026-12-03); present on master. core-api (`PaymentController`, `TokenValidationController`) and main-api (`EventQueryController`, `ReservationController`) take the headers as `@RequestHeader Map<String, String>` and read `headers.get("x-user-token")`. That map is case-sensitive, while HTTP header names are not (RFC 9110). A client that sends `X-User-Token` (Python `urllib` does) gets 401 10050 (token missing). Fix: `@RequestHeader(X_USER_TOKEN)` or `HttpHeaders`; a contract or controller test with a differently cased header.
+
+## T-24 Postman: `Pay` ignores the collection variables; the default seat is sold in the seed
+
+Found in the FEAT-01 DoD review (2026-12-03). The body of core-api `Pay` has `userId` 2000 and `cardId` `C0002` written out instead of `{{userId}}` and `{{cardId}}`. The default `eventId` 2 and `seatCode` `S2` is a seat the seed sells, so with the shipped variables the hold, confirm and reservation requests answer the rejection examples (90010, 20010); a success needs a free seat. Fix: use the variables in the body; default to a free seat and describe in the collection that repeated runs need new transaction ids.
+
+## T-25 The REST APIs are code-first; migrate them to OpenAPI contract-first
+
+Recorded on 2026-12-04 (FEAT-01 merge review), severity set by the user. The knowledge base requires contract-first REST (BAS-API-001, RES-OPENAPI-001, RES-OPENAPI-002). Today the opposite is true:
+
+- core-api, partner, ticket-api and main-api write their controllers and DTOs by hand; springdoc derives the OpenAPI document from the code at runtime.
+- The client libraries (`lib/core-api-client`, `lib/partner-api-client`, `lib/ticket-api-client`) generate their clients from hand-maintained `swagger.json` files. Nothing checks these files against the provider's `/v3/api-docs`, so a provider change can drift from its client unnoticed (merge review `specs/feat-01-reservation/validation/code-review.md`, B9 and R41).
+
+Scope:
+
+- One versioned OpenAPI specification per provider under `src/main/resources/openapi/<service>/`, whose file name names the API and the contract version (not the application version).
+- Server code generated in `generate-sources` (openapi-generator `spring`, `interfaceOnly`, `skipDefaultInterface`, `useJakartaEe`, `documentationProvider=springdoc`, no supporting files; generated code only under `target`). Controllers implement the generated interfaces and stay thin. Generated models are mapped to application models at the boundary and never become domain models.
+- Each client library generates from its provider's specification (a single source, not a hand-written copy).
+- The external behavior does not change: every contract file under `src/test/resources/contract/` passes unchanged. Any deviation the specification makes visible (status codes, error bodies, required fields, enum values, the `x-user-token` header) is a contract change and needs the product owner's approval.
+
+Decisions before implementation (one-way door, ADR in `specs/adr/`):
+
+- Path versioning (`/v1/...`, RES-OPENAPI-002) breaks every caller and contradicts ADR-0008; decide whether to introduce it now, later as a new major path, or not at all.
+- The migration order (for example partner, core-api, ticket-api, main-api) and whether a service can switch on its own while the others stay code-first.
+- How the client libraries obtain the provider specification (Maven artifact of the provider, or a copy that keeps the provider's version in its file name and is never edited locally).
+
+Done when: the ADR is accepted; every REST service compiles its controllers against generated interfaces from a versioned specification; the client libraries are generated from those specifications; no hand-written transport DTO or `swagger.json` is left; every contract test passes; and `ticket-build all` with Pitest is green.
+
+## T-26 core-api: a parallel `/pay` with the same transaction id can answer 10110 for a debited payment
+
+Found in the FEAT-01 merge review (2026-12-04, `specs/feat-01-reservation/validation/code-review.md` R2). Requests A and B carry the same transaction id and both read "no payment row" in `PaymentServiceImpl.pay`. A takes the payment lock; B's lock insert hits the unique key, and `PaymentLockServiceImpl.refused()` only asks whether a lock of the transaction is active. If A commits `PAID` and releases its lock in between, B answers 409 10110 (`CARD_PAYMENT_IN_PROGRESS`), which plan 3.3 reads as "nothing debited", while the card was debited.
+
+Not reachable in normal operation today (checked on 2026-12-04): ticket-api is the only caller of `/pay`; it generates a random transaction id per purchase (`ReservationController`), calls `/pay` once per id (`ReservationServiceImpl`), has no retry on the call, and the reconciler never calls `/pay` (it reads the status, voids or refunds). It becomes reachable as soon as a caller retries `/pay` or reuses a transaction id.
+
+Done when: a refused lock re-reads the payment row and answers its stored outcome when one exists (fix in the review, R2), and a unit test drives the interleaving.
+
+## T-27 Structural mappings are handwritten; introduce MapStruct
+
+Recorded on 2026-12-04 (FEAT-01 merge review). Field-by-field copies are written by hand, for example `PaymentProcessor.store` (lines 57-65, `PaymentRequestDTO` to `Payment`), the converters of core-api, partner and ticket-api, and the response mappings of ticket-api and main-api. The knowledge base prefers MapStruct for structural mapping and handwritten code for business mapping (basics, architecture guideline).
+
+Scope and constraints:
+
+- MapStruct and `lombok-mapstruct-binding` with an explicit annotation processor order in the root POM (`dependencyManagement` and the compiler plugin), versions managed centrally.
+- Only structural mappings move to mappers; mappings with business rules (status, error code, seat state) stay handwritten.
+- The quality gates stay: generated `*MapperImpl` classes count for JaCoCo 97% and Pitest 97% unless an exclusion of generated code is decided explicitly; that is not a weakening of the gates only if the decision says so.
+- Coordinate with T-25: the generated transport models of the contract-first APIs are mapped at the boundary, which is the main use of the mappers.
+
+Done when: the processor order is set, the listed structural mappings use mappers with unit tests, no contract test changes, and `ticket-build all` with Pitest is green.
+
+## T-28 No trace id across the services; calls cannot be followed in the logs
+
+Recorded on 2026-12-04. A purchase runs through main-api, ticket-api, core-api, partner and, through RabbitMQ, journal-api, plus the reconciler and the expiry job later. No identifier connects these log lines: the transaction id exists only from ticket-api on, and the token checks, event queries and errors before it carry nothing. Diagnosing a 202 (pending) answer or a reconciler round across modules needs a time-window guess today.
+
+Requirement (user): a trace id travels in the request headers and is stored in the logging MDC, so the logs of one call can be filtered across modules.
+
+Decided direction (user, 2026-12-04): an own header, for example `x-trace-id`; an aspect (for example AspectJ, through Spring AOP) reads it on the inbound side and puts it into the logging MDC, so that every log line of the request carries it. The log format may have to change for that.
+
+Design points:
+
+- **Inbound HTTP:** at the entry of a request the aspect reads `x-trace-id` (case-insensitive, see T-23); if it is missing, blank or not well-formed (for example not a UUID, longer than 64 characters, control characters, so no log injection), it generates a new UUID. It puts the value into the MDC under one key (for example `traceId`) and removes it in `finally`, so a pooled thread never carries it into the next request. Optionally the answer echoes it in `x-trace-id`.
+- **Where the aspect cuts:** an aspect around the controller methods does not see what runs before or around them: servlet filters (the partner `ApiKeyFilter`, which already answers 401), the exception handlers and the error page. Either the pointcut covers those too, or the inbound side is a `OncePerRequestFilter` registered first and the aspect is used where no filter exists (the RabbitMQ listener, the scheduled jobs). To decide in the implementation; the requirement is that every log line of a request carries the id.
+- **Outbound REST:** every client (`lib/core-api-client`, `lib/partner-api-client`, `lib/ticket-api-client`, and the clients of main-api) adds `x-trace-id` from the MDC through one shared interceptor, for example in `lib/common`.
+- **RabbitMQ:** the journal sender (`lib/journal`, `ExternalJournalService`) sets the id as a message header; the journal-api listener puts it into the MDC (aspect around the `@RabbitListener` method) and clears it afterwards.
+- **Scheduled jobs:** the reconciler and the expiry job generate a new trace id per round; each reconciled row may also put its transaction id into the MDC under its own key.
+- **Trust boundary:** whether main-api accepts an id sent by an outside client or always generates its own (a caller-chosen id can mix unrelated calls in the logs).
+- **Log format:** every `logback.xml` (core-api, journal-api, main-api, partner, ticket-api; today `${TIMESTAMP} [%thread] %level %logger.%method:%line - %msg%n`) prints the key, for example `${TIMESTAMP} [%thread] [%X{traceId:--}] %level %logger.%method:%line - %msg%n`. The test `logback.xml` files follow. Anything that parses the current format must be checked before the change.
+- **Dependency:** the aspect needs the Spring Boot AOP starter (AspectJ annotations through Spring AOP proxies; check its artifact name in Spring Boot 4.1, it was renamed from `spring-boot-starter-aop`); no module uses AOP today. It is managed in the root POM.
+
+Scope: every inbound HTTP entry point and the RabbitMQ listener fill the MDC and clear it after the request; every outbound REST call and journal message carries the id; every `logback.xml` pattern prints it. The header is optional, so no contract file changes; it is documented in the AsciiDoc and, after T-25, in the OpenAPI specifications.
+
+Done when: one purchase through main-api shows the same trace id in the logs of main-api, ticket-api, core-api, partner and journal-api; tests cover propagation over REST and RabbitMQ and the MDC cleanup; and `ticket-build all` is green.
+
+## T-29 Money amounts are integers; use `BigDecimal`
+
+Recorded on 2026-12-04, severity set by the user. Every money amount is an integer type, so a fractional amount (a price of 1 999.50, a currency with minor units such as EUR) cannot be represented, and integer types invite overflow and silent truncation:
+
+| Module | Where | Type today |
+|---|---|---|
+| core-api | `BankCard.amount`, `Payment.amount`, `PaymentRequestDTO.amount`, `BankCardRepository.debit`/`credit` | `Long` / `long` |
+| core-api | `BANK_CARD.AMOUNT`, `PAYMENT.AMOUNT` (`V1__baseline.sql`) | `INT(10)` (max 2 147 483 647; a larger credit fails, a larger request is rejected only by the debit condition) |
+| partner | `Ticket.price`, `SeatDTO.price`; `TICKET.PRICE` | `Integer`; `INTEGER` |
+| ticket-api | `Reservation.amount`, `ReservationDTO.amount`; `RESERVATION.AMOUNT` | `Long`; `BIGINT` |
+| clients | `lib/*-api-client/swagger.json` | `integer` (`int64` core-api, `int32` partner and ticket-api) |
+
+Scope:
+
+- Java: `BigDecimal` for every amount and price in models, DTOs, repositories and mappings; comparisons with `compareTo`, never `equals` (scale); no `double` anywhere on the way.
+- Database: `DECIMAL(p, s)` columns in new migrations of core-api, partner and ticket-api (the applied migrations stay); precision and scale decided once for all services (for example `DECIMAL(19, 4)`), with a backfill-free `ALTER ... MODIFY` where the conversion is lossless.
+- API: amounts as `number` (or a string with a decimal format) in the specifications; the generated clients map them to `BigDecimal`. This changes the contract of core-api `/pay`, the partner event and seat answers, and the ticket-api and main-api reservation answers: one-way door, product owner approval of the contract files, and an ADR.
+- Rules: the scale per currency (HUF without minor units, EUR with two), the rounding mode, and the validation (amount greater than zero, at most the decided scale) at the boundary; the debit and credit SQL keep their atomic conditional form (`AMOUNT >= :amount`).
+- Coordinate with T-25 (the contract-first specifications define the amount type) and T-27 (mappers).
+
+Done when: the ADR and the contract changes are approved; no money amount is an integer or floating-point type in code, schema or specification; migrations convert the existing data losslessly and are tested on a database at the previous version; every contract test passes with the approved files; and `ticket-build all` with Pitest is green.

@@ -13,13 +13,17 @@ public enum ReservationError {
     SEAT_NOT_EXISTS(20002, HttpStatus.BAD_REQUEST),
     SEAT_RESERVED(20010, HttpStatus.BAD_REQUEST),
     EVENT_STARTED(20011, HttpStatus.BAD_REQUEST),
+    PURCHASE_IN_PROGRESS(20012, HttpStatus.CONFLICT),
     PARTNER_NOT_AVAILABLE(20404, HttpStatus.SERVICE_UNAVAILABLE),
     CARD_NOT_OWNED(10100, HttpStatus.BAD_REQUEST),
     CARD_LIMIT(10101, HttpStatus.BAD_REQUEST),
     CARD_EXPIRED(10102, HttpStatus.BAD_REQUEST),
+    CARD_PAYMENT_IN_PROGRESS(10110, HttpStatus.CONFLICT),
     TOKEN_MISSING(10050, HttpStatus.UNAUTHORIZED),
     TOKEN_INVALID(10051, HttpStatus.UNAUTHORIZED),
     UNKNOWN_ERROR(20999, HttpStatus.BAD_REQUEST),
+    OUTCOME_PENDING(20999, HttpStatus.ACCEPTED),
+    CORE_NOT_AVAILABLE(20999, HttpStatus.SERVICE_UNAVAILABLE),
     PARTNER_UNAUTHORIZED(20999, HttpStatus.INTERNAL_SERVER_ERROR);
 
     public final Integer errorCode;
@@ -31,6 +35,7 @@ public enum ReservationError {
             ReservationError.CARD_NOT_OWNED, Set.of(10100),
             ReservationError.CARD_LIMIT, Set.of(10101),
             ReservationError.CARD_EXPIRED, Set.of(10102),
+            ReservationError.CARD_PAYMENT_IN_PROGRESS, Set.of(10110),
             ReservationError.TOKEN_MISSING, Set.of(10050),
             ReservationError.TOKEN_INVALID, Set.of(10051)
     );

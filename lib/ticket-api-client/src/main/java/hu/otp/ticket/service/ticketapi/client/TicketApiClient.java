@@ -9,6 +9,7 @@ import hu.otp.ticket.service.ticket.api.client.model.EventDTO;
 import hu.otp.ticket.service.ticket.api.client.model.EventDetailsDTO;
 import hu.otp.ticket.service.ticket.api.client.model.ReservationResponseDTO;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,10 +36,11 @@ public class TicketApiClient {
         return eventQueryControllerApi.getEvent(userId, eventId, token);
     }
 
-    // NOTE: mirrors the generated client operation, whose parameters are those of the ticket-api endpoint
+    // NOTE: mirrors the generated client operation, whose parameters are those of the ticket-api endpoint;
+    // the status is kept, because a 202 (outcome pending) is passed through to the client
     @SuppressWarnings("checkstyle:ParameterNumber")
-    public ReservationResponseDTO reserveSeat(Long eventId, String seatCode, Long userId, String cardId, String token) {
-        return reservationControllerApi.reserveSeat(eventId, seatCode, userId, cardId, token);
-
+    public ResponseEntity<ReservationResponseDTO> reserveSeat(Long eventId, String seatCode, Long userId, String cardId,
+                                                              String token) {
+        return reservationControllerApi.reserveSeatWithHttpInfo(eventId, seatCode, userId, cardId, token);
     }
 }

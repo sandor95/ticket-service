@@ -1,0 +1,37 @@
+-- NOTE: rows written before this version come from the old flow, which stores a row only after the partner
+-- reservation and the payment both succeeded, so they are confirmed sales; their new columns stay empty
+ALTER TABLE RESERVATION
+    MODIFY STATUS VARCHAR(20) NOT NULL COMMENT 'PENDING, HELD, PAID, CANCELLING, REFUND_PENDING or CONFIRMED',
+    ADD COLUMN CARD_ID                VARCHAR(10)  NULL COMMENT 'Card of the payment, kept for replays by the reconciler' AFTER USER_ID,
+    ADD COLUMN AMOUNT                 BIGINT       NULL COMMENT 'Seat price from the pre-check' AFTER CARD_ID,
+    ADD COLUMN CURRENCY               VARCHAR(255) NULL COMMENT 'Currency of the seat price' AFTER AMOUNT,
+    ADD COLUMN EVENT_NAME             VARCHAR(200) NULL COMMENT 'Event title from the pre-check' AFTER CURRENCY,
+    ADD COLUMN EVENT_START            TIMESTAMP    NULL COMMENT 'Event start from the pre-check' AFTER EVENT_NAME,
+    ADD COLUMN EVENT_END              TIMESTAMP    NULL COMMENT 'Event end from the pre-check' AFTER EVENT_START,
+    ADD COLUMN HOLD_EXPIRES_AT        TIMESTAMP(3) NULL COMMENT 'Expiry of the partner hold' AFTER STATUS,
+    ADD COLUMN PARTNER_RESERVATION_ID BIGINT       NULL COMMENT 'Reservation id of the partner sale' AFTER HOLD_EXPIRES_AT,
+    ADD COLUMN ATTEMPTS               INT          NOT NULL DEFAULT 0 COMMENT 'Reconciler attempts' AFTER PARTNER_RESERVATION_ID,
+    ADD COLUMN VERSION                BIGINT       NOT NULL DEFAULT 0 COMMENT 'Optimistic lock of status changes' AFTER ATTEMPTS,
+    ADD COLUMN CREATED_AT             TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) AFTER VERSION,
+    ADD COLUMN UPDATED_AT             TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) AFTER CREATED_AT,
+    ADD INDEX IDX_STATUS_UPDATED_AT (STATUS, UPDATED_AT);
+
+UPDATE RESERVATION SET STATUS = 'CONFIRMED' WHERE STATUS = 'NEW';
+
+CREATE TABLE RESERVATION_HISTORY
+(
+    ID             BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    TRANSACTION_ID VARCHAR(200) NOT NULL,
+    EVENT_ID       INT(10)      NOT NULL,
+    SEAT_CODE      VARCHAR(10)  NOT NULL,
+    USER_ID        INT(10)      NOT NULL,
+    FROM_STATUS    VARCHAR(20)  NULL COMMENT 'Empty for the first row of a transaction',
+    TO_STATUS      VARCHAR(20)  NOT NULL COMMENT 'Also FAILED, CANCELLED or REFUNDED, whose reservation row is deleted',
+    REASON         VARCHAR(255) NOT NULL,
+    CREATED_AT     TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    INDEX IDX_HISTORY_TRANSACTION (TRANSACTION_ID),
+    INDEX IDX_HISTORY_EVENT_SEAT (EVENT_ID, SEAT_CODE)
+);
+
+ALTER TABLE RESERVATION_LOCK
+    ADD INDEX IDX_CREATED_AT (CREATED_AT);

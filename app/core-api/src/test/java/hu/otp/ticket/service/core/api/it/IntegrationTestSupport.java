@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
-import java.util.List;
 import java.util.TimeZone;
 
 import hu.otp.ticket.service.core.api.CoreApiApplication;
@@ -21,11 +20,8 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 @SpringBootTest(classes = CoreApiApplication.class, properties = "spring.config.import=file:src/main/resources/application.yml")
 abstract class IntegrationTestSupport {
 
-    private static final Path DATABASE_SCRIPTS = Path.of("../../tools/database");
-
-    // Same order as docker-entrypoint-initdb.d in tools/docker-compose.yml
-    private static final List<String> SCHEMA_SCRIPTS =
-            List.of("init.sql", "partner_db.sql", "core_db.sql", "ticket_db.sql", "journal_db.sql");
+    // NOTE: databases, users and grants only; the application context migrates its schema with Flyway
+    private static final Path DATABASE_INIT = Path.of("../../tools/database/init.sql");
 
     private static final Path RABBIT_DEFINITIONS = Path.of("../../tools/rabbit_mq/definitions.json");
 
@@ -40,7 +36,7 @@ abstract class IntegrationTestSupport {
     static {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Budapest"));
         MYSQL.start();
-        initializeSchemas();
+        initializeDatabases();
         RABBIT.start();
         importRabbitDefinitions();
     }
@@ -52,15 +48,14 @@ abstract class IntegrationTestSupport {
                              + "?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true");
         registry.add("spring.datasource.username", () -> "CORE");
         registry.add("spring.datasource.password", () -> "CORE_123");
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration,classpath:db/seed");
         registry.add("spring.rabbitmq.host", RABBIT::getHost);
         registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
     }
 
-    private static void initializeSchemas() {
-        for (String script : SCHEMA_SCRIPTS) {
-            copy(MYSQL, DATABASE_SCRIPTS.resolve(script), "/etc/db_scripts/" + script);
-            run(MYSQL, "sh", "-c", "mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" < /etc/db_scripts/" + script);
-        }
+    private static void initializeDatabases() {
+        copy(MYSQL, DATABASE_INIT, "/etc/db_scripts/init.sql");
+        run(MYSQL, "sh", "-c", "mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" < /etc/db_scripts/init.sql");
     }
 
     private static void importRabbitDefinitions() {

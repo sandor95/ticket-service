@@ -19,6 +19,9 @@ spring:
     username: ${DATABASE_USERNAME:TICKET}
     password: ${DATABASE_PASSWORD:TICKET_123}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    user: ${FLYWAY_USER:DB_ADMIN}
+    password: ${FLYWAY_PASSWORD:DB_ADMIN_123}
   jpa:
     hibernate:
       ddl-auto: none
@@ -34,9 +37,22 @@ springdoc:
 
 core-api:
   url: '${CORE_API_URL:http://localhost:8081/}'
+  connect-timeout: ${CORE_API_CONNECT_TIMEOUT:10s}
+  read-timeout: ${CORE_API_READ_TIMEOUT:30s}
 
 partner-api:
   url: '${PARTNER_API_URL:http://localhost:8084/}'
   api-key: ${PARTNER_API_KEY_TICKET_API:local-dev-partner-key}
   connect-timeout: ${PARTNER_API_CONNECT_TIMEOUT:10s}
   read-timeout: ${PARTNER_API_READ_TIMEOUT:30s}
+
+# NOTE: plan section 1 and 5; the round budget keeps a round shorter than the job lock's lock-at-most-for
+reconciler:
+  interval: ${RECONCILER_INTERVAL:PT60S}
+  initial-delay: ${RECONCILER_INITIAL_DELAY:PT60S}
+  min-age: ${RECONCILER_MIN_AGE:PT3M}
+  batch-size: ${RECONCILER_BATCH_SIZE:50}
+  round-budget: ${RECONCILER_ROUND_BUDGET:PT7M}
+  alert-attempts: ${RECONCILER_ALERT_ATTEMPTS:20}
+  lock-at-most-for: ${RECONCILER_LOCK_AT_MOST_FOR:PT10M}
+  lock-at-least-for: ${RECONCILER_LOCK_AT_LEAST_FOR:PT30S}

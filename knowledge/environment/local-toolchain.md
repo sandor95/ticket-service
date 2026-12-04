@@ -18,7 +18,7 @@ source: checks during the Spring Boot 4.1 / Java 25 upgrade, 2026-11-26 and 2026
 | Local Maven repository | `C:/maven/repository2`; the user-level `~/.m2/repository` may hold artifacts fetched through an organisation's mirror | pass `--maven-repo C:/maven/repository2` to the build scripts (or set `TS_MAVEN_REPO`) |
 | `MAVEN_ARGS`, `MAVEN_OPTS` | set on the machine with `javax.net.ssl.trustStore*` | must not reach the build; `ticket-build` removes them |
 | TLS to Maven Central | the JDK default trust store fails (PKIX) | `ticket-build --online` sets `MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT` for its own run only |
-| User home | non-ASCII path | JDK unix-domain sockets fail in the temp directory; `ticket-build` sets `-Djdk.net.unixdomain.tmpdir=C:/temp/jdk-uds` through `JAVA_TOOL_OPTIONS` |
+| User home | non-ASCII path | JDK unix-domain sockets fail in the temp directory; `ticket-build` sets `-Djdk.net.unixdomain.tmpdir=C:/temp/jdk-uds` through `JAVA_TOOL_OPTIONS`; a service started by hand (`java -jar`) needs the same option, or it stops at start (`Unable to establish loopback connection`) |
 | Docker | Docker Engine 29.9.2 | Testcontainers needs 2.0.2 or later (2.0.5 in use); the Testcontainers copy API delivers no file on this host, the IT base classes copy files through `exec` |
 | Time zone | Central Europe (Europe/Budapest) | the ITs pin `Europe/Budapest` explicitly |
 | Git | repository-local identity configured | commits use the repository-local identity; the global identity stays unchanged |

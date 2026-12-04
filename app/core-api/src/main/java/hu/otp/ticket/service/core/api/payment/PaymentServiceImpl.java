@@ -1,104 +1,57 @@
 package hu.otp.ticket.service.core.api.payment;
 
-import static hu.otp.ticket.service.core.api.payment.exception.PaymentError.*;
+import java.util.Optional;
 
-import java.time.ZonedDateTime;
-import java.time.temporal.ChronoField;
-import java.time.temporal.ChronoUnit;
-import java.util.Objects;
-
-import hu.otp.ticket.service.core.api.model.BankCard;
 import hu.otp.ticket.service.core.api.model.Payment;
-import hu.otp.ticket.service.core.api.model.PaymentLock;
-import hu.otp.ticket.service.core.api.model.User;
+import hu.otp.ticket.service.core.api.payment.exception.PaymentError;
 import hu.otp.ticket.service.core.api.payment.exception.PaymentException;
-import hu.otp.ticket.service.core.api.persistentlayer.BankCardGateway;
+import hu.otp.ticket.service.core.api.payment.model.PaymentRequestDTO;
 import hu.otp.ticket.service.core.api.persistentlayer.PaymentRepository;
-import hu.otp.ticket.service.core.api.persistentlayer.UserGateway;
-import hu.otp.ticket.service.util.Util;
-import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @RequiredArgsConstructor
 @Service
 public class PaymentServiceImpl implements PaymentService {
 
-    private final UserGateway userGateway;
-
-    private final BankCardGateway bankCardGateway;
-
     private final PaymentRepository paymentRepository;
 
     private final PaymentLockService lockService;
 
+    private final PaymentProcessor paymentProcessor;
+
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Payment pay(@NotNull Payment payment) throws PaymentException {
-        log.info("Payment internal transaction started with ID: {}", payment.getPaymentTransactionId());
-        String cardId = payment.getCard().getCardId();
-        String paymentTransactionId = payment.getPaymentTransactionId();
-        User user = getUserWithCard(payment, cardId);
-        BankCard bankCard = user.getCards().stream().filter(card -> Objects.equals(cardId, card.getCardId())).findFirst().get();
-        log.info("User found with bank card");
-        checkCardIsValid(bankCard, paymentTransactionId);
-        checkCurrencyMatch(payment, bankCard);
-        checkAmount(payment, bankCard);
-        log.info("Executing payment: {}", paymentTransactionId);
-        return executePaymentTransaction(payment, user, bankCard);
-    }
-
-    private User getUserWithCard(Payment payment, String cardId) throws PaymentException {
-        return userGateway.getUserWithBankCardByCardId(payment.getUser().getId(), cardId)
-                .orElseThrow(() -> new PaymentException(USER_CARD_RELATION_MISMATCH, payment.getPaymentTransactionId()));
-    }
-
-    private void checkCardIsValid(BankCard bankCard, String paymentTransactionId) throws PaymentException {
-        ZonedDateTime sysdateMonth = truncateToStarOfMonth(Util.sysdate());
-        ZonedDateTime cardExpirationMonth = truncateToStarOfMonth(bankCard.getValidTo());
-        if (sysdateMonth.isAfter(cardExpirationMonth)) {
-            throw new PaymentException(CARD_EXPIRED, paymentTransactionId);
+    public Payment pay(PaymentRequestDTO request) throws PaymentException {
+        String transactionId = request.paymentTransactionId();
+        Optional<Payment> stored = paymentRepository.findByPaymentTransactionId(transactionId);
+        if (stored.isPresent()) {
+            log.info("Payment {} replays its stored status {}", transactionId, stored.get().getStatus());
+            return outcome(stored.get());
         }
-    }
-
-    private ZonedDateTime truncateToStarOfMonth(ZonedDateTime time) {
-        return time.with(ChronoField.DAY_OF_MONTH, 1L).truncatedTo(ChronoUnit.DAYS);
-    }
-
-    private void checkCurrencyMatch(Payment payment, BankCard bankCard) throws PaymentException {
-        if (bankCard.getCurrency() != payment.getCurrency()) {
-            throw new PaymentException(CURRENCY_MISMATCH, payment.getPaymentTransactionId());
-        }
-    }
-
-    private Payment executePaymentTransaction(Payment payment, User user, BankCard bankCard) throws PaymentException {
-        Payment newPayment = payment.toBuilder().transactionTime(Util.sysdate()).build();
-        PaymentLock lock = lockService.lock(user.getId(), bankCard.getCardId(), newPayment.getPaymentTransactionId());
-        Long originalAmount = bankCard.getAmount();
-        Payment savedPayment;
+        String lockOwner = lockService.lock(transactionId, request.cardId(), request.userId());
+        Payment payment;
         try {
-            long newAmount = bankCard.getAmount() - newPayment.getAmount();
-            bankCard.setAmount(newAmount);
-            newPayment.setTransactionTime(lock.getCreatedAt());
-            bankCardGateway.save(bankCard);
-            savedPayment = paymentRepository.save(newPayment);
-        } catch (Exception ex) {
-            // on a transaction rollback the DB data will be unchanged
-            // but the fetched entity would have been modified which is inconsistent
-            bankCard.setAmount(originalAmount);
-            throw new PaymentException(SERVER_ERROR, newPayment.getPaymentTransactionId(), ex);
+            payment = paymentProcessor.process(request);
+        } catch (DataIntegrityViolationException ex) {
+            // NOTE: a void or another request stored this transaction first; the debit rolled back
+            payment = paymentRepository.findByPaymentTransactionId(transactionId).orElseThrow(() -> ex);
         } finally {
-            lockService.unlock(lock);
+            lockService.unlock(transactionId, lockOwner);
         }
-        return savedPayment;
+        return outcome(payment);
     }
 
-    private void checkAmount(Payment payment, BankCard bankCard) throws PaymentException {
-        if (bankCard.getAmount() - payment.getAmount() < 0) {
-            throw new PaymentException(CARD_LIMIT_EXCEEDS, payment.getPaymentTransactionId());
-        }
+    private Payment outcome(Payment payment) throws PaymentException {
+        String transactionId = payment.getPaymentTransactionId();
+        return switch (payment.getStatus()) {
+            case PAID -> payment;
+            case REJECTED -> throw new PaymentException(PaymentError.of(payment.getErrorCode()), transactionId);
+            case VOIDED -> throw new PaymentException(PaymentError.PAYMENT_VOIDED, transactionId);
+            case REFUNDED -> throw new PaymentException(PaymentError.PAYMENT_REFUNDED, transactionId);
+            default -> throw new IllegalStateException("Unexpected stored payment status: " + payment.getStatus());
+        };
     }
 }

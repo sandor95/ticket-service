@@ -1,0 +1,8 @@
+# NOTE: system scenario suite only (app/system-test): one scenario minute is one second; never active in production
+partner:
+  hold-duration: PT30S
+  expiry-job:
+    interval: PT1S
+    initial-delay: PT1S
+    lock-at-most-for: PT5S
+    lock-at-least-for: PT0.5S

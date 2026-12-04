@@ -1,0 +1,18 @@
+# NOTE: system scenario suite only (app/system-test): one scenario minute is one second; never active in production.
+# The read timeouts and the min age do not follow that ratio: a call inside the containers needs a few hundred
+# milliseconds when the JIT is cold
+core-api:
+  connect-timeout: 1s
+  read-timeout: 1500ms
+
+partner-api:
+  connect-timeout: 1s
+  read-timeout: 1500ms
+
+reconciler:
+  interval: PT1S
+  initial-delay: PT1S
+  min-age: PT5S
+  round-budget: PT7S
+  lock-at-most-for: PT10S
+  lock-at-least-for: PT0.5S

@@ -46,15 +46,4 @@ public class PartnerGateway {
         log.debug("Event query was successful!");
         return result;
     }
-
-    public Long reserve(String eventId, String seatCode) {
-        log.debug("Reservation sent to Partner's event: eventId{}, seatCode: {}", eventId, seatCode);
-        ReservationDTO response = partnerErrorMapper.call(() -> partnerClient.reserveSeat(eventId, seatCode));
-        Long result = null;
-        if (response != null && Boolean.TRUE.equals(response.getSuccess())) {
-            result = response.getReservationId();
-        }
-        log.debug("Reservation result: {}, Partner's event: eventId{}, seatCode: {}", result != null, eventId, seatCode);
-        return result;
-    }
 }

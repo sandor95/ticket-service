@@ -1,0 +1,4 @@
+# NOTE: system scenario suite only (app/system-test): longer than any purchase of ticket-api on the scaled clock;
+# never active in production
+ticket-api:
+  read-timeout: 20s

@@ -13,7 +13,18 @@
 					"name": "Get events",
 					"request": {
 						"method": "GET",
-						"header": [],
+						"header": [
+							{
+								"key": "x-api-name",
+								"value": "TICKET-API",
+								"type": "text"
+							},
+							{
+								"key": "x-api-key",
+								"value": "{{partnerApiKey}}",
+								"type": "text"
+							}
+						],
 						"url": {
 							"raw": "http://localhost:8084/getEvents",
 							"protocol": "http",
@@ -32,9 +43,20 @@
 					"name": "Get event",
 					"request": {
 						"method": "GET",
-						"header": [],
+						"header": [
+							{
+								"key": "x-api-name",
+								"value": "TICKET-API",
+								"type": "text"
+							},
+							{
+								"key": "x-api-key",
+								"value": "{{partnerApiKey}}",
+								"type": "text"
+							}
+						],
 						"url": {
-							"raw": "http://localhost:8084/getEvent/1",
+							"raw": "http://localhost:8084/getEvent/{{eventId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -42,34 +64,520 @@
 							"port": "8084",
 							"path": [
 								"getEvent",
-								"1"
+								"{{eventId}}"
 							]
 						}
 					},
 					"response": []
 				},
 				{
-					"name": "Reserve seat",
+					"name": "Hold seat",
 					"request": {
 						"method": "POST",
-						"header": [],
+						"header": [
+							{
+								"key": "x-api-name",
+								"value": "TICKET-API",
+								"type": "text"
+							},
+							{
+								"key": "x-api-key",
+								"value": "{{partnerApiKey}}",
+								"type": "text"
+							},
+							{
+								"key": "x-transaction-id",
+								"value": "{{partnerTransactionId}}",
+								"type": "text"
+							}
+						],
 						"url": {
-							"raw": "http://localhost:8084/reserve/event/1/seat/s3",
+							"raw": "http://localhost:8084/hold/event/{{eventId}}/seat/{{seatCode}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
 							],
 							"port": "8084",
 							"path": [
-								"reserve",
+								"hold",
 								"event",
-								"1",
+								"{{eventId}}",
 								"seat",
-								"s3"
+								"{{seatCode}}"
 							]
-						}
+						},
+						"description": "Holds the seat for the caller and x-transaction-id until holdExpiresAt (HOLD_DURATION, 30 min)."
 					},
-					"response": []
+					"response": [
+						{
+							"name": "200 held",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-api-name",
+										"value": "TICKET-API",
+										"type": "text"
+									},
+									{
+										"key": "x-api-key",
+										"value": "{{partnerApiKey}}",
+										"type": "text"
+									},
+									{
+										"key": "x-transaction-id",
+										"value": "{{partnerTransactionId}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8084/hold/event/{{eventId}}/seat/{{seatCode}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8084",
+									"path": [
+										"hold",
+										"event",
+										"{{eventId}}",
+										"seat",
+										"{{seatCode}}"
+									]
+								},
+								"description": "Holds the seat for the caller and x-transaction-id until holdExpiresAt (HOLD_DURATION, 30 min)."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"status\": \"HELD\",\n    \"holdExpiresAt\": 1796293800000,\n    \"reservationId\": null\n}"
+						},
+						{
+							"name": "422 sold or held by another transaction",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-api-name",
+										"value": "TICKET-API",
+										"type": "text"
+									},
+									{
+										"key": "x-api-key",
+										"value": "{{partnerApiKey}}",
+										"type": "text"
+									},
+									{
+										"key": "x-transaction-id",
+										"value": "{{partnerTransactionId}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8084/hold/event/{{eventId}}/seat/{{seatCode}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8084",
+									"path": [
+										"hold",
+										"event",
+										"{{eventId}}",
+										"seat",
+										"{{seatCode}}"
+									]
+								},
+								"description": "Holds the seat for the caller and x-transaction-id until holdExpiresAt (HOLD_DURATION, 30 min)."
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"success\": false,\n    \"errorCode\": 90010\n}"
+						}
+					]
+				},
+				{
+					"name": "Confirm seat",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-api-name",
+								"value": "TICKET-API",
+								"type": "text"
+							},
+							{
+								"key": "x-api-key",
+								"value": "{{partnerApiKey}}",
+								"type": "text"
+							},
+							{
+								"key": "x-transaction-id",
+								"value": "{{partnerTransactionId}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8084/confirm/event/{{eventId}}/seat/{{seatCode}}",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8084",
+							"path": [
+								"confirm",
+								"event",
+								"{{eventId}}",
+								"seat",
+								"{{seatCode}}"
+							]
+						},
+						"description": "Sells the seat held by this transaction, or a free seat; idempotent for the same transaction."
+					},
+					"response": [
+						{
+							"name": "200 sold",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-api-name",
+										"value": "TICKET-API",
+										"type": "text"
+									},
+									{
+										"key": "x-api-key",
+										"value": "{{partnerApiKey}}",
+										"type": "text"
+									},
+									{
+										"key": "x-transaction-id",
+										"value": "{{partnerTransactionId}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8084/confirm/event/{{eventId}}/seat/{{seatCode}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8084",
+									"path": [
+										"confirm",
+										"event",
+										"{{eventId}}",
+										"seat",
+										"{{seatCode}}"
+									]
+								},
+								"description": "Sells the seat held by this transaction, or a free seat; idempotent for the same transaction."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"status\": \"SOLD\",\n    \"holdExpiresAt\": null,\n    \"reservationId\": 4242\n}"
+						},
+						{
+							"name": "422 free seat of a started event",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-api-name",
+										"value": "TICKET-API",
+										"type": "text"
+									},
+									{
+										"key": "x-api-key",
+										"value": "{{partnerApiKey}}",
+										"type": "text"
+									},
+									{
+										"key": "x-transaction-id",
+										"value": "{{partnerTransactionId}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8084/confirm/event/{{eventId}}/seat/{{seatCode}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8084",
+									"path": [
+										"confirm",
+										"event",
+										"{{eventId}}",
+										"seat",
+										"{{seatCode}}"
+									]
+								},
+								"description": "Sells the seat held by this transaction, or a free seat; idempotent for the same transaction."
+							},
+							"status": "Unprocessable Content",
+							"code": 422,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"success\": false,\n    \"errorCode\": 90090\n}"
+						}
+					]
+				},
+				{
+					"name": "Cancel seat",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-api-name",
+								"value": "TICKET-API",
+								"type": "text"
+							},
+							{
+								"key": "x-api-key",
+								"value": "{{partnerApiKey}}",
+								"type": "text"
+							},
+							{
+								"key": "x-transaction-id",
+								"value": "{{partnerTransactionId}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8084/cancel/event/{{eventId}}/seat/{{seatCode}}",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8084",
+							"path": [
+								"cancel",
+								"event",
+								"{{eventId}}",
+								"seat",
+								"{{seatCode}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"reason\": \"payment rejected 10101\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"description": "Releases the hold of this transaction; reason: 1 to 255 characters."
+					},
+					"response": [
+						{
+							"name": "200 hold released",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-api-name",
+										"value": "TICKET-API",
+										"type": "text"
+									},
+									{
+										"key": "x-api-key",
+										"value": "{{partnerApiKey}}",
+										"type": "text"
+									},
+									{
+										"key": "x-transaction-id",
+										"value": "{{partnerTransactionId}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8084/cancel/event/{{eventId}}/seat/{{seatCode}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8084",
+									"path": [
+										"cancel",
+										"event",
+										"{{eventId}}",
+										"seat",
+										"{{seatCode}}"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"reason\": \"payment rejected 10101\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"description": "Releases the hold of this transaction; reason: 1 to 255 characters."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"status\": \"FREE\",\n    \"holdExpiresAt\": null,\n    \"reservationId\": null\n}"
+						},
+						{
+							"name": "200 nothing to cancel",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-api-name",
+										"value": "TICKET-API",
+										"type": "text"
+									},
+									{
+										"key": "x-api-key",
+										"value": "{{partnerApiKey}}",
+										"type": "text"
+									},
+									{
+										"key": "x-transaction-id",
+										"value": "{{partnerTransactionId}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8084/cancel/event/{{eventId}}/seat/{{seatCode}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8084",
+									"path": [
+										"cancel",
+										"event",
+										"{{eventId}}",
+										"seat",
+										"{{seatCode}}"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"reason\": \"payment rejected 10101\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"description": "Releases the hold of this transaction; reason: 1 to 255 characters."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"status\": \"NOTHING_TO_CANCEL\",\n    \"holdExpiresAt\": null,\n    \"reservationId\": null\n}"
+						},
+						{
+							"name": "409 sold to this transaction",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-api-name",
+										"value": "TICKET-API",
+										"type": "text"
+									},
+									{
+										"key": "x-api-key",
+										"value": "{{partnerApiKey}}",
+										"type": "text"
+									},
+									{
+										"key": "x-transaction-id",
+										"value": "{{partnerTransactionId}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8084/cancel/event/{{eventId}}/seat/{{seatCode}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8084",
+									"path": [
+										"cancel",
+										"event",
+										"{{eventId}}",
+										"seat",
+										"{{seatCode}}"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"reason\": \"payment rejected 10101\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"description": "Releases the hold of this transaction; reason: 1 to 255 characters."
+							},
+							"status": "Conflict",
+							"code": 409,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"success\": false,\n    \"errorCode\": 90011\n}"
+						}
+					]
 				}
 			]
 		},
@@ -103,12 +611,12 @@
 						"header": [
 							{
 								"key": "x-user-token",
-								"value": "dGVzenQuYmVuZWRla0BvdHBtb2JpbC5jb20mMjAwMCZGQURERkVBNTYyRjNDOTE0RENDODE5NTY2ODJEQjBGQw==",
+								"value": "{{userToken}}",
 								"type": "text"
 							}
 						],
 						"url": {
-							"raw": "http://localhost:8081/token/validate/2000",
+							"raw": "http://localhost:8081/token/validate/{{userId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -117,7 +625,7 @@
 							"path": [
 								"token",
 								"validate",
-								"2000"
+								"{{userId}}"
 							]
 						}
 					},
@@ -127,16 +635,13 @@
 					"name": "Pay",
 					"request": {
 						"method": "POST",
-						"header": [],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n    \"userId\": 5500,\n    \"cardId\": \"C0006\",\n    \"amount\": 5000,\n    \"currency\": \"HUF\",\n    \"paymentTransactionId\": \"eee1-2ihjkdfesdlégfj4ewdz-5-54-6-g-w4-t32-2-34-3t\"\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
+						"header": [
+							{
+								"key": "x-user-token",
+								"value": "{{userToken}}",
+								"type": "text"
 							}
-						},
+						],
 						"url": {
 							"raw": "http://localhost:8081/pay",
 							"protocol": "http",
@@ -147,7 +652,82 @@
 							"path": [
 								"pay"
 							]
-						}
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"userId\": 2000,\n    \"cardId\": \"C0002\",\n    \"amount\": 1000,\n    \"currency\": \"HUF\",\n    \"paymentTransactionId\": \"{{paymentTransactionId}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"description": "Idempotent by paymentTransactionId; one running payment per card and user."
+					},
+					"response": []
+				},
+				{
+					"name": "Payment status",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8081/pay/{{paymentTransactionId}}",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"pay",
+								"{{paymentTransactionId}}"
+							]
+						},
+						"description": "PAID, REJECTED, VOIDED, REFUNDED, IN_PROGRESS or NOT_FOUND."
+					},
+					"response": []
+				},
+				{
+					"name": "Void payment",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8081/pay/{{paymentTransactionId}}/void",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"pay",
+								"{{paymentTransactionId}}",
+								"void"
+							]
+						},
+						"description": "Makes sure the transaction never debits; 409 when it is paid, refunded or in progress."
+					},
+					"response": []
+				},
+				{
+					"name": "Refund payment",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8081/pay/{{paymentTransactionId}}/refund",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"pay",
+								"{{paymentTransactionId}}",
+								"refund"
+							]
+						},
+						"description": "Credits a paid transaction back to its card; 409 when it is not paid."
 					},
 					"response": []
 				}
@@ -160,9 +740,15 @@
 					"name": "Get events",
 					"request": {
 						"method": "GET",
-						"header": [],
+						"header": [
+							{
+								"key": "x-user-token",
+								"value": "{{userToken}}",
+								"type": "text"
+							}
+						],
 						"url": {
-							"raw": "http://localhost:8083/partner/event/all?userid=123",
+							"raw": "http://localhost:8083/partner/event/all?userid={{userId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -176,7 +762,7 @@
 							"query": [
 								{
 									"key": "userid",
-									"value": "123"
+									"value": "{{userId}}"
 								}
 							]
 						}
@@ -187,17 +773,30 @@
 					"name": "Get event",
 					"request": {
 						"method": "GET",
-						"header": [],
+						"header": [
+							{
+								"key": "x-user-token",
+								"value": "{{userToken}}",
+								"type": "text"
+							}
+						],
 						"url": {
-							"raw": "http://localhost:8084/getEvent/1",
+							"raw": "http://localhost:8083/partner/event/{{eventId}}?userid={{userId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
 							],
-							"port": "8084",
+							"port": "8083",
 							"path": [
-								"getEvent",
-								"1"
+								"partner",
+								"event",
+								"{{eventId}}"
+							],
+							"query": [
+								{
+									"key": "userid",
+									"value": "{{userId}}"
+								}
 							]
 						}
 					},
@@ -210,12 +809,12 @@
 						"header": [
 							{
 								"key": "x-user-token",
-								"value": "dGVzenQuYmVuZWRla0BvdHBtb2JpbC5jb20mMjAwMCZGQURERkVBNTYyRjNDOTE0RENDODE5NTY2ODJEQjBGQw==",
+								"value": "{{userToken}}",
 								"type": "text"
 							}
 						],
 						"url": {
-							"raw": "http://localhost:8083/reserve/event/@5/seat/@S8?userid=2000&cardid=C0002",
+							"raw": "http://localhost:8083/reserve/event/@{{eventId}}/seat/@{{seatCode}}?userid={{userId}}&cardid={{cardId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -224,23 +823,375 @@
 							"path": [
 								"reserve",
 								"event",
-								"@5",
+								"@{{eventId}}",
 								"seat",
-								"@S8"
+								"@{{seatCode}}"
 							],
 							"query": [
 								{
 									"key": "userid",
-									"value": "2000"
+									"value": "{{userId}}"
 								},
 								{
 									"key": "cardid",
-									"value": "C0002"
+									"value": "{{cardId}}"
 								}
 							]
-						}
+						},
+						"description": "Hold, pay, confirm. A 202 means the outcome is pending: repeat the same request to learn it."
 					},
-					"response": []
+					"response": [
+						{
+							"name": "200 sale confirmed",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8083/reserve/event/@{{eventId}}/seat/@{{seatCode}}?userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8083",
+									"path": [
+										"reserve",
+										"event",
+										"@{{eventId}}",
+										"seat",
+										"@{{seatCode}}"
+									],
+									"query": [
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Hold, pay, confirm. A 202 means the outcome is pending: repeat the same request to learn it."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": \"Szilveszteri zártkörű rendezvény\",\n    \"seatCode\": \"S2\",\n    \"startTime\": \"2026-12-31T20:00:00+01:00\",\n    \"endTime\": \"2026-12-31T22:00:00+01:00\",\n    \"success\": true,\n    \"errorCode\": null\n}"
+						},
+						{
+							"name": "202 outcome pending, repeat the same request",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8083/reserve/event/@{{eventId}}/seat/@{{seatCode}}?userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8083",
+									"path": [
+										"reserve",
+										"event",
+										"@{{eventId}}",
+										"seat",
+										"@{{seatCode}}"
+									],
+									"query": [
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Hold, pay, confirm. A 202 means the outcome is pending: repeat the same request to learn it."
+							},
+							"status": "Accepted",
+							"code": 202,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 20999\n}"
+						},
+						{
+							"name": "400 seat sold or held by another transaction",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8083/reserve/event/@{{eventId}}/seat/@{{seatCode}}?userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8083",
+									"path": [
+										"reserve",
+										"event",
+										"@{{eventId}}",
+										"seat",
+										"@{{seatCode}}"
+									],
+									"query": [
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Hold, pay, confirm. A 202 means the outcome is pending: repeat the same request to learn it."
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 20010\n}"
+						},
+						{
+							"name": "400 payment rejected",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8083/reserve/event/@{{eventId}}/seat/@{{seatCode}}?userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8083",
+									"path": [
+										"reserve",
+										"event",
+										"@{{eventId}}",
+										"seat",
+										"@{{seatCode}}"
+									],
+									"query": [
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Hold, pay, confirm. A 202 means the outcome is pending: repeat the same request to learn it."
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 10100\n}"
+						},
+						{
+							"name": "409 an earlier request of the user for this event is running",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8083/reserve/event/@{{eventId}}/seat/@{{seatCode}}?userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8083",
+									"path": [
+										"reserve",
+										"event",
+										"@{{eventId}}",
+										"seat",
+										"@{{seatCode}}"
+									],
+									"query": [
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Hold, pay, confirm. A 202 means the outcome is pending: repeat the same request to learn it."
+							},
+							"status": "Conflict",
+							"code": 409,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": null,\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 20012\n}"
+						},
+						{
+							"name": "409 another payment of the card is running",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8083/reserve/event/@{{eventId}}/seat/@{{seatCode}}?userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8083",
+									"path": [
+										"reserve",
+										"event",
+										"@{{eventId}}",
+										"seat",
+										"@{{seatCode}}"
+									],
+									"query": [
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Hold, pay, confirm. A 202 means the outcome is pending: repeat the same request to learn it."
+							},
+							"status": "Conflict",
+							"code": 409,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 10110\n}"
+						},
+						{
+							"name": "503 partner unreachable",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8083/reserve/event/@{{eventId}}/seat/@{{seatCode}}?userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8083",
+									"path": [
+										"reserve",
+										"event",
+										"@{{eventId}}",
+										"seat",
+										"@{{seatCode}}"
+									],
+									"query": [
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Hold, pay, confirm. A 202 means the outcome is pending: repeat the same request to learn it."
+							},
+							"status": "Service Unavailable",
+							"code": 503,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 20404\n}"
+						}
+					]
 				}
 			]
 		},
@@ -254,12 +1205,12 @@
 						"header": [
 							{
 								"key": "x-user-token",
-								"value": "dGVzenQuYmVuZWRla0BvdHBtb2JpbC5jb20mMjAwMCZGQURERkVBNTYyRjNDOTE0RENDODE5NTY2ODJEQjBGQw==",
+								"value": "{{userToken}}",
 								"type": "text"
 							}
 						],
 						"url": {
-							"raw": "http://localhost:8082/events/all?userid=2000",
+							"raw": "http://localhost:8082/events/all?userid={{userId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -272,7 +1223,7 @@
 							"query": [
 								{
 									"key": "userid",
-									"value": "2000"
+									"value": "{{userId}}"
 								}
 							]
 						}
@@ -286,12 +1237,12 @@
 						"header": [
 							{
 								"key": "x-user-token",
-								"value": "dGVzenQuYmVuZWRla0BvdHBtb2JpbC5jb20mMjAwMCZGQURERkVBNTYyRjNDOTE0RENDODE5NTY2ODJEQjBGQw==",
+								"value": "{{userToken}}",
 								"type": "text"
 							}
 						],
 						"url": {
-							"raw": "http://localhost:8082/events/5/details?userid=2000",
+							"raw": "http://localhost:8082/events/{{eventId}}/details?userid={{userId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -299,13 +1250,13 @@
 							"port": "8082",
 							"path": [
 								"events",
-								"5",
+								"{{eventId}}",
 								"details"
 							],
 							"query": [
 								{
 									"key": "userid",
-									"value": "2000"
+									"value": "{{userId}}"
 								}
 							]
 						}
@@ -324,7 +1275,7 @@
 							}
 						],
 						"url": {
-							"raw": "http://localhost:8082/events/5/details?userid=2000",
+							"raw": "http://localhost:8082/events/{{eventId}}/details?userid={{userId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -332,13 +1283,13 @@
 							"port": "8082",
 							"path": [
 								"events",
-								"5",
+								"{{eventId}}",
 								"details"
 							],
 							"query": [
 								{
 									"key": "userid",
-									"value": "2000"
+									"value": "{{userId}}"
 								}
 							]
 						}
@@ -352,12 +1303,12 @@
 						"header": [
 							{
 								"key": "x-user-token",
-								"value": "dGVzenQuYmVuZWRla0BvdHBtb2JpbC5jb20mMjAwMCZGQURERkVBNTYyRjNDOTE0RENDODE5NTY2ODJEQjBGQw==",
+								"value": "{{userToken}}",
 								"type": "text"
 							}
 						],
 						"url": {
-							"raw": "http://localhost:8082/reservation?eventid=5&seatcode=S8&userid=2000&cardid=C0002",
+							"raw": "http://localhost:8082/reservation?eventid={{eventId}}&seatcode={{seatCode}}&userid={{userId}}&cardid={{cardId}}",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -369,26 +1320,332 @@
 							"query": [
 								{
 									"key": "eventid",
-									"value": "5"
+									"value": "{{eventId}}"
 								},
 								{
 									"key": "seatcode",
-									"value": "S8"
+									"value": "{{seatCode}}"
 								},
 								{
 									"key": "userid",
-									"value": "2000"
+									"value": "{{userId}}"
 								},
 								{
 									"key": "cardid",
-									"value": "C0002"
+									"value": "{{cardId}}"
 								}
 							]
-						}
+						},
+						"description": "Passes the ticket-api answer through unchanged, status included; no answer from ticket-api gives 202 20999 without transactionId."
 					},
-					"response": []
+					"response": [
+						{
+							"name": "200 sale confirmed",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8082/reservation?eventid={{eventId}}&seatcode={{seatCode}}&userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8082",
+									"path": [
+										"reservation"
+									],
+									"query": [
+										{
+											"key": "eventid",
+											"value": "{{eventId}}"
+										},
+										{
+											"key": "seatcode",
+											"value": "{{seatCode}}"
+										},
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Passes the ticket-api answer through unchanged, status included; no answer from ticket-api gives 202 20999 without transactionId."
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": \"Szilveszteri zártkörű rendezvény\",\n    \"seatCode\": \"S2\",\n    \"startTime\": \"2026-12-31T19:00:00Z\",\n    \"endTime\": \"2026-12-31T21:00:00Z\",\n    \"success\": true,\n    \"errorCode\": null\n}"
+						},
+						{
+							"name": "202 outcome pending, repeat the same request",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8082/reservation?eventid={{eventId}}&seatcode={{seatCode}}&userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8082",
+									"path": [
+										"reservation"
+									],
+									"query": [
+										{
+											"key": "eventid",
+											"value": "{{eventId}}"
+										},
+										{
+											"key": "seatcode",
+											"value": "{{seatCode}}"
+										},
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Passes the ticket-api answer through unchanged, status included; no answer from ticket-api gives 202 20999 without transactionId."
+							},
+							"status": "Accepted",
+							"code": 202,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 20999\n}"
+						},
+						{
+							"name": "202 no answer from ticket-api",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8082/reservation?eventid={{eventId}}&seatcode={{seatCode}}&userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8082",
+									"path": [
+										"reservation"
+									],
+									"query": [
+										{
+											"key": "eventid",
+											"value": "{{eventId}}"
+										},
+										{
+											"key": "seatcode",
+											"value": "{{seatCode}}"
+										},
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Passes the ticket-api answer through unchanged, status included; no answer from ticket-api gives 202 20999 without transactionId."
+							},
+							"status": "Accepted",
+							"code": 202,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": null,\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 20999\n}"
+						},
+						{
+							"name": "400 seat sold or held by another transaction",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8082/reservation?eventid={{eventId}}&seatcode={{seatCode}}&userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8082",
+									"path": [
+										"reservation"
+									],
+									"query": [
+										{
+											"key": "eventid",
+											"value": "{{eventId}}"
+										},
+										{
+											"key": "seatcode",
+											"value": "{{seatCode}}"
+										},
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Passes the ticket-api answer through unchanged, status included; no answer from ticket-api gives 202 20999 without transactionId."
+							},
+							"status": "Bad Request",
+							"code": 400,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 20010\n}"
+						},
+						{
+							"name": "503 partner unreachable",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "x-user-token",
+										"value": "{{userToken}}",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "http://localhost:8082/reservation?eventid={{eventId}}&seatcode={{seatCode}}&userid={{userId}}&cardid={{cardId}}",
+									"protocol": "http",
+									"host": [
+										"localhost"
+									],
+									"port": "8082",
+									"path": [
+										"reservation"
+									],
+									"query": [
+										{
+											"key": "eventid",
+											"value": "{{eventId}}"
+										},
+										{
+											"key": "seatcode",
+											"value": "{{seatCode}}"
+										},
+										{
+											"key": "userid",
+											"value": "{{userId}}"
+										},
+										{
+											"key": "cardid",
+											"value": "{{cardId}}"
+										}
+									]
+								},
+								"description": "Passes the ticket-api answer through unchanged, status included; no answer from ticket-api gives 202 20999 without transactionId."
+							},
+							"status": "Service Unavailable",
+							"code": 503,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"type": "text"
+								}
+							],
+							"body": "{\n    \"transactionId\": \"tx-0001\",\n    \"eventName\": null,\n    \"seatCode\": null,\n    \"startTime\": null,\n    \"endTime\": null,\n    \"success\": false,\n    \"errorCode\": 20404\n}"
+						}
+					]
 				}
 			]
+		}
+	],
+	"variable": [
+		{
+			"key": "partnerApiKey",
+			"value": "local-dev-partner-key"
+		},
+		{
+			"key": "partnerTransactionId",
+			"value": "postman-tx-1"
+		},
+		{
+			"key": "paymentTransactionId",
+			"value": "postman-pay-1"
+		},
+		{
+			"key": "userId",
+			"value": "2000"
+		},
+		{
+			"key": "userToken",
+			"value": "dGVzenQuYmVuZWRla0BvdHBtb2JpbC5jb20mMjAwMCZGQURERkVBNTYyRjNDOTE0RENDODE5NTY2ODJEQjBGQw=="
+		},
+		{
+			"key": "cardId",
+			"value": "C0002"
+		},
+		{
+			"key": "eventId",
+			"value": "2"
+		},
+		{
+			"key": "seatCode",
+			"value": "S2"
 		}
 	]
 }

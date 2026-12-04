@@ -10,22 +10,28 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import java.time.ZonedDateTime;
+import java.util.stream.Stream;
 
 import hu.otp.ticket.service.core.api.client.model.TokenValidationResultDTO;
 import hu.otp.ticket.service.coreapi.client.CoreApiClient;
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
+import hu.otp.ticket.service.ticket.api.exception.CoreUnavailableException;
 import hu.otp.ticket.service.ticket.api.exception.InvalidUserException;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.util.Util;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.client.ResourceAccessException;
 
 @ExtendWith(MockitoExtension.class)
 class CommonServiceImplTest {
@@ -159,5 +165,54 @@ class CommonServiceImplTest {
                     .content(content)
                     .timestamp(sysdate)
                     .build();
+    }
+
+    static Stream<TokenValidationResultDTO> unusableTokenAnswers() {
+        return Stream.of(tokenResult(FAILURE_RESULT, null), tokenResult(FAILURE_RESULT, ERROR_CODE),
+                         tokenResult(SUCCESS_RESULT, ERROR_CODE), null);
+    }
+
+    @Test
+    void shouldAcceptThePurchaseTokenWhenCoreConfirmsIt() {
+        when(coreApiClient.validateToken(USER_ID, VALID_TOKEN)).thenReturn(tokenResult(SUCCESS_RESULT, null));
+
+        commonService.validatePurchaseToken(USER_ID, VALID_TOKEN);
+
+        verifyNoInteractions(journalService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {10050, 10051})
+    void shouldRejectThePurchaseTokenWithTheCoreCode(int code) {
+        when(coreApiClient.validateToken(USER_ID, INVALID_TOKEN)).thenReturn(tokenResult(FAILURE_RESULT, code));
+
+        InvalidUserException exception = assertThrows(InvalidUserException.class,
+                                                      () -> commonService.validatePurchaseToken(USER_ID, INVALID_TOKEN));
+
+        assertEquals(code, exception.getError().errorCode);
+        verify(journalService).save(any(Journal.class));
+    }
+
+    @ParameterizedTest
+    @MethodSource("unusableTokenAnswers")
+    void shouldReportCoreUnavailableForAnyOtherTokenAnswer(TokenValidationResultDTO answer) {
+        when(coreApiClient.validateToken(USER_ID, INVALID_TOKEN)).thenReturn(answer);
+
+        assertThrows(CoreUnavailableException.class, () -> commonService.validatePurchaseToken(USER_ID, INVALID_TOKEN));
+        verifyNoInteractions(journalService);
+    }
+
+    @Test
+    void shouldReportCoreUnavailableWhenTheTokenCheckFails() {
+        when(coreApiClient.validateToken(USER_ID, VALID_TOKEN)).thenThrow(new ResourceAccessException("connect timed out"));
+
+        assertThrows(CoreUnavailableException.class, () -> commonService.validatePurchaseToken(USER_ID, VALID_TOKEN));
+    }
+
+    private static TokenValidationResultDTO tokenResult(String result, Integer errorCode) {
+        TokenValidationResultDTO dto = new TokenValidationResultDTO();
+        dto.setResult(result);
+        dto.setErrorCode(errorCode);
+        return dto;
     }
 }

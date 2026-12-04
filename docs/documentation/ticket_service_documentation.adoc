@@ -33,9 +33,10 @@ ellenőrzés, illetve a teljes tranzakció lebonyolítása. Továbbá ez a modul
 === TICKET modul *(ticket-api)*
 
 [.text-justify]
-Ez a modul valósítja meg a központot a jegy foglalás feature-ben. Ide futnak be a foglálsi igények, ez a modul hívja meg a core-api-t a fizetési művelet
-lebonyolítása céljából, majd sikeres fizetés esetén elküldi a foglalási igényt a Partnernek. A szabad jegy ellenőrzési logikájának egy része a partner-api-ban
-kapott helyett. A foglalás során a egy tranzakció ID generálódik, mely összefogja a core és a ticket modulok közötti logikailag egybe tartozó műveleteket.
+Ez a modul valósítja meg a központot a jegy foglalás feature-ben. Ide futnak be a foglalási igények: a ticket-api először zárolja a széket a partnernél
+(hold), majd a core-api-val lebonyolítja a fizetést, végül véglegesíti az eladást a partnernél (confirm). Sikertelen fizetésnél felszabadítja a széket, sikertelen
+véglegesítésnél visszatéríti a fizetést. A foglalás során egy tranzakció ID generálódik, mely a ticket-api, a core-api és a partner logikailag egybe tartozó
+műveleteit fogja össze. A részleteket a <<jegyfoglalas>> fejezet írja le.
 
 A ticket-api a main-api-val analóg módon végzi a header-ben utazó token validálását.
 
@@ -45,28 +46,54 @@ A ticket-api a main-api-val analóg módon végzi a header-ben utazó token vali
 === Partner modul *(partner-api)*
 
 [.text-justify]
-A partner-api a fiktív partnert "valósítja meg". Egyes, a jegy foglaláshoz kapcsolódó logikák itt találhatóak meg.
-A partner-api csak a ticket-api hívásait szolgálja ki: minden üzleti végpont megköveteli az `x-api-name` (értéke `TICKET-API`) és az `x-api-key` header-t. A kulcsot a partner és a ticket-api is konfigurációból olvassa (`PARTNER_API_KEY_TICKET_API` környezeti változó, lokálisan egy dummy default érték), az összehasonlítás konstans idejű, a kulcs nem kerül logba. Hiányzó vagy hibás azonosítás esetén a válasz HTTP 401, `{"success": false, "errorCode": 90401}`. A ticket-api a partnert 10 másodperces connect és 30 másodperces read timeouttal hívja (`PARTNER_API_CONNECT_TIMEOUT`, `PARTNER_API_READ_TIMEOUT`). A Swagger UI és az API leíró (`/v3/api-docs`) azonosítás nélkül elérhető.
+A partner-api a fiktív partnert "valósítja meg". A szék zárolása (hold), eladása (confirm) és felszabadítása (cancel), valamint a lejárt zárolások
+felszabadítása (lejárati job) itt található.
+A partner-api több hívót (viszonteladót) is kiszolgál, mindegyik ugyanazokat a műveleteket használja: minden üzleti végpont megköveteli az `x-api-name` (a hívó neve, a ticket-api esetén `TICKET-API`) és az `x-api-key` header-t; a hold, confirm és cancel művelet ezen felül az `x-transaction-id` header-t (1-64 karakter). Egy zárolás vagy eladás a (hívó, tranzakció ID) páré: egy hívó soha nem véglegesítheti vagy szabadíthatja fel egy másik hívó zárolását, azonos tranzakció ID-val sem. A hívók kulcsait a partner a `partner.api-keys` konfigurációból olvassa; a ticket-api kulcsa a `PARTNER_API_KEY_TICKET_API` környezeti változó (lokálisan egy dummy default érték), az összehasonlítás konstans idejű, a kulcs nem kerül logba. Hiányzó vagy hibás azonosítás esetén a válasz HTTP 401, `{"success": false, "errorCode": 90401}`. A ticket-api a partnert 10 másodperces connect és 30 másodperces read timeouttal hívja (`PARTNER_API_CONNECT_TIMEOUT`, `PARTNER_API_READ_TIMEOUT`). A Swagger UI és az API leíró (`/v3/api-docs`) azonosítás nélkül elérhető.
 
 === Hibakezelés a modulok között
 
 [.text-justify]
-A hibakódok a hívási láncon végig eljutnak a kliensig: a core-api és a partner-api hibaválaszának `errorCode` mezőjét a ticket-api a saját kódjára fordítja (például partner 90001 -> 20001, 90010 -> 20010), a core-api token hibáit (10050, 10051) változatlanul továbbadja, a main-api pedig a ticket-api és a core-api hibaválaszát státusszal és body-val együtt változatlanul adja vissza.
+A hibakódok a hívási láncon végig eljutnak a kliensig: a partner hibakódját a ticket-api a saját kódjára fordítja (90001 -> 20001, 90002 -> 20002, 90010 -> 20010, 90090 -> 20011), a core-api kártya- és token hibáit (10050, 10051, 10100, 10101, 10102, 10110) változatlanul továbbadja, a többi core-api fizetési hibát 400 20999-re fordítja. A main-api a ticket-api és a core-api válaszát státusszal és body-val együtt változatlanul adja vissza, a 202-t is. A foglalás válasza tartalmazza a `transactionId`-t, ha a kéréshez már létezik foglalási sor.
 
-[cols="2,1,1"]
+[cols="3,1,2"]
 |===
 |Esemény |HTTP státusz |Hibakód
 
+|Sikeres foglalás (az eladás véglegesítve) |200 |-
+|Az eredmény még nem ismert (például elveszett fizetési vagy confirm válasz); a reconciler rendezi, a kliens ugyanazzal a kéréssel kérdezheti le |202 |20999
+|A main-api nem kap választ a ticket-api-tól (kapcsolódási hiba, timeout, 5xx a fenti body nélkül) |202 |20999, `transactionId` nélkül
 |Hiányzó felhasználói token |401 |10050
-|Lejárt vagy értelmezhetetlen token |401 |10051
-|Hibás fizetési paraméter a core-api `/pay` hívásban (hiányzó adat, 1-nél kisebb összeg) |400 |10104 (a ticket-api 20999-re fordítja)
-|A kártya nem a felhasználóé, fedezethiány, lejárt kártya |400 |10100, 10101, 10102
+|Lejárt vagy értelmezhetetlen token (a fizetésnél is) |401 |10051
+|A kártya nem a felhasználóé vagy nem létezik, fedezethiány, lejárt kártya |400 |10100, 10101, 10102
+|Egyéb fizetési elutasítás (például hibás paraméter 10104, pénznem eltérés 10105) |400 |20999
 |Nem létező esemény (esemény részletei) |404 |20001
-|Foglalás elutasítva (esemény, szék, foglalt szék, elkezdődött esemény) |400 |20001, 20002, 20010, 20011
-|Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz) |503 |20404
+|Foglalás elutasítva: nem létező esemény vagy szék, a széket más vette meg vagy zárolta, az esemény elkezdődött |400 |20001, 20002, 20010, 20011
+|A széket a véglegesítéskor már más vette meg, vagy az esemény közben elkezdődött; a fizetés visszatérítése elindul |400 |20010, 20011
+|Ugyanennek a felhasználónak ugyanerre az eseményre már fut egy kérése (például dupla kattintás), vagy a korábbi kísérlet felszabadítása még tart |409 |20012
+|Ugyanazzal a kártyával egy másik fizetés fut |409 |10110
+|Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz); zárolás után ismeretlen kimenetel esetén a reconciler felszabadítja a széket |503 |20404
+|A core-api nem elérhető a token ellenőrzésekor |503 |20999
 |Partner azonosítás hibás (konfigurációs hiba) |500 |20999
 |Váratlan hiba |500 |-
 |===
+
+A 20999 jelentése a HTTP státusztól függ: 202 mellett a kimenetel függőben van, 400, 500 vagy 503 mellett végleges hiba, pontosabb kód nélkül. A 202 nem hiba: a foglalás még véglegesítve vagy visszavonva is lehet.
+
+A partner hibakódjai (a ticket-api fordítja őket, a kliens nem látja):
+
+[cols="1,1,3"]
+|===
+|Kód |HTTP státusz |Jelentés
+
+|90001 |422 |Nem létező esemény
+|90002 |422 |Nem létező szék
+|90010 |422 |A szék más tranzakcióé (eladva vagy zárolva)
+|90011 |409 |Cancel egy olyan székre, amelyet ez a tranzakció már megvett
+|90090 |422 |Az esemény elkezdődött (hold, illetve szabad szék confirmja)
+|90401 |401 |Hiányzó vagy hibás hívó azonosítás
+|===
+
+A core-api belső fizetési kódjai (a ticket-api a 3.3-as osztályozás szerint kezeli őket, lásd `specs/feat-01-reservation/plan.md`): 10107 a tranzakció érvénytelenítve (void), 10108 a tranzakció visszatérítve, 10109 a tranzakció fizetése még fut.
 
 A felhasználói token soha nem kerül logba vagy naplóbejegyzésbe, csak a felhasználó azonosítója.
 
@@ -86,10 +113,104 @@ Az interfész tudatosan tér el a feladatkiírásban vázolttól (indoklás: `sp
 |main-api |`User-Token` header |`x-user-token` header
 |main-api |válasz: `success`, `reservationId` |válasz: `success`, `errorCode`, `transactionId`, `eventName`, `seatCode`, `startTime`, `endTime`
 |partner-api |`GET /getEvent` (EventId) |`GET /getEvent/{eventId}`
-|partner-api |`POST /reserve` (EventId, SeatId) |`POST /reserve/event/{eventId}/seat/{seatCode}`
+|partner-api |`POST /reserve` (EventId, SeatId) |`POST /hold/event/{eventId}/seat/{seatCode}`, `POST /confirm/event/{eventId}/seat/{seatCode}`, `POST /cancel/event/{eventId}/seat/{seatCode}` (body: `reason`); a `/reserve` megszűnt (FEAT-01)
+|main-api |válasz HTTP státusza |200 siker, 202 függő kimenetel, hibánál a ticket-api státusza (400, 401, 409, 500, 503)
 |partner-api |időbélyeg: szöveg, másodperc |időbélyeg: szám, ezredmásodperc
 |===
 
+
+[[jegyfoglalas]]
+== Jegyfoglalás
+
+[.text-justify]
+A foglalás három lépésből áll: a szék zárolása a partnernél (hold), a fizetés a core-api-nál (pay), az eladás véglegesítése a partnernél (confirm). Egyetlen
+adatbázis tranzakció sem ível át távoli hívást, ezért a lépések között bármelyik szolgáltatás kieshet; a ticket-api minden foglalást állapottal és
+állapotváltási előzménnyel tárol, a félbemaradt foglalásokat a reconciler rendezi. A tervezési döntések: `specs/adr/0009-reserve-a-seat-with-hold-pay-confirm.md`,
+a pontos szabályok: `specs/feat-01-reservation/plan.md`.
+
+=== Egy kérés folyamata (ticket-api)
+
+. Token ellenőrzés a core-api-nál, majd előellenőrzés a partnernél: az esemény és a szék létezik, az esemény nem kezdődött el; a szék árát és pénznemét innen veszi.
+. Kérészár (`RESERVATION_LOCK`) a felhasználó és az esemény párra: egy felhasználónak egy eseményre egyszerre egy kérése futhat (409 20012).
+. Foglalási sor (`RESERVATION`) `PENDING` állapotban, új tranzakció ID-val. Ha a székre már van sor, a ticket-api a meglévő sor szerint válaszol: ugyanannak a felhasználónak a véglegesített foglalása 200, a függő 202, másé 400 20010. Így egy 202 után a kliens ugyanazzal a kéréssel ismeri meg a kimenetelt.
+. Hold a partnernél: siker esetén `HELD`; végleges elutasításnál a sor törlődik (`FAILED`), a válasz 400; ismeretlen kimenetelnél a sor `PENDING` marad, a válasz 503 20404, a reconciler felszabadítja a széket.
+. Fizetés a core-api-nál a tranzakció ID-val (idempotens): siker esetén `PAID`; végleges elutasításnál `CANCELLING`, a ticket-api felszabadítja a széket (cancel), a válasz a fizetés hibakódja; ismeretlen kimenetelnél a válasz 202.
+. Confirm a partnernél: siker esetén `CONFIRMED`, a válasz 200; végleges elutasításnál (a szék közben másé lett vagy az esemény elkezdődött) `REFUND_PENDING`, a ticket-api visszatéríti a fizetést, a válasz 400; ismeretlen kimenetelnél a válasz 202.
+
+A sikertelenül lezárult foglalás (`FAILED`, `CANCELLED`, `REFUNDED`) sora törlődik, így a szék újra foglalható; a `CONFIRMED` sor megmarad. Minden állapotváltás egy
+`RESERVATION_HISTORY` sort ír az okkal együtt, a partner minden székváltozása egy `TICKET_HISTORY` sort. Az állapotváltás feltételes (várt állapot és verzió): ha
+közben a reconciler mozdította a sort, a kérés megáll és 202-vel válaszol.
+
+=== Zárolás és lejárati job (partner)
+
+[.text-justify]
+A hold a `HOLD_DURATION` (30 perc) végéig tart. A lejárt zárolásokat a lejárati job szabadítja fel `EXPIRY_JOB_INTERVAL` (60 másodperc) időközönként, 100-as
+kötegekben; amíg a job nem futott, a zárolás érvényes, a saját tranzakció confirmja a lejárat után is sikeres. Ha a job egy kifizetett foglalás zárolását
+szabadította fel, a confirm a szabad széket adja el; ha közben más vette meg, vagy az esemény elkezdődött, a confirm elutasul és a ticket-api visszatéríti a
+fizetést.
+
+=== Reconciler (ticket-api)
+
+[.text-justify]
+A reconciler `RECONCILER_INTERVAL` (60 másodperc) időközönként azokat a nem lezárt foglalásokat veszi elő, amelyekhez `RECONCILER_MIN_AGE` (3 perc) óta nem nyúlt
+senki, legfeljebb `RECONCILER_BATCH_SIZE` (50) sort, a legrégebbivel kezdve. Egy kör `RECONCILER_ROUND_BUDGET` (7 perc) után nem vesz fel új sort.
+
+[cols="1,3"]
+|===
+|Állapot |Teendő
+
+|`PENDING` |A hold kimenetele ismeretlen: cancel a partnernél.
+|`HELD` |Lekérdezi a fizetést (`GET /pay/{transactionId}`): kifizetve -> confirm; elutasítva vagy érvénytelenítve -> cancel; nem található -> érvényteleníti (void), majd cancel; még fut -> vár.
+|`PAID` |Confirm a partnernél.
+|`CANCELLING` |Cancel a partnernél.
+|`REFUND_PENDING` |Visszatérítés a core-api-nál (`POST /pay/{transactionId}/refund`).
+|===
+
+A reconciler törli a `RECONCILER_MIN_AGE`-nél régebbi kérészárakat is (egy összeomlott kérés zárát). Minden állapotváltásáról `RECONCILIATION` naplóbejegyzést ír.
+Egy rendezetlen sort nagyjából 4 percenként próbál újra, egy 30 perces zárolás alatt kb. 7-szer.
+
+=== Több példány
+
+[.text-justify]
+Minden szolgáltatás futhat több példányban; a példányok a szolgáltatás adatbázisán osztoznak, kérések között nem tartanak memóriában állapotot. Az ütemezett
+jobok (reconciler, lejárati job) minden példányon elindulnak, de egy klaszterszintű zár (ShedLock, a szolgáltatás adatbázisában, adatbázis idővel,
+`specs/adr/0011-cluster-wide-scheduled-jobs-with-shedlock.md`) miatt egy kört egyszerre csak egy példány futtat. Ha a zárat tartó példány leáll, a következő kör
+legkésőbb a zár `lockAtMostFor` idejének letelte után indul. A core-api fizetési zára (`PAYMENT_LOCK`) kártyánként és felhasználónként egy futó fizetést enged;
+egy leállt példány zára `PAYMENT_LOCK_TTL` (60 másodperc) után lejár.
+
+=== Üzemeltetési beállítások
+
+Az alapértékek a valós működéshez méretezettek. A `scenario` Spring profil (`application-scenario.yml`) csak a system tesztek rövidített időzítéseit tartalmazza, éles
+környezetben nem használandó.
+
+[cols="2,1,1,3"]
+|===
+|Beállítás (környezeti változó) |Alapérték |Szolgáltatás |Megjegyzés
+
+|`HOLD_DURATION` |PT30M |partner |A zárolás hossza.
+|`EXPIRY_JOB_INTERVAL`, `EXPIRY_JOB_INITIAL_DELAY` |PT60S, PT60S |partner |Lejárati job; zár: `lockAtMostFor` 5 perc, `lockAtLeastFor` 30 másodperc.
+|`PAYMENT_LOCK_TTL` |60s |core-api |Hosszabb egy fizetés feldolgozásánál.
+|`RECONCILER_INTERVAL`, `RECONCILER_INITIAL_DELAY` |PT60S, PT60S |ticket-api |
+|`RECONCILER_MIN_AGE` |PT3M |ticket-api |Hosszabb a leghosszabb szinkron kérésnél a sor beszúrása után.
+|`RECONCILER_BATCH_SIZE`, `RECONCILER_ROUND_BUDGET` |50, PT7M |ticket-api |
+|`RECONCILER_LOCK_AT_MOST_FOR`, `RECONCILER_LOCK_AT_LEAST_FOR` |PT10M, PT30S |ticket-api |A kör költségkerete miatt egy kör a `lockAtMostFor` előtt véget ér.
+|`RECONCILER_ALERT_ATTEMPTS` |20 |ticket-api |Ennyi próbálkozás után minden további kör `ERROR` naplóbejegyzést ír a sorról.
+|`CORE_API_CONNECT_TIMEOUT`, `CORE_API_READ_TIMEOUT` |10s, 30s |ticket-api, main-api |
+|`PARTNER_API_CONNECT_TIMEOUT`, `PARTNER_API_READ_TIMEOUT` |10s, 30s |ticket-api |
+|`TICKET_API_CONNECT_TIMEOUT`, `TICKET_API_READ_TIMEOUT` |10s, 300s |main-api |Hosszabb a ticket-api leghosszabb kérésénél (legfeljebb 7 távoli hívás).
+|===
+
+=== Riasztások és operátori teendők
+
+A ticket-api `ERROR` naplóbejegyzést ír (journal-api, `JOURNAL` tábla) és `ERROR` szintű logot, a sort pedig nem zárja le, ha:
+
+* egy sor `RECONCILER_ALERT_ATTEMPTS`-szor sem rendeződött (a reconciler minden további körben újra jelez, és tovább próbálkozik);
+* a cancel 409 90011-et kap: a szék ennek a tranzakciónak van eladva, a fizetés viszont nem sikerült. Ez csak kézzel módosított adatból állhat elő; a sor `CANCELLING` marad, minden reconciler körben újra jelez;
+* a core-api elutasítja a visszatérítést (a fizetés nem `PAID`); a sor `REFUND_PENDING` marad;
+* a reconciler egy `HELD` sor fizetését már `REFUNDED` állapotban találja.
+
+Ezek operátori vizsgálatot igényelnek; a szolgáltatások nem javítják ki maguktól. A naplóbejegyzések best-effort jellegűek: egy összeomlás vagy broker kiesés
+az állapotváltás után elveszíthet egyet, az állapot és az ok ilyenkor is megvan a `RESERVATION_HISTORY` táblában.
 
 == Technikai részletek
 

@@ -1,179 +1,203 @@
 package hu.otp.ticket.service.ticket.api.reservation;
 
+import static hu.otp.ticket.service.ticket.api.model.ReservationStatus.*;
 import static hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError.*;
 
-import java.time.Duration;
+import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Objects;
 
-import hu.otp.ticket.service.core.api.client.model.PaymentRequestDTO;
-import hu.otp.ticket.service.core.api.client.model.PaymentResponseDTO;
-import hu.otp.ticket.service.coreapi.client.CoreApiClient;
 import hu.otp.ticket.service.partner.client.model.EventDTO;
 import hu.otp.ticket.service.partner.client.model.EventDetailsDTO;
 import hu.otp.ticket.service.partner.client.model.SeatDTO;
-import hu.otp.ticket.service.ticket.api.common.RemoteErrorCode;
 import hu.otp.ticket.service.ticket.api.exception.PartnerRejectedException;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationLock;
-import hu.otp.ticket.service.ticket.api.persistentlayer.ReservationGateway;
+import hu.otp.ticket.service.ticket.api.persistentlayer.DatabaseClock;
+import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationConflictException;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationException;
+import hu.otp.ticket.service.ticket.api.reservation.model.RemoteOutcome;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
+import hu.otp.ticket.service.ticket.api.reservation.remote.PaymentGateway;
+import hu.otp.ticket.service.ticket.api.reservation.remote.SeatGateway;
 import hu.otp.ticket.service.util.Util;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.HttpClientErrorException;
 
+// IMPORTANT: no transaction spans a remote call (I7); every write runs in its own short transaction
+// (lock service, transition service), so this class runs without one
 @Slf4j
 @RequiredArgsConstructor
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Service
 public class ReservationServiceImpl implements ReservationService {
 
     private final PartnerGateway partnerGateway;
 
-    private final CoreApiClient coreApiClient;
+    private final SeatGateway seatGateway;
+
+    private final PaymentGateway paymentGateway;
 
     private final ReservationLockService lockService;
 
-    private final ReservationGateway reservationGateway;
+    private final ReservationTransitionService transitions;
 
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    private final ReservationSettlement settlement;
+
+    private final RepeatedRequestAnswer repeatedRequestAnswer;
+
+    private final DatabaseClock clock;
+
+    // NOTE: step 1 pre-check; nothing is stored yet, so its answers carry no transaction id. The seat's reserved
+    // flag is not checked: the hold decides (plan section 4)
+    @Override
     public void checkSeatAvailable(ReservationDTO dto) throws ReservationException {
         log.debug("Checking {} seat is available for event: {}", dto.getSeatCode(), dto.getEventId());
         try {
             checkEvent(dto);
             EventDetailsDTO eventDetails = partnerGateway.getEvent(dto.getEventId())
-                                    .orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, dto.getTransactionId()));
-            checkSeatAvailable(eventDetails, dto);
+                                                         .orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, null));
+            readSeatPrice(eventDetails, dto);
         } catch (PartnerRejectedException ex) {
-            throw new ReservationException(ex.getError(), dto.getTransactionId());
+            throw new ReservationException(ex.getError(), null);
         }
     }
 
-    private void checkSeatAvailable(EventDetailsDTO eventDetails, ReservationDTO dto) throws ReservationException {
-        if (eventDetails.getSeats() != null) {
-            SeatDTO seat = eventDetails.getSeats()
-                                        .stream()
-                                        .filter(seatDTO -> StringUtils.equalsIgnoreCase(seatDTO.getId(), dto.getSeatCode()))
-                                        .findFirst()
-                                        .orElseThrow(() -> new ReservationException(SEAT_NOT_EXISTS, dto.getTransactionId()));
-            if (Boolean.TRUE.equals(seat.getReserved())) {
-                throw new ReservationException(SEAT_RESERVED, dto.getTransactionId());
-            }
-            dto.setAmount(seat.getPrice().longValue());
-            dto.setCurrency(seat.getCurrency());
-        } else {
-            throw new ReservationException(SEAT_NOT_EXISTS, dto.getTransactionId());
-        }
+    private void readSeatPrice(EventDetailsDTO eventDetails, ReservationDTO dto) throws ReservationException {
+        List<SeatDTO> seats = eventDetails.getSeats() == null ? List.of() : eventDetails.getSeats();
+        SeatDTO seat = seats.stream()
+                            .filter(seatDTO -> StringUtils.equalsIgnoreCase(seatDTO.getId(), dto.getSeatCode()))
+                            .findFirst()
+                            .orElseThrow(() -> new ReservationException(SEAT_NOT_EXISTS, null));
+        dto.setAmount(seat.getPrice().longValue());
+        dto.setCurrency(seat.getCurrency());
     }
 
     private void checkEvent(ReservationDTO dto) throws ReservationException {
-        List<EventDTO> events = partnerGateway.getAllEvents()
-                                          .orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, dto.getTransactionId()));
+        List<EventDTO> events = partnerGateway.getAllEvents().orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, null));
         EventDTO eventDTO = events.stream()
-                                .filter(event -> Objects.equals(event.getEventId(), dto.getEventId()))
-                                .findFirst()
-                                .orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, dto.getTransactionId()));
-        checkEventHasNotStarted(eventDTO, dto);
-    }
-
-    private void checkEventHasNotStarted(EventDTO eventDTO, ReservationDTO dto) throws ReservationException {
-        ZonedDateTime sysdate = Util.sysdate();
+                                  .filter(event -> Objects.equals(event.getEventId(), dto.getEventId()))
+                                  .findFirst()
+                                  .orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, null));
         ZonedDateTime eventStart = Util.parseFromUtc(eventDTO.getStartTimeStamp());
-        Duration duration = Duration.between(sysdate, eventStart);
-        if (duration.isNegative()) {
-            throw new ReservationException(EVENT_STARTED, dto.getTransactionId());
+        if (!eventStart.toInstant().isAfter(clock.now())) {
+            throw new ReservationException(EVENT_STARTED, null);
         }
         dto.setEventName(eventDTO.getTitle());
         dto.setStartTime(eventStart);
         dto.setEndTime(eventDTO.getEndTimeStamp() == null ? null : Util.parseFromUtc(eventDTO.getEndTimeStamp()));
     }
 
+    // NOTE: steps 2 to 9 of plan section 4; the own lock is released whatever the outcome (step 9)
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public Reservation reserve(ReservationDTO dto) throws ReservationException {
-        log.info("Seat reservation started for eventId: {}, userId: {}, transaction: {}",
-                dto.getEventId(), dto.getUserId(), dto.getTransactionId());
-        ReservationLock lock = lockService.lock(dto.getEventId(), dto.getUserId(), dto.getTransactionId());
-        log.debug("Reservation lock was successfully saved!");
-        Reservation reservation;
+        log.info("Seat purchase started for eventId: {}, userId: {}, transaction: {}",
+                 dto.getEventId(), dto.getUserId(), dto.getTransactionId());
+        ReservationLock lock = takeLock(dto);
         try {
-            reserveViaPartnerApi(dto);
-            payViaCoreApi(dto);
-            reservation = saveReservation(dto);
+            return purchase(dto);
         } finally {
             lockService.unlock(lock);
         }
+    }
+
+    private ReservationLock takeLock(ReservationDTO dto) throws ReservationException {
+        try {
+            return lockService.lock(dto.getEventId(), dto.getUserId(), dto.getTransactionId());
+        } catch (DataIntegrityViolationException ex) {
+            log.info("User {} already purchases at event {}", dto.getUserId(), dto.getEventId());
+            throw new ReservationException(PURCHASE_IN_PROGRESS, null);
+        }
+    }
+
+    private Reservation purchase(ReservationDTO dto) throws ReservationException {
+        Reservation reservation;
+        try {
+            reservation = transitions.accept(pendingReservation(dto));
+        } catch (DataIntegrityViolationException ex) {
+            return repeatedRequestAnswer.answer(dto);
+        }
+        try {
+            hold(reservation);
+            pay(reservation, dto.getToken());
+            return confirm(reservation);
+        } catch (ReservationConflictException ex) {
+            throw new ReservationException(OUTCOME_PENDING, reservation.getTransactionId());
+        }
+    }
+
+    private void hold(Reservation reservation) throws ReservationException {
+        RemoteOutcome<Instant> outcome = seatGateway.hold(reservation);
+        switch (outcome.kind()) {
+            case SUCCESS -> {
+                reservation.setHoldExpiresAt(outcome.value());
+                transitions.move(reservation, HELD, ReservationReasons.seatHeldUntil(outcome.value()));
+            }
+            case REJECTED -> {
+                transitions.move(reservation, FAILED, ReservationReasons.holdRejected(outcome.errorCode()));
+                throw failure(ReservationError.getErrorFromPartnerError(outcome.errorCode()), reservation);
+            }
+            default -> throw failure(PARTNER_NOT_AVAILABLE, reservation);
+        }
+    }
+
+    private void pay(Reservation reservation, String token) throws ReservationException {
+        RemoteOutcome<Boolean> outcome = paymentGateway.pay(reservation, token);
+        switch (outcome.kind()) {
+            case SUCCESS -> transitions.move(reservation, PAID, ReservationReasons.PAYMENT_ACCEPTED);
+            case REJECTED -> {
+                String reason = ReservationReasons.paymentRejected(outcome.errorCode());
+                transitions.move(reservation, CANCELLING, reason);
+                settlement.cancel(reservation, reason);
+                throw failure(ReservationError.getErrorFromCoreApiError(outcome.errorCode()), reservation);
+            }
+            default -> throw failure(OUTCOME_PENDING, reservation);
+        }
+    }
+
+    private Reservation confirm(Reservation reservation) throws ReservationException {
+        RemoteOutcome<Long> outcome = seatGateway.confirm(reservation);
+        if (outcome.kind() == RemoteOutcome.Kind.UNKNOWN) {
+            throw failure(OUTCOME_PENDING, reservation);
+        }
+        if (outcome.kind() == RemoteOutcome.Kind.REJECTED) {
+            transitions.move(reservation, REFUND_PENDING, ReservationReasons.confirmRejected(outcome.errorCode()));
+            settlement.refund(reservation);
+            throw failure(ReservationError.getErrorFromPartnerError(outcome.errorCode()), reservation);
+        }
+        reservation.setPartnerReservationId(outcome.value());
+        transitions.move(reservation, CONFIRMED, ReservationReasons.saleConfirmed(outcome.value()));
+        log.info("Seat purchase {} confirmed", reservation.getTransactionId());
         return reservation;
     }
 
-    private void payViaCoreApi(ReservationDTO dto) throws ReservationException {
-        log.debug("Calling core-api to pay reservation...");
-        PaymentRequestDTO request = buildPaymentRequest(dto);
-        PaymentResponseDTO response = pay(request, dto);
-        if (response == null || !Boolean.TRUE.equals(response.getSuccess()) || response.getErrorCode() != null) {
-            log.warn("Payment failure, response: {}", response);
-            Integer coreApiErrorCode = response != null ? response.getErrorCode() : null;
-            ReservationError ticketApiError = getErrorFromCoreApiError(coreApiErrorCode);
-            throw new ReservationException(ticketApiError, dto.getTransactionId());
-        }
-        log.info("Successful payment for seat reservation with transactionId: {}", dto.getTransactionId());
+    private static ReservationException failure(ReservationError error, Reservation reservation) {
+        return new ReservationException(error, reservation.getTransactionId());
     }
 
-    private PaymentResponseDTO pay(PaymentRequestDTO request, ReservationDTO dto) throws ReservationException {
-        try {
-            return coreApiClient.pay(request, dto.getToken());
-        } catch (HttpClientErrorException ex) {
-            Integer coreApiErrorCode = RemoteErrorCode.read(ex);
-            log.warn("Payment rejected by core-api, status: {}, error code: {}", ex.getStatusCode(), coreApiErrorCode);
-            throw new ReservationException(getErrorFromCoreApiError(coreApiErrorCode), dto.getTransactionId());
-        }
-    }
-
-    private static PaymentRequestDTO buildPaymentRequest(ReservationDTO dto) {
-        PaymentRequestDTO paymentRequest = new PaymentRequestDTO();
-        paymentRequest.setAmount(dto.getAmount());
-        paymentRequest.setCurrency(dto.getCurrency());
-        paymentRequest.setCardId(dto.getCardId());
-        paymentRequest.setUserId(dto.getUserId());
-        paymentRequest.setPaymentTransactionId(dto.getTransactionId());
-        return paymentRequest;
-    }
-
-    private void reserveViaPartnerApi(ReservationDTO dto) throws ReservationException {
-        log.debug("Calling Partner to reserve seat...");
-        Long reservationId;
-        try {
-            reservationId = partnerGateway.reserve(dto.getEventId().toString(), dto.getSeatCode());
-        } catch (PartnerRejectedException ex) {
-            throw new ReservationException(ex.getError(), dto.getTransactionId());
-        }
-        if (reservationId == null) {
-            throw new ReservationException(UNKNOWN_ERROR, dto.getTransactionId());
-        }
-        dto.setReservationId(reservationId);
-        log.info("Reservation has been approved by Partner with reservationID: {}", reservationId);
-    }
-
-    private Reservation saveReservation(ReservationDTO dto) {
-        Reservation reservation = createReservation(dto);
-        reservation = reservationGateway.save(reservation);
-        return reservation;
-    }
-
-    private Reservation createReservation(ReservationDTO dto) {
+    private static Reservation pendingReservation(ReservationDTO dto) {
         return Reservation.builder()
-                        .eventId(dto.getEventId())
-                        .seatCode(dto.getSeatCode())
-                        .userId(dto.getUserId())
-                        .status("NEW") // this status has been placed supporting for future features
-                        .transactionId(dto.getTransactionId())
-                        .build();
+                          .eventId(dto.getEventId())
+                          .seatCode(dto.getSeatCode())
+                          .userId(dto.getUserId())
+                          .cardId(dto.getCardId())
+                          .amount(dto.getAmount())
+                          .currency(dto.getCurrency())
+                          .eventName(dto.getEventName())
+                          .eventStart(toInstant(dto.getStartTime()))
+                          .eventEnd(toInstant(dto.getEndTime()))
+                          .transactionId(dto.getTransactionId())
+                          .build();
+    }
+
+    private static Instant toInstant(ZonedDateTime time) {
+        return time == null ? null : time.toInstant();
     }
 }

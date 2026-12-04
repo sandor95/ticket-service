@@ -1,6 +1,6 @@
 package hu.otp.ticket.service.ticket.api.model;
 
-import java.time.ZonedDateTime;
+import java.time.Instant;
 
 import hu.otp.ticket.service.model.DatabaseEntry;
 import jakarta.persistence.Column;
@@ -26,7 +26,8 @@ public class ReservationLock extends DatabaseEntry {
     @Column(name = "TRANSACTION_ID", nullable = false, unique = true)
     private String transactionId;
 
-    @Column(name = "CREATED_AT", nullable = false, columnDefinition = "TIMESTAMP")
-    private ZonedDateTime createdAt;
+    // NOTE: set by the column default from the database clock; the stale-lock cleanup compares it with the same clock
+    @Column(name = "CREATED_AT", insertable = false, updatable = false)
+    private Instant createdAt;
 
 }

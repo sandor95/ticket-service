@@ -48,6 +48,17 @@ class QueueListenerContractTest {
         assertEquals("Successful payment transaction!", journal.getContent());
     }
 
+    @Test
+    void shouldReadTheReconciliationJournalType() throws Exception {
+        QueueListener listener = new QueueListener(new JournalConsumerApplication().objectMapper(), journalService);
+        String message = readContract().replace("\"PAYMENT\"", "\"RECONCILIATION\"");
+
+        listener.listenJournalQueue(message);
+
+        verify(journalService).saveJournal(journalCaptor.capture());
+        assertEquals(JournalType.RECONCILIATION, journalCaptor.getValue().getType());
+    }
+
     private static String readContract() throws Exception {
         try (InputStream stream = QueueListenerContractTest.class.getResourceAsStream("/contract/journal/journal-message.json")) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);

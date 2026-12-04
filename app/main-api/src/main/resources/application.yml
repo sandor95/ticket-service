@@ -22,6 +22,10 @@ springdoc:
 
 core-api:
   url: '${CORE_API_URL:http://localhost:8081/}'
+  connect-timeout: ${CORE_API_CONNECT_TIMEOUT:10s}
+  read-timeout: ${CORE_API_READ_TIMEOUT:30s}
 
 ticket-api:
   url: '${TICKET_API_URL:http://localhost:8083/}'
+  connect-timeout: ${TICKET_API_CONNECT_TIMEOUT:10s}
+  read-timeout: ${TICKET_API_READ_TIMEOUT:300s}

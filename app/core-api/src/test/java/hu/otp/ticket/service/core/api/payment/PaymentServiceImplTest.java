@@ -1,52 +1,46 @@
 package hu.otp.ticket.service.core.api.payment;
 
-import static hu.otp.ticket.service.core.api.payment.exception.PaymentError.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import java.time.ZonedDateTime;
-import java.time.temporal.ChronoField;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
-import hu.otp.ticket.service.core.api.model.BankCard;
 import hu.otp.ticket.service.core.api.model.Payment;
-import hu.otp.ticket.service.core.api.model.PaymentLock;
-import hu.otp.ticket.service.core.api.model.User;
+import hu.otp.ticket.service.core.api.model.PaymentStatus;
+import hu.otp.ticket.service.core.api.payment.exception.PaymentError;
 import hu.otp.ticket.service.core.api.payment.exception.PaymentException;
-import hu.otp.ticket.service.core.api.persistentlayer.BankCardGateway;
+import hu.otp.ticket.service.core.api.payment.model.PaymentRequestDTO;
 import hu.otp.ticket.service.core.api.persistentlayer.PaymentRepository;
-import hu.otp.ticket.service.core.api.persistentlayer.UserGateway;
 import hu.otp.ticket.service.model.Currency;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceImplTest {
 
-    static final ZonedDateTime SYSDATE = ZonedDateTime.now().with(ChronoField.DAY_OF_MONTH, 5L);
+    static final String TRANSACTION_ID = "tx-1";
 
-    static final PaymentLock LOCK = PaymentLock.builder().createdAt(SYSDATE).build();
+    static final String CARD_ID = "C0001";
 
-    static final String PAYMENT_TRANSACTION_ID = "abc-123";
+    static final Long USER_ID = 1000L;
 
-    static final long USER_ID = 34648345234L;
+    static final String OWNER = "lock-owner";
 
-    static final String CARD_ID = "cardId12";
-    public static final long CARD_AMOUNT = 12_000L;
-
-    @Mock
-    UserGateway userGateway;
-
-    @Mock
-    BankCardGateway bankCardGateway;
+    static final PaymentRequestDTO REQUEST = PaymentRequestDTO.builder()
+                                                              .userId(USER_ID)
+                                                              .cardId(CARD_ID)
+                                                              .amount(500L)
+                                                              .currency(Currency.HUF)
+                                                              .paymentTransactionId(TRANSACTION_ID)
+                                                              .build();
 
     @Mock
     PaymentRepository paymentRepository;
@@ -54,240 +48,154 @@ class PaymentServiceImplTest {
     @Mock
     PaymentLockService lockService;
 
+    @Mock
+    PaymentProcessor paymentProcessor;
+
     @InjectMocks
     PaymentServiceImpl paymentService;
 
     @Test
-    void shouldPayWhenPaymentIsValid() throws PaymentException {
+    void shouldLockProcessAndUnlockWhenTransactionIsNew() throws PaymentException {
         // given
-        Payment expectedPayment = createPayment(USER_ID, CARD_ID, 2_000L, true);
-        User user = expectedPayment.getUser();
-        BankCard bankCard = expectedPayment.getCard();
-
-        when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID))).thenReturn(Optional.of(user));
-        when(lockService.lock(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID))).thenReturn(LOCK);
-        when(paymentRepository.save(any())).thenReturn(expectedPayment);
+        Payment paid = payment(PaymentStatus.PAID, null);
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID)).thenReturn(Optional.empty());
+        when(lockService.lock(TRANSACTION_ID, CARD_ID, USER_ID)).thenReturn(OWNER);
+        when(paymentProcessor.process(REQUEST)).thenReturn(paid);
 
         // when
-        Payment actualPayment = paymentService.pay(expectedPayment);
+        Payment result = paymentService.pay(REQUEST);
 
         // then
-        assertNotNull(actualPayment);
-        assertEquals(10_000L, bankCard.getAmount());
-
-        verifyPaymentPersisted(user, bankCard);
-    }
-
-    private void verifyPaymentPersisted(User user, BankCard bankCard) {
-        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
-        verify(userGateway, times(1)).getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID));
-        verify(paymentRepository, times(1)).save(paymentCaptor.capture());
-        verify(bankCardGateway, times(1)).save(eq(bankCard));
-        verify(lockService, times(1)).unlock(eq(LOCK));
-        verifyNoMoreInteractions(userGateway);
-        verifyNoMoreInteractions(lockService);
-        verifyNoMoreInteractions(paymentRepository);
-        verifyNoMoreInteractions(bankCardGateway);
-
-        Payment savedPayment = paymentCaptor.getValue();
-        assertEquals(user, savedPayment.getUser());
-        assertEquals(bankCard, savedPayment.getCard());
-        assertEquals(PAYMENT_TRANSACTION_ID, savedPayment.getPaymentTransactionId());
-        assertEquals(LOCK.getCreatedAt(), savedPayment.getTransactionTime());
+        assertSame(paid, result);
+        InOrder inOrder = inOrder(lockService, paymentProcessor);
+        inOrder.verify(lockService).lock(TRANSACTION_ID, CARD_ID, USER_ID);
+        inOrder.verify(paymentProcessor).process(REQUEST);
+        inOrder.verify(lockService).unlock(TRANSACTION_ID, OWNER);
     }
 
     @Test
-    void shouldPayWhenAmountEqualsCardBalance() throws PaymentException {
-        Payment payment = createPayment(USER_ID, CARD_ID, CARD_AMOUNT, true);
-        BankCard bankCard = payment.getCard();
-        stubSuccessfulPayment(payment);
-
-        paymentService.pay(payment);
-
-        assertEquals(0L, bankCard.getAmount());
-        verifyPaymentPersisted(payment.getUser(), bankCard);
-    }
-
-    @Test
-    void shouldChargeTheRequestedCardWhenUserHasSeveralCards() throws PaymentException {
-        Payment payment = createPayment(USER_ID, CARD_ID, 2_000L, true);
-        BankCard otherCard = BankCard.builder().cardId("otherCard").amount(CARD_AMOUNT).currency(Currency.HUF).build();
-        Set<BankCard> cards = new LinkedHashSet<>(List.of(otherCard, payment.getCard()));
-        payment.getUser().setCards(cards);
-        stubSuccessfulPayment(payment);
-
-        paymentService.pay(payment);
-
-        assertEquals(10_000L, payment.getCard().getAmount());
-        assertEquals(CARD_AMOUNT, otherCard.getAmount());
-    }
-
-    private void stubSuccessfulPayment(Payment payment) {
-        when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID))).thenReturn(Optional.of(payment.getUser()));
-        when(lockService.lock(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID))).thenReturn(LOCK);
-        when(paymentRepository.save(any())).thenReturn(payment);
-    }
-
-    @Test
-    void shouldThrowExceptionWhenCardIsInvalid() {
+    void shouldReplayPaidPaymentWithoutLockWhenTransactionIsStored() throws PaymentException {
         // given
-        Payment payment = createPayment(USER_ID, CARD_ID, 2_000L, false);
-        User user = payment.getUser();
-        BankCard bankCard = payment.getCard();
-
-        when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID))).thenReturn(Optional.of(user));
+        Payment paid = payment(PaymentStatus.PAID, null);
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID)).thenReturn(Optional.of(paid));
 
         // when
-        PaymentException exception = assertThrows(PaymentException.class, () -> paymentService.pay(payment));
+        Payment result = paymentService.pay(REQUEST);
 
         // then
-        assertEquals(CARD_EXPIRED, exception.getPaymentError());
-        assertEquals(CARD_AMOUNT, bankCard.getAmount());
+        assertSame(paid, result);
+        verifyNoInteractions(lockService, paymentProcessor);
+    }
 
-        verify(userGateway, times(1)).getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID));
-        verifyNoMoreInteractions(userGateway);
-        verifyNoInteractions(lockService);
-        verifyNoInteractions(paymentRepository);
-        verifyNoInteractions(bankCardGateway);
+    @ParameterizedTest
+    @CsvSource({"REJECTED, 10101, CARD_LIMIT_EXCEEDS", "REJECTED, 10100, USER_CARD_RELATION_MISMATCH",
+                "VOIDED, , PAYMENT_VOIDED", "REFUNDED, , PAYMENT_REFUNDED"})
+    void shouldAnswerStoredOutcomeWhenTransactionIsStored(PaymentStatus status, Integer errorCode, PaymentError expected) {
+        // given
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID))
+                .thenReturn(Optional.of(payment(status, errorCode)));
+
+        // when
+        PaymentException ex = assertThrows(PaymentException.class, () -> paymentService.pay(REQUEST));
+
+        // then
+        assertEquals(expected, ex.getPaymentError());
+        assertEquals(TRANSACTION_ID, ex.getPaymentTransactionId());
+        verifyNoInteractions(lockService, paymentProcessor);
     }
 
     @Test
-    void shouldThrowExceptionWhenUserNotFoundWithGivenId() {
+    void shouldAnswerRejectionAndUnlockWhenProcessorRejects() throws PaymentException {
         // given
-        Long randomUserId = 1234L;
-        Payment payment = createPayment(randomUserId, CARD_ID, 2_000L, true);
-        BankCard bankCard = payment.getCard();
-
-        when(userGateway.getUserWithBankCardByCardId(eq(randomUserId), eq(CARD_ID))).thenReturn(Optional.empty());
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID)).thenReturn(Optional.empty());
+        when(paymentProcessor.process(REQUEST)).thenReturn(payment(PaymentStatus.REJECTED, 10102));
 
         // when
-        PaymentException exception = assertThrows(PaymentException.class, () -> paymentService.pay(payment));
+        PaymentException ex = assertThrows(PaymentException.class, () -> paymentService.pay(REQUEST));
 
         // then
-        assertEquals(USER_CARD_RELATION_MISMATCH, exception.getPaymentError());
-        assertEquals(CARD_AMOUNT, bankCard.getAmount());
-
-        verify(userGateway, times(1)).getUserWithBankCardByCardId(eq(randomUserId), eq(CARD_ID));
-        verifyNoMoreInteractions(userGateway);
-        verifyNoInteractions(lockService);
-        verifyNoInteractions(paymentRepository);
-        verifyNoInteractions(bankCardGateway);
+        assertEquals(PaymentError.CARD_EXPIRED, ex.getPaymentError());
+        verify(lockService).unlock(TRANSACTION_ID, null);
     }
 
     @Test
-    void shouldThrowExceptionWhenUserNotFoundWithGivenCardId() {
+    void shouldNotProcessWhenLockIsRefused() throws PaymentException {
         // given
-        String randomCardId = "randomCardId";
-        Payment payment = createPayment(USER_ID, randomCardId, 2_000L, true);
-        BankCard bankCard = payment.getCard();
-
-        when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(randomCardId))).thenReturn(Optional.empty());
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID)).thenReturn(Optional.empty());
+        doThrow(new PaymentException(PaymentError.CARD_PAYMENT_IN_PROGRESS, TRANSACTION_ID))
+                .when(lockService).lock(TRANSACTION_ID, CARD_ID, USER_ID);
 
         // when
-        PaymentException exception = assertThrows(PaymentException.class, () -> paymentService.pay(payment));
+        PaymentException ex = assertThrows(PaymentException.class, () -> paymentService.pay(REQUEST));
 
         // then
-        assertEquals(USER_CARD_RELATION_MISMATCH, exception.getPaymentError());
-        assertEquals(CARD_AMOUNT, bankCard.getAmount());
-
-        verify(userGateway, times(1)).getUserWithBankCardByCardId(eq(USER_ID), eq(randomCardId));
-        verifyNoMoreInteractions(userGateway);
-        verifyNoInteractions(lockService);
-        verifyNoInteractions(paymentRepository);
-        verifyNoInteractions(bankCardGateway);
+        assertEquals(PaymentError.CARD_PAYMENT_IN_PROGRESS, ex.getPaymentError());
+        verifyNoInteractions(paymentProcessor);
+        verify(lockService, never()).unlock(any(), any());
     }
 
     @Test
-    void shouldThrowExceptionWhenCurrencyNotMatches() {
+    void shouldReplayConcurrentlyStoredOutcomeWhenInsertConflicts() {
         // given
-        Payment payment = createPayment(USER_ID, CARD_ID, 2_000L, true);
-        User user = payment.getUser();
-        BankCard bankCard = payment.getCard();
-        payment.setCurrency(null);
-
-        when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID))).thenReturn(Optional.of(user));
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID))
+                .thenReturn(Optional.empty(), Optional.of(payment(PaymentStatus.VOIDED, null)));
+        when(paymentProcessor.process(REQUEST)).thenThrow(new DataIntegrityViolationException("duplicate"));
 
         // when
-        PaymentException exception = assertThrows(PaymentException.class, () -> paymentService.pay(payment));
+        PaymentException ex = assertThrows(PaymentException.class, () -> paymentService.pay(REQUEST));
 
         // then
-        assertEquals(CURRENCY_MISMATCH, exception.getPaymentError());
-        assertEquals(CARD_AMOUNT, bankCard.getAmount());
-
-        verify(userGateway, times(1)).getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID));
-        verifyNoMoreInteractions(userGateway);
-        verifyNoInteractions(lockService);
-        verifyNoInteractions(paymentRepository);
-        verifyNoInteractions(bankCardGateway);
+        assertEquals(PaymentError.PAYMENT_VOIDED, ex.getPaymentError());
+        verify(lockService).unlock(TRANSACTION_ID, null);
     }
 
     @Test
-    void shouldThrowExceptionWhenLimitExceeds() {
+    void shouldRethrowConflictWhenNoOutcomeIsStored() {
         // given
-        Payment payment = createPayment(USER_ID, CARD_ID, 200_000L, true);
-        User user = payment.getUser();
-        BankCard bankCard = payment.getCard();
-
-        when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID))).thenReturn(Optional.of(user));
+        DataIntegrityViolationException conflict = new DataIntegrityViolationException("other key");
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID)).thenReturn(Optional.empty());
+        when(paymentProcessor.process(REQUEST)).thenThrow(conflict);
 
         // when
-        PaymentException exception = assertThrows(PaymentException.class, () -> paymentService.pay(payment));
+        DataIntegrityViolationException ex = assertThrows(DataIntegrityViolationException.class,
+                                                          () -> paymentService.pay(REQUEST));
 
         // then
-        assertEquals(CARD_LIMIT_EXCEEDS, exception.getPaymentError());
-        assertEquals(CARD_AMOUNT, bankCard.getAmount());
-
-        verify(userGateway, times(1)).getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID));
-        verifyNoMoreInteractions(userGateway);
-        verifyNoInteractions(lockService);
-        verifyNoInteractions(paymentRepository);
-        verifyNoInteractions(bankCardGateway);
+        assertSame(conflict, ex);
+        verify(lockService).unlock(TRANSACTION_ID, null);
     }
 
     @Test
-    void shouldThrowExceptionWhenServerErrorOccurred() {
+    void shouldUnlockWhenProcessingFailsTechnically() {
         // given
-        Payment payment = createPayment(USER_ID, CARD_ID, 2_000L, true);
-        User user = payment.getUser();
-        BankCard bankCard = payment.getCard();
-
-        when(userGateway.getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID))).thenReturn(Optional.of(user));
-        when(lockService.lock(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID))).thenReturn(LOCK);
-        doThrow(RuntimeException.class).when(bankCardGateway).save(any());
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID)).thenReturn(Optional.empty());
+        when(paymentProcessor.process(REQUEST)).thenThrow(new IllegalStateException("database down"));
 
         // when
-        PaymentException exception = assertThrows(PaymentException.class, () -> paymentService.pay(payment));
+        assertThrows(IllegalStateException.class, () -> paymentService.pay(REQUEST));
 
         // then
-        assertEquals(SERVER_ERROR, exception.getPaymentError());
-        assertEquals(CARD_AMOUNT, bankCard.getAmount());
-
-        verify(userGateway, times(1)).getUserWithBankCardByCardId(eq(USER_ID), eq(CARD_ID));
-        verify(lockService, times(1)).lock(eq(USER_ID), eq(CARD_ID), eq(PAYMENT_TRANSACTION_ID));
-        verify(bankCardGateway, times(1)).save(eq(bankCard));
-        verify(lockService, times(1)).unlock(eq(LOCK));
-        verifyNoMoreInteractions(userGateway);
-        verifyNoMoreInteractions(lockService);
-        verifyNoInteractions(paymentRepository);
-        verifyNoMoreInteractions(bankCardGateway);
+        verify(lockService).unlock(TRANSACTION_ID, null);
     }
 
-    private Payment createPayment(Long userId, String cardId, Long requestedAmount, boolean isCardValid) {
-        User user = User.builder().id(userId).build();
-        BankCard bankCard = BankCard.builder()
-                .cardId(cardId)
-                .amount(CARD_AMOUNT)
-                .currency(Currency.HUF)
-                .validTo(SYSDATE.with(ChronoField.DAY_OF_MONTH, 1L).plusMonths(isCardValid ? 1 : -1))
-                .build();
-        user.setCards(Set.of(bankCard));
+    @Test
+    void shouldFailWhenStoredStatusIsNotAnOutcome() {
+        // given
+        when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID))
+                .thenReturn(Optional.of(payment(PaymentStatus.IN_PROGRESS, null)));
 
+        // when
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> paymentService.pay(REQUEST));
+
+        // then
+        assertTrue(ex.getMessage().contains("IN_PROGRESS"));
+    }
+
+    private static Payment payment(PaymentStatus status, Integer errorCode) {
         return Payment.builder()
-                .user(user)
-                .card(bankCard)
-                .paymentTransactionId(PaymentServiceImplTest.PAYMENT_TRANSACTION_ID)
-                .amount(requestedAmount)
-                .currency(Currency.HUF)
-                .build();
+                      .paymentTransactionId(TRANSACTION_ID)
+                      .status(status)
+                      .errorCode(errorCode)
+                      .build();
     }
 }
