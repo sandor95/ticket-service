@@ -68,6 +68,10 @@ public class PaymentProcessor {
     }
 
     private Optional<PaymentError> check(PaymentRequestDTO request) {
+        // NOTE: the controller rejects it too; without this guard a non-positive amount would credit the card on debit
+        if (request.amount() == null || request.amount() < 1) {
+            return Optional.of(INVALID_PARAMETERS);
+        }
         Optional<BankCard> card = userGateway.getUserWithBankCardByCardId(request.userId(), request.cardId())
                                              .flatMap(user -> user.getCards().stream()
                                                                   .filter(c -> Objects.equals(request.cardId(), c.getCardId()))

@@ -20,6 +20,9 @@ import hu.otp.ticket.service.core.api.persistentlayer.UserGateway;
 import hu.otp.ticket.service.model.Currency;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -146,6 +149,32 @@ class PaymentProcessorTest {
         // then
         verifyInserted(PaymentStatus.REJECTED, 10105);
         verifyNoInteractions(bankCardRepository);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = {0L, -700L})
+    void shouldStoreRejectionWithoutDebitWhenAmountIsNotPositive(Long amount) {
+        // given
+        stubStoredAfterInsert();
+        PaymentRequestDTO request = PaymentRequestDTO.builder()
+                                                     .userId(USER_ID)
+                                                     .cardId(CARD_ID)
+                                                     .amount(amount)
+                                                     .currency(Currency.HUF)
+                                                     .paymentTransactionId(TRANSACTION_ID)
+                                                     .build();
+
+        // when
+        processor.process(request);
+
+        // then
+        ArgumentCaptor<Payment> inserted = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).insert(inserted.capture());
+        assertEquals(PaymentStatus.REJECTED, inserted.getValue().getStatus());
+        assertEquals(10104, inserted.getValue().getErrorCode());
+        assertEquals(amount, inserted.getValue().getAmount());
+        verifyNoInteractions(userGateway, bankCardRepository);
     }
 
     @Test
