@@ -34,6 +34,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-27 | open | minor | Structural mappings are handwritten; introduce MapStruct |
 | T-28 | open | major | No trace id across the services; calls cannot be followed in the logs |
 | T-29 | open | major | Money amounts are integers; use `BigDecimal` |
+| T-30 | open | minor | The REST paths are not versioned (`/v1`) |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -274,6 +275,8 @@ Decisions before implementation (one-way door, ADR in `specs/adr/`):
 - The migration order (for example partner, core-api, ticket-api, main-api) and whether a service can switch on its own while the others stay code-first.
 - How the client libraries obtain the provider specification (Maven artifact of the provider, or a copy that keeps the provider's version in its file name and is never edited locally).
 
+Plan: [specs/todo-25-contract-first/plan.md](specs/todo-25-contract-first/plan.md) (independent of T-27, T-28 and T-29).
+
 Done when: the ADR is accepted; every REST service compiles its controllers against generated interfaces from a versioned specification; the client libraries are generated from those specifications; no hand-written transport DTO or `swagger.json` is left; every contract test passes; and `ticket-build all` with Pitest is green.
 
 ## T-26 core-api: a parallel `/pay` with the same transaction id can answer 10110 for a debited payment
@@ -314,9 +317,11 @@ Design points:
 - **Scheduled jobs:** the reconciler and the expiry job generate a new trace id per round; each reconciled row may also put its transaction id into the MDC under its own key.
 - **Trust boundary:** whether main-api accepts an id sent by an outside client or always generates its own (a caller-chosen id can mix unrelated calls in the logs).
 - **Log format:** every `logback.xml` (core-api, journal-api, main-api, partner, ticket-api; today `${TIMESTAMP} [%thread] %level %logger.%method:%line - %msg%n`) prints the key, for example `${TIMESTAMP} [%thread] [%X{traceId:--}] %level %logger.%method:%line - %msg%n`. The test `logback.xml` files follow. Anything that parses the current format must be checked before the change.
-- **Dependency:** the aspect needs the Spring Boot AOP starter (AspectJ annotations through Spring AOP proxies; check its artifact name in Spring Boot 4.1, it was renamed from `spring-boot-starter-aop`); no module uses AOP today. It is managed in the root POM.
+- **Dependency:** the aspect needs the Spring Boot AOP starter (AspectJ annotations through Spring AOP proxies; `spring-boot-starter-aspectj` since Spring Boot 4.0, renamed from `spring-boot-starter-aop`); no module uses AOP today. It is managed in the root POM.
 
-Scope: every inbound HTTP entry point and the RabbitMQ listener fill the MDC and clear it after the request; every outbound REST call and journal message carries the id; every `logback.xml` pattern prints it. The header is optional, so no contract file changes; it is documented in the AsciiDoc and, after T-25, in the OpenAPI specifications.
+Scope: every inbound HTTP entry point and the RabbitMQ listener fill the MDC and clear it after the request; every outbound REST call and journal message carries the id; every `logback.xml` pattern prints it. The header is optional, so no contract file changes; it is documented in the AsciiDoc. It is read by a filter and an interceptor, not by operation signatures, so it does not depend on T-25.
+
+Plan: [specs/todo-28-trace-id/plan.md](specs/todo-28-trace-id/plan.md) (independent of T-25, T-27 and T-29).
 
 Done when: one purchase through main-api shows the same trace id in the logs of main-api, ticket-api, core-api, partner and journal-api; tests cover propagation over REST and RabbitMQ and the MDC cleanup; and `ticket-build all` is green.
 
@@ -338,6 +343,14 @@ Scope:
 - Database: `DECIMAL(p, s)` columns in new migrations of core-api, partner and ticket-api (the applied migrations stay); precision and scale decided once for all services (for example `DECIMAL(19, 4)`), with a backfill-free `ALTER ... MODIFY` where the conversion is lossless.
 - API: amounts as `number` (or a string with a decimal format) in the specifications; the generated clients map them to `BigDecimal`. This changes the contract of core-api `/pay`, the partner event and seat answers, and the ticket-api and main-api reservation answers: one-way door, product owner approval of the contract files, and an ADR.
 - Rules: the scale per currency (HUF without minor units, EUR with two), the rounding mode, and the validation (amount greater than zero, at most the decided scale) at the boundary; the debit and credit SQL keep their atomic conditional form (`AMOUNT >= :amount`).
-- Coordinate with T-25 (the contract-first specifications define the amount type) and T-27 (mappers).
+- Independent of T-25 and T-27: the type changes wherever the contract source is at implementation time (`swagger.json` today, the OpenAPI specification if T-25 landed first).
+
+Plan: [specs/todo-29-money-bigdecimal/plan.md](specs/todo-29-money-bigdecimal/plan.md). Correction (2026-12-04): the reservation answers carry no amount; the changed contracts are core-api `/pay` and the event-details answers of partner, ticket-api and main-api.
 
 Done when: the ADR and the contract changes are approved; no money amount is an integer or floating-point type in code, schema or specification; migrations convert the existing data losslessly and are tested on a database at the previous version; every contract test passes with the approved files; and `ticket-build all` with Pitest is green.
+
+## T-30 The REST paths are not versioned (`/v1`)
+
+Recorded on 2026-12-04; split from T-25 by the user's decision (T-25 plan, Q25-1). The knowledge base expects versioned paths (`/v1/...`, RES-OPENAPI-002), while ADR-0008 keeps the implemented, unversioned paths. Introducing `/v1` breaks every caller, the Postman collection and the client contract tests, so it needs a new ADR that supersedes the path part of ADR-0008 and a transition period in which the old and the versioned paths are served side by side. Severity set provisionally to minor; to be confirmed by the user.
+
+Done when: the ADR is accepted; the versioned paths are served next to the old ones; every client uses them; the old paths are removed after the agreed transition; every contract test passes with the approved files.
