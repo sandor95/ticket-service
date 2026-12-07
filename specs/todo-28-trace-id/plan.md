@@ -245,6 +245,7 @@ Pitest's `avoidCallsTo org.slf4j` leaves `MDC.put` and `MDC.remove` unmutated. T
 
 - AsciiDoc (Hungarian, like the rest of it): the header, its format, the echo, how to search the logs, the accepted limits of section 1, the error-id relationship (D28-6).
 - Postman: an optional `x-trace-id` header on main-api requests, rebased on T-24 if that landed first.
+- `docs/frontend/frontend-brief.md`: move the T-28 row of section 4.5 into the API description (the `x-trace-id` response header, the accepted request format, the dev proxy passing it through).
 - `knowledge/`: the MDC-copy rule for future executors (D28-4).
 - `TODO.md`: T-28 done after step 10; a new finding for the raw `x-api-name` in the `ApiKeyFilter` log.
 - Done when: the documentation review finds no statement that contradicts the code.

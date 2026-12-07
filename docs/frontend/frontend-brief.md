@@ -1,6 +1,6 @@
 # Frontend brief: ticket-service web client
 
-This brief is written for a coding agent that builds a browser frontend for ticket-service. It describes the backend as it is on branch `feature/feat-01-reservation` (commit `c23531a`). The frontend must work against that backend **without any backend change**. All paths are absolute paths on the development machine; the repository root is `C:\projects\vibe\ticket-service`.
+This brief is written for a coding agent that builds a browser frontend for ticket-service. It describes the backend as it is on branch `feature/todo-23-27-28-29` (2026-12-07): the reservation flow of FEAT-01 plus decimal money amounts (TODO T-29). The frontend must work against that backend **without any backend change**. Planned backend changes that the frontend must already tolerate are listed in section 4.5. All paths are absolute paths on the development machine; the repository root is `C:\projects\vibe\ticket-service`.
 
 ## 1. Goal
 
@@ -55,14 +55,14 @@ Swagger UI of main-api while it runs: `http://localhost:8082/swagger-ui/index.ht
 
 | Descriptor | Path or URL | Use |
 |---|---|---|
-| main-api OpenAPI (generated at runtime by springdoc) | `http://localhost:8082/v3/api-docs` | the API the frontend calls; generate types from it if you like (save a copy into the frontend project, the backend has no file of it) |
+| main-api OpenAPI (generated at runtime by springdoc) | `http://localhost:8082/v3/api-docs` | the API the frontend calls; generate types from it if you like (save a copy into the frontend project, the backend has no file of it until T-25, section 4.5) |
 | main-api controllers | `C:\projects\vibe\ticket-service\app\main-api\src\main\java\hu\otp\ticket\service\main\api\controller\EventQueryController.java`, `C:\projects\vibe\ticket-service\app\main-api\src\main\java\hu\otp\ticket\service\main\api\controller\ReservationController.java` | parameters, headers, the 202 rule |
 | main-api error handler | `C:\projects\vibe\ticket-service\app\main-api\src\main\java\hu\otp\ticket\service\main\api\exception\MainApiExceptionHandler.java` | 401 and 500 bodies, pass-through of ticket-api errors |
 | main-api contract files (exact response bodies) | `C:\projects\vibe\ticket-service\app\main-api\src\test\resources\contract\main\` | expected bodies, listed in 4.3 |
 | main-api contract test (status of each body) | `C:\projects\vibe\ticket-service\app\main-api\src\test\java\hu\otp\ticket\service\main\api\contract\MainApiContractTest.java` | which status goes with which body |
-| ticket-api OpenAPI (static) | `C:\projects\vibe\ticket-service\lib\ticket-api-client\swagger.json` | schemas `EventDTO`, `EventDetailsDTO`, `SeatDTO`, `ReservationResponseDTO`, which main-api returns unchanged |
+| ticket-api OpenAPI (static) | `C:\projects\vibe\ticket-service\lib\ticket-api-client\swagger.json` | schemas `EventDTO`, `EventDetailsDTO`, `SeatDTO`, `ReservationResponseDTO`, which main-api returns unchanged; removed by T-25 (section 4.5) |
 | ticket-api contract files | `C:\projects\vibe\ticket-service\app\ticket-api\src\test\resources\contract\ticket\` | every reservation answer main-api passes through (`reserve-*.json`) |
-| core-api and partner OpenAPI (static, reference only) | `C:\projects\vibe\ticket-service\lib\core-api-client\swagger.json`, `C:\projects\vibe\ticket-service\lib\partner-api-client\swagger.json` | not called by the frontend |
+| core-api and partner OpenAPI (static, reference only) | `C:\projects\vibe\ticket-service\lib\core-api-client\swagger.json`, `C:\projects\vibe\ticket-service\lib\partner-api-client\swagger.json` | not called by the frontend; removed by T-25 |
 | Error table and flow (Hungarian) | `C:\projects\vibe\ticket-service\docs\documentation\ticket_service_documentation.adoc`, sections "Hibakezelés a modulok között" and "Jegyfoglalás" | meaning of every status and code |
 | Postman collection | `C:\projects\vibe\ticket-service\tools\ticket_service_requests.postman_collection_v2_1.json`, folder "Main api requests" | working example requests |
 
@@ -73,8 +73,12 @@ Every call carries the header `x-user-token: <token>` and the query parameter `u
 | Operation | Method and path | Parameters | Success |
 |---|---|---|---|
 | `getAllEvents` | `GET /events/all` | `userid` | 200, array of `{eventId, title, location, startTimeStamp, endTimeStamp}`; the timestamps are epoch milliseconds |
-| `getEvent` | `GET /events/{id}/details` | path `id` (event id), `userid` | 200, `{eventId, seats: [{id, price, currency, reserved}]}`; `id` is the seat code (`S1` to `S10`), `reserved: true` means sold or held |
+| `getEvent` | `GET /events/{id}/details` | path `id` (event id), `userid` | 200, `{eventId, seats: [{id, price, currency, reserved}]}`; `id` is the seat code (`S1` to `S10`), `reserved: true` means sold or held; `price` is a JSON number (see 4.2.1) |
 | `reserveSeat` | `POST /reservation` (no body) | `eventid`, `seatcode`, `userid`, `cardid` | 200, `{transactionId, eventName, seatCode, startTime, endTime, success: true, errorCode: null}`; `startTime` and `endTime` are ISO-8601 instants in UTC |
+
+#### 4.2.1 Money amounts
+
+`price` is a JSON number in plain notation without trailing zeros (`1000`, `1999.5`), positive, with at most 13 integer digits and at most the currency's fraction digits (HUF: 2, ISO 4217); ADR `C:\projects\vibe\ticket-service\specs\adr\0012-money-amounts-as-decimal.md`. Every price is still whole today: a database constraint keeps amounts whole until the gate release (T-29 plan step 11). Within these limits a JavaScript `number` holds every price exactly. Display it with `Intl.NumberFormat('hu-HU', {style: 'currency', currency})`, which shows the currency's own decimals; never compute totals with floating-point arithmetic.
 
 Error body of every endpoint: `{success: false, errorCode}`; `reserveSeat` adds `transactionId` (may be null) and null event fields. An unexpected error answers 500 `{message, id}`.
 
@@ -107,11 +111,22 @@ The 202 answer is the important one: the purchase may still end confirmed or can
 - A reservation takes a few hundred milliseconds normally, but main-api waits up to **300 s** for ticket-api (`TICKET_API_READ_TIMEOUT`). The browser request and the dev proxy must not time out earlier: set the proxy timeout to at least 310 s, show progress, and disable the buy button while the request runs.
 - Prevent double submission in the UI; the backend also refuses it (409 20012).
 
+### 4.5 Planned backend changes the frontend must tolerate
+
+Recorded in `C:\projects\vibe\ticket-service\TODO.md`; none of them is implemented yet. Build the client so that it keeps working when they land:
+
+| TODO | Change | What the frontend does now |
+|---|---|---|
+| T-25 | Contract-first OpenAPI (plan `C:\projects\vibe\ticket-service\specs\todo-25-contract-first\plan.md`): main-api gets a static specification under `app\main-api\src\main\resources\openapi\`, and the `lib\*\swagger.json` files are removed. **Every 4xx and 5xx body becomes a `ProblemDetail`** (RFC 9457, `application/problem+json`) with `errorCode` as an extension property; statuses stay; 200 and 202 bodies keep their shape. | Read the error code from the top-level `errorCode` of any error body, whatever the media type, and treat a missing `success` as `false`. Do not depend on `message` or `id` of the 500 body. Generate types from the static specification once it exists. |
+| T-28 | Trace id (plan `C:\projects\vibe\ticket-service\specs\todo-28-trace-id\plan.md`): every main-api answer carries an `x-trace-id` response header; a well-formed `x-trace-id` request header (`[A-Za-z0-9._-]{1,64}`) is accepted and passed through every service. | Optional: show the `x-trace-id` of a failed or pending purchase so the user can report it; the dev proxy must pass the header through. |
+| T-23 | Header names are matched case-insensitively. | Nothing; keep sending `x-user-token` in lower case. |
+| T-30 | Versioned paths (`/v1/...`), not decided yet. | Keep the base path in one constant. |
+
 ## 5. User and token
 
 ### 5.1 Token format and rules
 
-- Header name: exactly `x-user-token`, in lower case. core-api and main-api read it case-sensitively (TODO T-23 in `C:\projects\vibe\ticket-service\TODO.md`): `X-User-Token` answers 401 10050. `fetch` and axios send the name as written; keep it lower case in code and in the proxy.
+- Header name: exactly `x-user-token`, in lower case. core-api and main-api read it case-sensitively until TODO T-23 is fixed (`C:\projects\vibe\ticket-service\TODO.md`): `X-User-Token` answers 401 10050. `fetch` and axios send the name as written; keep it lower case in code and in the proxy.
 - The token is Base64 of `email&userId&deviceHash`. core-api accepts it if the token row exists, the user id in the token equals `userid`, the e-mail and the device belong to the user, and `VALID_TO` is in the future (`C:\projects\vibe\ticket-service\app\core-api\src\main\java\hu\otp\ticket\service\core\api\tokenvalidation\validator\UserTokenBusinessValidator.java`).
 - The frontend cannot create a token; it only uses the seed tokens.
 

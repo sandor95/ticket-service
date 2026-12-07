@@ -83,7 +83,7 @@ Partner details:
   - `README.md:35-40`;
   - AsciiDoc `:51`, `:224`, `:237`;
   - `ApiKeyFilterTest:70` (an open path);
-  - the untracked `docs/frontend/frontend-brief.md`.
+  - `docs/frontend/frontend-brief.md` (committed on 2026-12-07; its section 4.5 already tells the frontend to expect the `ProblemDetail` error bodies and the static specification).
 
 **Client libraries:**
 
@@ -391,7 +391,7 @@ Done when: the results are written into this plan.
 - The Postman "OpenAPI yml" request stays valid (D25-5); its description names the specification file.
 - `knowledge/`: how to change a contract.
 - `ApiKeyFilterTest:70` stays valid.
-- The untracked `docs/frontend/frontend-brief.md` is out of the repository; reported to the user.
+- `docs/frontend/frontend-brief.md`: the descriptor table (section 4.1) points to the static main-api specification instead of `/v3/api-docs` and the removed `swagger.json` files; the error body description (sections 4.2 and 4.3) shows the `ProblemDetail` shape; section 4.5 drops the T-25 row.
 - The Postman error examples and the AsciiDoc error tables show `ProblemDetail` (5.5); the system tests' `Answer` reads the `ProblemDetail` body.
 - `TODO.md`: T-25 done; T-23 closed if all three providers were migrated.
 - Done when: the documentation review finds no statement that contradicts the code.
