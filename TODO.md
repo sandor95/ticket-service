@@ -32,10 +32,11 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-25 | open | critical | The REST APIs are code-first; migrate them to OpenAPI contract-first |
 | T-26 | open | minor | core-api: a parallel `/pay` with the same transaction id can answer 10110 for a debited payment |
 | T-27 | open | minor | Structural mappings are handwritten; introduce MapStruct |
-| T-28 | open | major | No trace id across the services; calls cannot be followed in the logs |
+| T-28 | done | major | No trace id across the services; calls cannot be followed in the logs |
 | T-29 | open | major | Money amounts are integers; use `BigDecimal` |
 | T-30 | open | minor | The REST paths are not versioned (`/v1`) |
 | T-31 | open | minor | Timing-sensitive system tests fail intermittently on a loaded machine |
+| T-32 | open | minor | partner logs the raw `x-api-name` header of a rejected call (log injection) |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -333,6 +334,8 @@ Plan: [specs/todo-28-trace-id/plan.md](specs/todo-28-trace-id/plan.md) (independ
 
 Work order (2026-12-07): [specs/todo-28-trace-id/implementation-brief.md](specs/todo-28-trace-id/implementation-brief.md). Decided by the user on 2026-12-07: `ticket-build all` counts as green when the only failure is one of the known T-31 tests with its evidence recorded (D28-8); the smoke test runs the five services as local JVMs on the compose infrastructure, without deleting data (D28-9).
 
+Delivered on 2026-12-07 (commits `2ed6b60`, `b240a1c`, `9c8bea5`, `c2bab32`, `4886308`, `4db3972`, `3188e06`; record: [specs/todo-28-trace-id/implementation-report.md](specs/todo-28-trace-id/implementation-report.md); rules for new code: [knowledge/engineering/trace-id.md](knowledge/engineering/trace-id.md)): module `lib/trace` with a filter, a REST interceptor, a RabbitMQ post-processor and listener advice and a `@Scheduled` advisor, wired by `@Import`, without AspectJ; `[%X{traceId:--}]` in every log pattern; `x-trace-id` echoed on every answer. `ticket-build all` is green, `TraceSystemIT` follows one purchase through all five services, and the local smoke test found the id in all five logs. No contract file changed and no test lost an assertion. Still open: the Pitest run. New finding from the scope: T-32.
+
 Done when: one purchase through main-api shows the same trace id in the logs of main-api, ticket-api, core-api, partner and journal-api; tests cover propagation over REST and RabbitMQ and the MDC cleanup; and `ticket-build all` is green.
 
 ## T-29 Money amounts are integers; use `BigDecimal`
@@ -384,3 +387,11 @@ Scope:
 - No product timeout or job interval changes only to make the tests pass.
 
 Done when: the control runs on `7820e47` are recorded; the setup races are removed; and five consecutive `ticket-build all` runs pass the system tests.
+
+## T-32 partner logs the raw `x-api-name` header of a rejected call (log injection)
+
+Recorded on 2026-12-07 during T-28 (plan section 9). `ApiKeyFilter` writes the caller's `x-api-name` unchanged into its warning "Rejected partner API call without valid credentials, caller name: {}, path: {}". The header comes from an unauthenticated caller, so a value with CR, LF or other control characters can forge or split log lines; with the T-28 trace id the forged line can even carry another call's id. The trace id itself is safe: only `[A-Za-z0-9._-]{1,64}` is accepted.
+
+Scope: log only a sanitized or bounded form of the name (for example the accepted characters, cut to a fixed length, or only whether it was a known caller); check the other places that log a request header or parameter before validation.
+
+Done when: no log line contains an unvalidated header value, and a test sends a name with CR and LF and asserts the logged message has neither.

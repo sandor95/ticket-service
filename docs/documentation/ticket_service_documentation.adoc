@@ -220,6 +220,32 @@ A ticket-api `ERROR` naplóbejegyzést ír (journal-api, `JOURNAL` tábla) és `
 Ezek operátori vizsgálatot igényelnek; a szolgáltatások nem javítják ki maguktól. A naplóbejegyzések best-effort jellegűek: egy összeomlás vagy broker kiesés
 az állapotváltás után elveszíthet egyet, az állapot és az ok ilyenkor is megvan a `RESERVATION_HISTORY` táblában.
 
+=== Nyomkövetési azonosító (trace id)
+
+[.text-justify]
+Egy hívás minden log sora minden érintett szolgáltatásban ugyanazt a nyomkövetési azonosítót viseli, így a main-api, ticket-api, core-api, partner és
+journal-api logjain futtatott `grep <azonosító>` a teljes hívást visszaadja. A log minta a szál neve után szögletes zárójelben írja ki az azonosítót,
+azonosító nélkül `[-]`-t: `2026-12-07 16:00:30.846 [http-nio-8083-exec-1] [3627191f-3b76-40a6-986e-3b57caa11703] INFO ...`.
+
+* *HTTP kérés:* a REST szolgáltatások elfogadják a kliens `x-trace-id` fejlécét, ha az a `[A-Za-z0-9._-]{1,64}` formának megfelel; ellenkező esetben,
+illetve fejléc nélkül új UUID-t generálnak. Minden válasz `x-trace-id` fejlécben visszaadja a használt azonosítót, hibás és 202-es válasz esetén is,
+így a kliens a bejelentéshez megadhatja.
+* *Továbbítás:* a generált kliensek (core-api, partner, ticket-api) a hívott szolgáltatásnak `x-trace-id` fejlécben, a journal üzenetek RabbitMQ
+`x-trace-id` fejlécben adják tovább az azonosítót; a journal-api a fogadott üzenet azonosítójával dolgozik, és minden tárolt bejegyzésről
+`Journal entry stored` sort ír a bejegyzés típusával.
+* *Ütemezett jobok:* a reconciler és a lejárati job minden köre saját új azonosítót kap; a kör minden sora, a ShedLock zár sorai is, ezt viselik.
+* *Hibaazonosító:* az 500-as válasz `id` mezője (hibaazonosító) a hibát leíró log sorban szerepel, ugyanabban a sorban, amelyik a nyomkövetési
+azonosítót is viseli; a kettő együtt keresi meg a hibát.
+
+Elfogadott korlátok:
+
+* Ha egy kivétel egyik `@RestControllerAdvice`-on sem akad fenn (például actuator vagy springdoc végpontból), a Tomcat a szűrő lefutása után logolja,
+ezért ennek a sornak nincs azonosítója.
+* A RabbitMQ listener konténer saját hibakezelője a listener hívásán kívül fut, az ő sorainak nincs azonosítója. A `QueueListener` minden kivételt
+maga kezel, így ez ma nem fordul elő.
+* Az azonosító nem kerül adatbázisba és a journal bejegyzésekbe; időzítést és span-eket nem mér (nincs Zipkin vagy OTLP exporter).
+* A journal-api actuator végpontjai nem kapnak azonosítót.
+
 == Technikai részletek
 
 === Technológiai alap

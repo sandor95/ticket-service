@@ -1,6 +1,6 @@
 # Frontend brief: ticket-service web client
 
-This brief is written for a coding agent that builds a browser frontend for ticket-service. It describes the backend as it is on branch `feature/todo-23-27-28-29` (2026-12-07): the reservation flow of FEAT-01 plus decimal money amounts (TODO T-29). The frontend must work against that backend **without any backend change**. Planned backend changes that the frontend must already tolerate are listed in section 4.5. All paths are absolute paths on the development machine; the repository root is `C:\projects\vibe\ticket-service`.
+This brief is written for a coding agent that builds a browser frontend for ticket-service. It describes the backend as it is on branch `feature/todo-23-27-28-29` (2026-12-07): the reservation flow of FEAT-01 plus decimal money amounts (TODO T-29) and the trace id (TODO T-28). The frontend must work against that backend **without any backend change**. Planned backend changes that the frontend must already tolerate are listed in section 4.5. All paths are absolute paths on the development machine; the repository root is `C:\projects\vibe\ticket-service`.
 
 ## 1. Goal
 
@@ -82,6 +82,10 @@ Every call carries the header `x-user-token: <token>` and the query parameter `u
 
 Error body of every endpoint: `{success: false, errorCode}`; `reserveSeat` adds `transactionId` (may be null) and null event fields. An unexpected error answers 500 `{message, id}`.
 
+#### 4.2.2 Trace id
+
+Every main-api answer, errors and 202 included, carries the response header `x-trace-id`. The frontend may send its own `x-trace-id` request header; main-api keeps it if it matches `[A-Za-z0-9._-]{1,64}` and otherwise answers with a new UUID, so always read the id from the response. The backend writes this id into every log line of the purchase in every service; show it with a failed or pending purchase so the user can report it, next to the `id` of a 500 body. The supported setup is the same-origin dev proxy, which must pass both headers through: there is no CORS configuration, and a cross-origin client could read the header only if the backend sent `Access-Control-Expose-Headers: x-trace-id`.
+
 ### 4.3 Answers the UI must handle
 
 | Status | `errorCode` | Meaning | UI behavior | Contract file |
@@ -118,7 +122,6 @@ Recorded in `C:\projects\vibe\ticket-service\TODO.md`; none of them is implement
 | TODO | Change | What the frontend does now |
 |---|---|---|
 | T-25 | Contract-first OpenAPI (plan `C:\projects\vibe\ticket-service\specs\todo-25-contract-first\plan.md`): main-api gets a static specification under `app\main-api\src\main\resources\openapi\`, and the `lib\*\swagger.json` files are removed. **Every 4xx and 5xx body becomes a `ProblemDetail`** (RFC 9457, `application/problem+json`) with `errorCode` as an extension property; statuses stay; 200 and 202 bodies keep their shape. | Read the error code from the top-level `errorCode` of any error body, whatever the media type, and treat a missing `success` as `false`. Do not depend on `message` or `id` of the 500 body. Generate types from the static specification once it exists. |
-| T-28 | Trace id (plan `C:\projects\vibe\ticket-service\specs\todo-28-trace-id\plan.md`): every main-api answer carries an `x-trace-id` response header; a well-formed `x-trace-id` request header (`[A-Za-z0-9._-]{1,64}`) is accepted and passed through every service. | Optional: show the `x-trace-id` of a failed or pending purchase so the user can report it; the dev proxy must pass the header through. |
 | T-23 | Header names are matched case-insensitively. | Nothing; keep sending `x-user-token` in lower case. |
 | T-30 | Versioned paths (`/v1/...`), not decided yet. | Keep the base path in one constant. |
 

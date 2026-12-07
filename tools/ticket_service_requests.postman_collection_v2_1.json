@@ -1208,6 +1208,13 @@
 								"key": "x-user-token",
 								"value": "{{userToken}}",
 								"type": "text"
+							},
+							{
+								"key": "x-trace-id",
+								"value": "postman-{{$timestamp}}",
+								"description": "Optional: [A-Za-z0-9._-]{1,64}; main-api echoes it, or a new id, in the x-trace-id response header",
+								"type": "text",
+								"disabled": true
 							}
 						],
 						"url": {
@@ -1240,6 +1247,13 @@
 								"key": "x-user-token",
 								"value": "{{userToken}}",
 								"type": "text"
+							},
+							{
+								"key": "x-trace-id",
+								"value": "postman-{{$timestamp}}",
+								"description": "Optional: [A-Za-z0-9._-]{1,64}; main-api echoes it, or a new id, in the x-trace-id response header",
+								"type": "text",
+								"disabled": true
 							}
 						],
 						"url": {
@@ -1273,6 +1287,13 @@
 								"key": "x-user-token",
 								"value": "asd123",
 								"type": "text"
+							},
+							{
+								"key": "x-trace-id",
+								"value": "postman-{{$timestamp}}",
+								"description": "Optional: [A-Za-z0-9._-]{1,64}; main-api echoes it, or a new id, in the x-trace-id response header",
+								"type": "text",
+								"disabled": true
 							}
 						],
 						"url": {
@@ -1306,6 +1327,13 @@
 								"key": "x-user-token",
 								"value": "{{userToken}}",
 								"type": "text"
+							},
+							{
+								"key": "x-trace-id",
+								"value": "postman-{{$timestamp}}",
+								"description": "Optional: [A-Za-z0-9._-]{1,64}; main-api echoes it, or a new id, in the x-trace-id response header",
+								"type": "text",
+								"disabled": true
 							}
 						],
 						"url": {
