@@ -299,7 +299,9 @@ Scope and constraints:
 - MapStruct and `lombok-mapstruct-binding` with an explicit annotation processor order in the root POM (`dependencyManagement` and the compiler plugin), versions managed centrally.
 - Only structural mappings move to mappers; mappings with business rules (status, error code, seat state) stay handwritten.
 - The quality gates stay: generated `*MapperImpl` classes count for JaCoCo 97% and Pitest 97% unless an exclusion of generated code is decided explicitly; that is not a weakening of the gates only if the decision says so.
-- Coordinate with T-25: the generated transport models of the contract-first APIs are mapped at the boundary, which is the main use of the mappers.
+- Independent of T-25: the mappers are introduced for today's handwritten mappings; T-25's future boundary mappings reuse the setup.
+
+Decided by the user (2026-12-07): MapStruct 1.6.3 with `lombok-mapstruct-binding` 0.2.0; scope is the structural mappings plus the mixed ones whose business part is a caller-computed parameter; the generated `*MapperImpl` classes are excluded from JaCoCo and Pitest, and any logic in a mapping lives in counted, tested handwritten code. Work order: [specs/todo-27-mapstruct/implementation-brief.md](specs/todo-27-mapstruct/implementation-brief.md).
 
 Done when: the processor order is set, the listed structural mappings use mappers with unit tests, no contract test changes, and `ticket-build all` with Pitest is green.
 
