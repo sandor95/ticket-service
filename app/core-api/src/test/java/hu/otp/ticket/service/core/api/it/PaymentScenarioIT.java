@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -294,8 +295,10 @@ class PaymentScenarioIT extends IntegrationTestSupport {
                             + "VALUES (?, ?, ?, NOW(), NOW() + INTERVAL ? SECOND)", cardId, userId, transactionId, ttlSeconds);
     }
 
+    // NOTE: longValueExact fails on a fractional balance, which the CHECK gate of ADR-0012 forbids
     private long balance(String cardId) {
-        return jdbcTemplate.queryForObject("SELECT AMOUNT FROM BANK_CARD WHERE CARD_ID = ?", Long.class, cardId);
+        return jdbcTemplate.queryForObject("SELECT AMOUNT FROM BANK_CARD WHERE CARD_ID = ?", BigDecimal.class, cardId)
+                           .longValueExact();
     }
 
     private int lockCount(String transactionId) {

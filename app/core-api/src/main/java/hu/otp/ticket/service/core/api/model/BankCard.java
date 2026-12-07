@@ -1,5 +1,6 @@
 package hu.otp.ticket.service.core.api.model;
 
+import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 
 import hu.otp.ticket.service.model.Currency;
@@ -34,7 +35,7 @@ public class BankCard extends DatabaseEntry {
     private Short cvc;
 
     @Column(name = "AMOUNT", nullable = false)
-    private Long amount;
+    private BigDecimal amount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "CURRENCY", nullable = false)

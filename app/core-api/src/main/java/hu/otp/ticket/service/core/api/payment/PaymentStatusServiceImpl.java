@@ -1,6 +1,7 @@
 package hu.otp.ticket.service.core.api.payment;
 
 import static hu.otp.ticket.service.core.api.CoreApiApplication.APP_NAME;
+import static hu.otp.ticket.service.util.MoneyRules.normalize;
 
 import java.util.Optional;
 
@@ -111,15 +112,19 @@ public class PaymentStatusServiceImpl implements PaymentStatusService {
         }
         return switch (payment.getStatus()) {
             case PAID -> {
-                log.info("Payment {} refunded: {} {} to card {}", transactionId, payment.getAmount(),
-                         payment.getCurrency(), payment.getCardId());
-                saveJournal("Payment refunded: [" + transactionId + "], amount: " + payment.getAmount() + " "
-                            + payment.getCurrency() + ", card: " + payment.getCardId());
+                journalRefund(transactionId, payment);
                 yield refunded(payment);
             }
             case REFUNDED -> refunded(payment);
             default -> throw new PaymentStatusConflictException(toDTO(payment));
         };
+    }
+
+    private void journalRefund(String transactionId, Payment payment) {
+        String amount = normalize(payment.getAmount()).toPlainString();
+        log.info("Payment {} refunded: {} {} to card {}", transactionId, amount, payment.getCurrency(), payment.getCardId());
+        saveJournal("Payment refunded: [" + transactionId + "], amount: " + amount + " "
+                    + payment.getCurrency() + ", card: " + payment.getCardId());
     }
 
     private Payment refundIfPaid(String transactionId) {

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -102,7 +103,7 @@ class CorePersistenceIT extends IntegrationTestSupport {
 
         BankCard card = bankCardRepository.findByCardId(CARD_ID).orElseThrow();
 
-        assertEquals(1000L, card.getAmount());
+        assertEquals(0, new BigDecimal("1000").compareTo(card.getAmount()));
         assertEquals(Currency.HUF, card.getCurrency());
         assertEquals(expectedValidTo, card.getValidTo().withZoneSameInstant(BUDAPEST_ZONE_ID).toLocalDate());
     }
@@ -115,7 +116,7 @@ class CorePersistenceIT extends IntegrationTestSupport {
 
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "select AMOUNT, CURRENCY, CARD_ID from PAYMENT where PAYMENT_TRANSACTION_ID = ?", "it-payment-0001");
-        assertEquals(500, ((Number) row.get("AMOUNT")).intValue());
+        assertEquals(0, new BigDecimal("500").compareTo((BigDecimal) row.get("AMOUNT")));
         assertEquals("HUF", row.get("CURRENCY"));
         assertEquals(CARD_ID, row.get("CARD_ID"));
     }
@@ -136,7 +137,7 @@ class CorePersistenceIT extends IntegrationTestSupport {
         return Payment.builder()
                       .userId(USER_ID)
                       .cardId(CARD_ID)
-                      .amount(500L)
+                      .amount(new BigDecimal("500"))
                       .currency(Currency.HUF)
                       .paymentTransactionId(transactionId)
                       .transactionTime(PAID_AT)

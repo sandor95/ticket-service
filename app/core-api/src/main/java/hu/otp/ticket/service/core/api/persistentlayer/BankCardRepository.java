@@ -1,5 +1,6 @@
 package hu.otp.ticket.service.core.api.persistentlayer;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import hu.otp.ticket.service.core.api.model.BankCard;
@@ -17,9 +18,9 @@ public interface BankCardRepository extends JpaRepository<BankCard, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "UPDATE BANK_CARD SET AMOUNT = AMOUNT - :amount WHERE CARD_ID = :cardId AND AMOUNT >= :amount",
            nativeQuery = true)
-    int debit(@Param("cardId") String cardId, @Param("amount") long amount);
+    int debit(@Param("cardId") String cardId, @Param("amount") BigDecimal amount);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "UPDATE BANK_CARD SET AMOUNT = AMOUNT + :amount WHERE CARD_ID = :cardId", nativeQuery = true)
-    int credit(@Param("cardId") String cardId, @Param("amount") long amount);
+    int credit(@Param("cardId") String cardId, @Param("amount") BigDecimal amount);
 }

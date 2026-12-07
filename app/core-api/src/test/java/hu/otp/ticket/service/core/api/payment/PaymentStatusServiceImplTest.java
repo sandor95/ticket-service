@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import hu.otp.ticket.service.core.api.model.Payment;
@@ -201,10 +202,24 @@ class PaymentStatusServiceImplTest {
         // then
         assertEquals(new PaymentStatusDTO(PaymentStatus.REFUNDED, null, TRANSACTION_ID), status);
         InOrder inOrder = inOrder(bankCardRepository, paymentRepository, transactionManager);
-        inOrder.verify(bankCardRepository).credit(CARD_ID, 1500L);
+        inOrder.verify(bankCardRepository).credit(eq(CARD_ID), argThat(amount -> amount.compareTo(new BigDecimal("1500")) == 0));
         inOrder.verify(paymentRepository).markRefunded(TRANSACTION_ID);
         inOrder.verify(transactionManager).commit(any());
         verifyJournal("Payment refunded: [" + TRANSACTION_ID + "], amount: 1500 HUF, card: " + CARD_ID);
+    }
+
+    @Test
+    void shouldJournalFractionalRefundWithoutTrailingZerosWhenPaymentIsPaid() throws PaymentStatusConflictException {
+        // given
+        Payment paid = payment(PaymentStatus.PAID, null, new BigDecimal("999.5000"));
+        when(paymentRepository.findForUpdate(TRANSACTION_ID)).thenReturn(Optional.of(paid));
+
+        // when
+        service.refund(TRANSACTION_ID);
+
+        // then
+        verify(bankCardRepository).credit(eq(CARD_ID), argThat(amount -> amount.compareTo(new BigDecimal("999.5")) == 0));
+        verifyJournal("Payment refunded: [" + TRANSACTION_ID + "], amount: 999.5 HUF, card: " + CARD_ID);
     }
 
     @Test
@@ -258,10 +273,14 @@ class PaymentStatusServiceImplTest {
     }
 
     private static Payment payment(PaymentStatus status, Integer errorCode) {
+        return payment(status, errorCode, new BigDecimal("1500.0000"));
+    }
+
+    private static Payment payment(PaymentStatus status, Integer errorCode, BigDecimal amount) {
         return Payment.builder()
                       .paymentTransactionId(TRANSACTION_ID)
                       .cardId(CARD_ID)
-                      .amount(1500L)
+                      .amount(amount)
                       .currency(Currency.HUF)
                       .status(status)
                       .errorCode(errorCode)

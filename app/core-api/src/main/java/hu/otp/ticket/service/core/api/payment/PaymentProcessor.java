@@ -16,6 +16,7 @@ import hu.otp.ticket.service.core.api.payment.model.PaymentRequestDTO;
 import hu.otp.ticket.service.core.api.persistentlayer.BankCardRepository;
 import hu.otp.ticket.service.core.api.persistentlayer.PaymentRepository;
 import hu.otp.ticket.service.core.api.persistentlayer.UserGateway;
+import hu.otp.ticket.service.util.MoneyRules;
 import hu.otp.ticket.service.util.Util;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -69,7 +70,7 @@ public class PaymentProcessor {
 
     private Optional<PaymentError> check(PaymentRequestDTO request) {
         // NOTE: the controller rejects it too; without this guard a non-positive amount would credit the card on debit
-        if (request.amount() == null || request.amount() < 1) {
+        if (!MoneyRules.isValidAmount(request.amount(), request.currency())) {
             return Optional.of(INVALID_PARAMETERS);
         }
         Optional<BankCard> card = userGateway.getUserWithBankCardByCardId(request.userId(), request.cardId())

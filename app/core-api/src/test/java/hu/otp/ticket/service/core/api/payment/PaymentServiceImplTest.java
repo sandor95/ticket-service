@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import hu.otp.ticket.service.core.api.model.Payment;
@@ -37,7 +38,7 @@ class PaymentServiceImplTest {
     static final PaymentRequestDTO REQUEST = PaymentRequestDTO.builder()
                                                               .userId(USER_ID)
                                                               .cardId(CARD_ID)
-                                                              .amount(500L)
+                                                              .amount(new BigDecimal("500"))
                                                               .currency(Currency.HUF)
                                                               .paymentTransactionId(TRANSACTION_ID)
                                                               .build();

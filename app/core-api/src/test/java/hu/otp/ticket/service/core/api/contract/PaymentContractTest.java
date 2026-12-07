@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 
 import hu.otp.ticket.service.core.api.exception.TokenError;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
@@ -59,7 +61,7 @@ class PaymentContractTest {
     private static final PaymentRequestDTO PAYMENT_REQUEST = PaymentRequestDTO.builder()
                                                                               .userId(1000L)
                                                                               .cardId("C0001")
-                                                                              .amount(1000L)
+                                                                              .amount(new BigDecimal("1000"))
                                                                               .currency(Currency.HUF)
                                                                               .paymentTransactionId("tx-0001")
                                                                               .build();
@@ -215,7 +217,8 @@ class PaymentContractTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\"amount\": 0", "\"amount\": -5", "\"amount\": null", "\"currency\": null",
+    @ValueSource(strings = {"\"amount\": 0", "\"amount\": -5", "\"amount\": null", "\"amount\": 0.001",
+                            "\"amount\": 10000000000000", "\"currency\": null",
                             "\"cardId\": \" \"", "\"paymentTransactionId\": \"\""})
     void shouldReturnBadRequestWhenParameterIsInvalid(String invalidField) throws Exception {
         String field = invalidField.substring(0, invalidField.indexOf(':'));
@@ -226,6 +229,20 @@ class PaymentContractTest {
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatus());
         assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains("\"errorCode\":10104"));
         verifyNoInteractions(tokenValidator, paymentConverter, paymentService);
+    }
+
+    @Test
+    void shouldPassFractionalAmountUnchangedWhenItFitsTheCurrencyScale() throws Exception {
+        String request = ContractJson.read("pay-request.json").replace("\"amount\": 1000,", "\"amount\": 1000.50,");
+        when(paymentService.pay(any(PaymentRequestDTO.class))).thenReturn(Payment.builder().build());
+        when(paymentConverter.convertToDTO(any(Payment.class))).thenReturn(PaymentResponseDTO.builder().success(true).build());
+
+        MockHttpServletResponse response = performPay(request);
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ArgumentCaptor<PaymentRequestDTO> sent = ArgumentCaptor.forClass(PaymentRequestDTO.class);
+        verify(paymentService).pay(sent.capture());
+        assertEquals(0, new BigDecimal("1000.5").compareTo(sent.getValue().amount()));
     }
 
     @Test

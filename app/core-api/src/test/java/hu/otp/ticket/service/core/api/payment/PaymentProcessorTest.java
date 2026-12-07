@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.*;
 
+import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.HashSet;
 import java.util.Optional;
@@ -24,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatcher;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -37,7 +39,7 @@ class PaymentProcessorTest {
 
     static final Long USER_ID = 2000L;
 
-    static final long AMOUNT = 700L;
+    static final BigDecimal AMOUNT = new BigDecimal("700");
 
     static final PaymentRequestDTO REQUEST = PaymentRequestDTO.builder()
                                                               .userId(USER_ID)
@@ -67,7 +69,7 @@ class PaymentProcessorTest {
                 .thenReturn(Optional.empty(), Optional.of(stored));
         when(userGateway.getUserWithBankCardByCardId(USER_ID, CARD_ID))
                 .thenReturn(Optional.of(user(card(CARD_ID, ZonedDateTime.now().plusYears(1), Currency.HUF))));
-        when(bankCardRepository.debit(CARD_ID, AMOUNT)).thenReturn(1);
+        when(bankCardRepository.debit(eq(CARD_ID), argThat(amountOf(AMOUNT)))).thenReturn(1);
 
         // when
         Payment result = processor.process(REQUEST);
@@ -83,7 +85,7 @@ class PaymentProcessorTest {
         stubStoredAfterInsert();
         when(userGateway.getUserWithBankCardByCardId(USER_ID, CARD_ID))
                 .thenReturn(Optional.of(user(card(CARD_ID, ZonedDateTime.now(), Currency.HUF))));
-        when(bankCardRepository.debit(CARD_ID, AMOUNT)).thenReturn(0);
+        when(bankCardRepository.debit(eq(CARD_ID), argThat(amountOf(AMOUNT)))).thenReturn(0);
 
         // when
         processor.process(REQUEST);
@@ -153,8 +155,8 @@ class PaymentProcessorTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(longs = {0L, -700L})
-    void shouldStoreRejectionWithoutDebitWhenAmountIsNotPositive(Long amount) {
+    @ValueSource(strings = {"0", "-700", "0.001", "10000000000000"})
+    void shouldStoreRejectionWithoutDebitWhenAmountIsInvalid(BigDecimal amount) {
         // given
         stubStoredAfterInsert();
         PaymentRequestDTO request = PaymentRequestDTO.builder()
@@ -175,6 +177,26 @@ class PaymentProcessorTest {
         assertEquals(10104, inserted.getValue().getErrorCode());
         assertEquals(amount, inserted.getValue().getAmount());
         verifyNoInteractions(userGateway, bankCardRepository);
+    }
+
+    @Test
+    void shouldDebitFractionalAmountExactlyWhenItFitsTheCurrencyScale() {
+        // given
+        stubStoredAfterInsert();
+        BigDecimal amount = new BigDecimal("999.50");
+        when(userGateway.getUserWithBankCardByCardId(USER_ID, CARD_ID))
+                .thenReturn(Optional.of(user(card(CARD_ID, ZonedDateTime.now().plusYears(1), Currency.HUF))));
+        when(bankCardRepository.debit(eq(CARD_ID), argThat(amountOf(new BigDecimal("999.5"))))).thenReturn(1);
+
+        // when
+        processor.process(PaymentRequestDTO.builder().userId(USER_ID).cardId(CARD_ID).amount(amount)
+                                           .currency(Currency.HUF).paymentTransactionId(TRANSACTION_ID).build());
+
+        // then
+        ArgumentCaptor<Payment> inserted = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).insert(inserted.capture());
+        assertEquals(PaymentStatus.PAID, inserted.getValue().getStatus());
+        assertEquals(0, amount.compareTo(inserted.getValue().getAmount()));
     }
 
     @Test
@@ -205,13 +227,17 @@ class PaymentProcessorTest {
         assertEquals(errorCode, payment.getErrorCode());
     }
 
+    private static ArgumentMatcher<BigDecimal> amountOf(BigDecimal expected) {
+        return actual -> actual != null && actual.compareTo(expected) == 0;
+    }
+
     private void stubStoredAfterInsert() {
         when(paymentRepository.findByPaymentTransactionId(TRANSACTION_ID))
                 .thenReturn(Optional.empty(), Optional.of(Payment.builder().build()));
     }
 
     private static BankCard card(String cardId, ZonedDateTime validTo, Currency currency) {
-        return BankCard.builder().cardId(cardId).validTo(validTo).currency(currency).amount(10_000L).build();
+        return BankCard.builder().cardId(cardId).validTo(validTo).currency(currency).amount(new BigDecimal("10000")).build();
     }
 
     private static User user(BankCard card) {

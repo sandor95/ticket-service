@@ -18,6 +18,7 @@ import hu.otp.ticket.service.core.api.tokenvalidation.validator.UserTokenValidat
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
+import hu.otp.ticket.service.util.MoneyRules;
 import hu.otp.ticket.service.util.Util;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -135,7 +136,7 @@ public class PaymentController {
     private boolean hasInvalidParameter(PaymentRequestDTO requestDTO) {
         return requestDTO.userId() == null
                || isBlank(requestDTO.cardId())
-               || requestDTO.amount() == null || requestDTO.amount() < 1
+               || !MoneyRules.isValidAmount(requestDTO.amount(), requestDTO.currency())
                || requestDTO.currency() == null
                || isBlank(requestDTO.paymentTransactionId());
     }

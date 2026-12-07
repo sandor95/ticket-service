@@ -19,35 +19,26 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-// NOTE: T-29 spikes d and e on the target MySQL and Connector/J versions: the planned expand migration on a V2 schema,
-// and how a service of the previous version reads the DECIMAL column into its Long or Integer field
-class DecimalAmountSpikeIT extends IntegrationTestSupport {
+// NOTE: T-29 (ADR-0012): the V3 expand migration on a V2 schema with integer rows, and how a service of the previous
+// version reads the DECIMAL column into its Long or Integer field
+class PaymentMigrationIT extends IntegrationTestSupport {
 
-    private static final String DATABASE = "CORE_DECIMAL_SPIKE_IT";
-
-    private static final String WHOLE_CHECK = " CHECK (AMOUNT = TRUNCATE(AMOUNT, 0) AND AMOUNT <= 2147483647)";
-
-    private static final List<String> EXPAND = List.of(
-            "SET SESSION lock_wait_timeout = 30",
-            "ALTER TABLE BANK_CARD MODIFY AMOUNT DECIMAL(19,4) NOT NULL COMMENT 'Actual amount', "
-            + "ADD CONSTRAINT CK_BANK_CARD_AMOUNT_WHOLE" + WHOLE_CHECK,
-            "ALTER TABLE PAYMENT MODIFY AMOUNT DECIMAL(19,4) NULL COMMENT 'Amount of the payment', "
-            + "ADD CONSTRAINT CK_PAYMENT_AMOUNT_WHOLE" + WHOLE_CHECK);
+    private static final String DATABASE = "CORE_MIGRATION_IT";
 
     private static JdbcTemplate jdbc;
 
     @BeforeAll
-    static void migrateToV2AndExpand() throws SQLException {
+    static void migrateFromV2WithIntegerRows() throws SQLException {
         createDatabase();
         DriverManagerDataSource dataSource = new DriverManagerDataSource(url(DATABASE), "root", rootPassword());
-        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").target("2").load().migrate();
+        migrate(dataSource, "2");
         jdbc = new JdbcTemplate(dataSource);
-        jdbc.update("INSERT INTO USER (ID, NAME, EMAIL) VALUES (1, 'Spike User', 'spike@example.test')");
+        jdbc.update("INSERT INTO USER (ID, NAME, EMAIL) VALUES (1, 'Migration User', 'migration@example.test')");
         jdbc.update("INSERT INTO BANK_CARD (USER_ID, CARD_ID, CARD_NUMBER, CVC, NAME, VALID_TO, AMOUNT, CURRENCY) "
-                    + "VALUES (1, 'C1', '5299706965433676', 123, 'Spike User', '2099-12-01', 2147483647, 'HUF')");
+                    + "VALUES (1, 'C1', '5299706965433676', 123, 'Migration User', '2099-12-01', 2147483647, 'HUF')");
         jdbc.update("INSERT INTO PAYMENT (USER_ID, CARD_ID, AMOUNT, CURRENCY, PAYMENT_TRANSACTION_ID, TRANSACTION_TIME) "
                     + "VALUES (1, 'C1', 1000, 'HUF', 'tx-paid', NOW()), (1, 'C1', NULL, 'HUF', 'tx-voided', NOW())");
-        EXPAND.forEach(jdbc::execute);
+        migrate(dataSource, "latest");
     }
 
     @Test
@@ -86,6 +77,10 @@ class DecimalAmountSpikeIT extends IntegrationTestSupport {
         jdbc.execute("CREATE TABLE FRACTION_PROBE (TRANSACTION_ID VARCHAR(20), AMOUNT DECIMAL(19,4))");
         jdbc.update("INSERT INTO FRACTION_PROBE VALUES ('tx-fraction', 1000.5)");
         assertEquals(List.of(1000L, 1000, 1000L, 1000), legacyReads("tx-fraction", "FRACTION_PROBE"));
+    }
+
+    private static void migrate(DriverManagerDataSource dataSource, String target) {
+        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").target(target).load().migrate();
     }
 
     private static List<Object> legacyReads(String transactionId) {
