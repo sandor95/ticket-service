@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -99,7 +100,7 @@ class PartnerClientContractTest {
                                       .filter(seat -> "S3".equals(seat.getId()))
                                       .findFirst()
                                       .orElseThrow();
-        assertEquals(4590, reservedSeat.getPrice());
+        assertEquals(new BigDecimal("4590"), reservedSeat.getPrice());
         assertEquals("HUF", reservedSeat.getCurrency());
         assertTrue(reservedSeat.getReserved());
         partner.verify(getRequestedFor(urlPathEqualTo("/getEvent/123")));
@@ -165,6 +166,21 @@ class PartnerClientContractTest {
         assertTrue(hold.getResponseBodyAsString().contains("90010"));
         assertEquals(409, cancel.getStatusCode().value());
         assertTrue(cancel.getResponseBodyAsString().contains("90011"));
+    }
+
+    @Test
+    void shouldReadFractionalSeatPriceExactly() throws IOException {
+        String body = Files.readString(PROVIDER_CONTRACTS.resolve("get-event-details.json"), StandardCharsets.UTF_8)
+                           .replace("{ \"id\": \"S3\", \"price\": 4590,", "{ \"id\": \"S3\", \"price\": 1999.5,");
+        partner.stubFor(get("/getEvent/123").willReturn(aResponse().withStatus(200)
+                                                                   .withHeader("Content-Type", "application/json")
+                                                                   .withBody(body)));
+
+        EventDetailsDataDTO details = client.getEvent(123L);
+
+        assertEquals(new BigDecimal("1999.5"), details.getData().getSeats().stream()
+                                                      .filter(seat -> "S3".equals(seat.getId()))
+                                                      .findFirst().orElseThrow().getPrice());
     }
 
     private static com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder json(int status, String contractFile)

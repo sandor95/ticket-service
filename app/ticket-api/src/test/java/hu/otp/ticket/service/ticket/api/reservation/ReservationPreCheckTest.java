@@ -3,6 +3,7 @@ package hu.otp.ticket.service.ticket.api.reservation;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,8 @@ import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationExcepti
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -54,7 +57,7 @@ class ReservationPreCheckTest {
         assertEquals("Concert", dto.getEventName());
         assertEquals(START, dto.getStartTime().toInstant());
         assertEquals(START.plusSeconds(7200), dto.getEndTime().toInstant());
-        assertEquals(2000L, dto.getAmount());
+        assertEquals(new BigDecimal("2000"), dto.getAmount());
         assertEquals("HUF", dto.getCurrency());
     }
 
@@ -135,6 +138,35 @@ class ReservationPreCheckTest {
     }
 
     @Test
+    void shouldPassFractionalSeatPriceUnchanged() throws ReservationException {
+        // given
+        SeatDTO seat = seat(SEAT_CODE, false);
+        seat.setPrice(new BigDecimal("1999.50"));
+        stubEvent(event(START, null), seat);
+        ReservationDTO dto = request();
+
+        // when
+        reservationService.checkSeatAvailable(dto);
+
+        // then
+        assertEquals(new BigDecimal("1999.50"), dto.getAmount());
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {"null,HUF", "0,HUF", "-1,HUF", "0.001,HUF", "10000000000000,HUF", "1000,EUR",
+                                             "1000,null"})
+    void shouldAnswerPartnerNotAvailableWhenTheSeatPriceIsUnusable(BigDecimal price, String currency) {
+        // given
+        SeatDTO seat = seat(SEAT_CODE, false);
+        seat.setPrice(price);
+        seat.setCurrency(currency);
+        stubEvent(event(START, null), seat);
+
+        // when, then
+        assertRejected(ReservationError.PARTNER_NOT_AVAILABLE);
+    }
+
+    @Test
     void shouldAnswerThePartnerErrorWithoutTransactionId() {
         // given
         when(partnerGateway.getAllEvents()).thenThrow(new PartnerRejectedException(ReservationError.PARTNER_NOT_AVAILABLE));
@@ -171,7 +203,7 @@ class ReservationPreCheckTest {
         SeatDTO seat = new SeatDTO();
         seat.setId(code);
         seat.setReserved(reserved);
-        seat.setPrice(2000);
+        seat.setPrice(new BigDecimal("2000"));
         seat.setCurrency("HUF");
         return seat;
     }

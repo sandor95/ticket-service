@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -253,7 +254,7 @@ class ReservationTransitionIT extends IntegrationTestSupport {
                           .seatCode(seatCode)
                           .userId(1000L)
                           .cardId("C0001")
-                          .amount(1500L)
+                          .amount(new BigDecimal("1500"))
                           .currency("HUF")
                           .build();
     }

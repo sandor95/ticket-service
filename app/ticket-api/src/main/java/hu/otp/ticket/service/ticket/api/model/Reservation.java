@@ -1,5 +1,6 @@
 package hu.otp.ticket.service.ticket.api.model;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import hu.otp.ticket.service.model.DatabaseEntry;
@@ -36,7 +37,7 @@ public class Reservation extends DatabaseEntry {
     private String cardId;
 
     @Column(name = "AMOUNT")
-    private Long amount;
+    private BigDecimal amount;
 
     @Column(name = "CURRENCY")
     private String currency;

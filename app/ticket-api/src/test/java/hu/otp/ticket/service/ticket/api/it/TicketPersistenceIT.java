@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -48,7 +49,8 @@ class TicketPersistenceIT extends IntegrationTestSupport {
         entityManager.clear();
 
         Reservation reloaded = reservationRepository.findById(reservationId).orElseThrow();
-        assertEquals(List.of(EVENT_ID, "S2", USER_ID, "C0001", 1500L, "HUF", "Concert", "it-reservation-0001", 77L),
+        assertEquals(List.of(EVENT_ID, "S2", USER_ID, "C0001", new BigDecimal("1500.0000"), "HUF", "Concert",
+                             "it-reservation-0001", 77L),
                      List.of(reloaded.getEventId(), reloaded.getSeatCode(), reloaded.getUserId(), reloaded.getCardId(),
                              reloaded.getAmount(), reloaded.getCurrency(), reloaded.getEventName(),
                              reloaded.getTransactionId(), reloaded.getPartnerReservationId()));
@@ -67,7 +69,7 @@ class TicketPersistenceIT extends IntegrationTestSupport {
                           .seatCode("S2")
                           .userId(USER_ID)
                           .cardId("C0001")
-                          .amount(1500L)
+                          .amount(new BigDecimal("1500"))
                           .currency("HUF")
                           .eventName("Concert")
                           .eventStart(EVENT_START)

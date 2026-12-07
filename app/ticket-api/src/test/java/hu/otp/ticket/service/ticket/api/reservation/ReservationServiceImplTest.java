@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -114,7 +115,7 @@ class ReservationServiceImplTest {
         // then
         verify(transitions).accept(pending.capture());
         Reservation row = pending.getValue();
-        assertEquals(List.of(7L, "S1", 2000L, "C0002", 2000L, "HUF", "Concert", TX),
+        assertEquals(List.of(7L, "S1", 2000L, "C0002", new BigDecimal("2000"), "HUF", "Concert", TX),
                      List.of(row.getEventId(), row.getSeatCode(), row.getUserId(), row.getCardId(),
                                        row.getAmount(), row.getCurrency(), row.getEventName(), row.getTransactionId()));
         assertEquals(START.toInstant(), row.getEventStart());
@@ -275,7 +276,7 @@ class ReservationServiceImplTest {
                              .seatCode("S1")
                              .userId(2000L)
                              .cardId("C0002")
-                             .amount(2000L)
+                             .amount(new BigDecimal("2000"))
                              .currency("HUF")
                              .eventName("Concert")
                              .startTime(START)

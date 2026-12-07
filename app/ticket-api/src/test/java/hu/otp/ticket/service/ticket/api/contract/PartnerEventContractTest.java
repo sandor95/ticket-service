@@ -1,14 +1,18 @@
 package hu.otp.ticket.service.ticket.api.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import hu.otp.ticket.service.partner.client.model.EventDTO;
 import hu.otp.ticket.service.partner.client.model.EventDataDTO;
@@ -87,7 +91,10 @@ class PartnerEventContractTest {
                                                   .andReturn().getResponse();
 
         assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        String body = response.getContentAsString(StandardCharsets.UTF_8);
+        ContractJson.assertMatches(expectedBody, body);
+        assertTrue(Pattern.compile("\"price\":1000[,}]").matcher(body).find(), body);
+        assertFalse(body.contains("1000.0") || body.contains("E+"), body);
         verify(commonService).validateToken(USER_ID, USER_TOKEN);
         verify(eventQueryService).getEvent(EVENT_ID);
     }
@@ -209,7 +216,7 @@ class PartnerEventContractTest {
     private static SeatDTO seat(String seatCode, boolean reserved) {
         SeatDTO seat = new SeatDTO();
         seat.setId(seatCode);
-        seat.setPrice(1000);
+        seat.setPrice(new BigDecimal("1000"));
         seat.setCurrency("HUF");
         seat.setReserved(reserved);
         return seat;

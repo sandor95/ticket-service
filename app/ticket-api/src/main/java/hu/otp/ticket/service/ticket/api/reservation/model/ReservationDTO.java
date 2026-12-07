@@ -1,7 +1,9 @@
 package hu.otp.ticket.service.ticket.api.reservation.model;
 
+import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 
+import hu.otp.ticket.service.util.MoneyRules;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
@@ -27,7 +29,14 @@ public class ReservationDTO {
 
     private String seatCode;
 
-    private Long amount;
+    @ToString.Exclude
+    private BigDecimal amount;
+
+    // NOTE: the journal text embeds this string; a database-scale amount is written without trailing zeros
+    @ToString.Include(name = "amount")
+    private BigDecimal normalizedAmount() {
+        return MoneyRules.normalize(amount);
+    }
 
     private String currency;
 

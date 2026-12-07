@@ -8,6 +8,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Objects;
 
+import hu.otp.ticket.service.model.Currency;
 import hu.otp.ticket.service.partner.client.model.EventDTO;
 import hu.otp.ticket.service.partner.client.model.EventDetailsDTO;
 import hu.otp.ticket.service.partner.client.model.SeatDTO;
@@ -22,9 +23,11 @@ import hu.otp.ticket.service.ticket.api.reservation.model.RemoteOutcome;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
 import hu.otp.ticket.service.ticket.api.reservation.remote.PaymentGateway;
 import hu.otp.ticket.service.ticket.api.reservation.remote.SeatGateway;
+import hu.otp.ticket.service.util.MoneyRules;
 import hu.otp.ticket.service.util.Util;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.EnumUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -76,8 +79,18 @@ public class ReservationServiceImpl implements ReservationService {
                             .filter(seatDTO -> StringUtils.equalsIgnoreCase(seatDTO.getId(), dto.getSeatCode()))
                             .findFirst()
                             .orElseThrow(() -> new ReservationException(SEAT_NOT_EXISTS, null));
-        dto.setAmount(seat.getPrice().longValue());
+        checkSeatPrice(seat);
+        dto.setAmount(seat.getPrice());
         dto.setCurrency(seat.getCurrency());
+    }
+
+    // NOTE: ADR-0012. An unusable partner price is a partner failure, answered before the lock and the hold
+    private static void checkSeatPrice(SeatDTO seat) throws ReservationException {
+        Currency currency = EnumUtils.getEnum(Currency.class, seat.getCurrency());
+        if (!MoneyRules.isValidAmount(seat.getPrice(), currency)) {
+            log.warn("Unusable partner price {} {} for seat {}", seat.getPrice(), seat.getCurrency(), seat.getId());
+            throw new ReservationException(PARTNER_NOT_AVAILABLE, null);
+        }
     }
 
     private void checkEvent(ReservationDTO dto) throws ReservationException {

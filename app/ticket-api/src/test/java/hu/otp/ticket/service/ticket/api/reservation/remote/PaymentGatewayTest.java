@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -44,7 +45,7 @@ class PaymentGatewayTest {
                                                        .transactionId(TX)
                                                        .userId(2000L)
                                                        .cardId("C0002")
-                                                       .amount(2500L)
+                                                       .amount(new BigDecimal("2500"))
                                                        .currency("HUF")
                                                        .build();
 
@@ -61,7 +62,7 @@ class PaymentGatewayTest {
         assertEquals(RemoteOutcome.success(true), outcome);
         verify(coreApiClient).pay(request.capture(), any());
         PaymentRequestDTO sent = request.getValue();
-        assertEquals(List.of(2500L, "HUF", "C0002", 2000L, TX),
+        assertEquals(List.of(new BigDecimal("2500"), "HUF", "C0002", 2000L, TX),
                      List.of(sent.getAmount(), sent.getCurrency(), sent.getCardId(), sent.getUserId(),
                              sent.getPaymentTransactionId()));
     }

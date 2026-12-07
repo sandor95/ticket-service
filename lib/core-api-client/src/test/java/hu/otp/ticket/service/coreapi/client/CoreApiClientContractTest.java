@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -87,6 +88,19 @@ class CoreApiClientContractTest {
         core.verify(postRequestedFor(urlPathEqualTo("/pay"))
                         .withHeader(USER_TOKEN_HEADER, equalTo(USER_TOKEN))
                         .withRequestBody(equalToJson(contract("pay-request.json"))));
+    }
+
+    @Test
+    void shouldSendFractionalAmountExactlyWhenCoreApprovesThePayment() throws IOException {
+        core.stubFor(post("/pay").willReturn(json(200, "pay-success.json")));
+        PaymentRequestDTO request = paymentRequest();
+        request.setAmount(new BigDecimal("1999.50"));
+
+        client.pay(request, USER_TOKEN);
+
+        core.verify(postRequestedFor(urlPathEqualTo("/pay"))
+                        .withRequestBody(equalToJson(contract("pay-request.json").replace("\"amount\": 1000,",
+                                                                                          "\"amount\": 1999.5,"))));
     }
 
     @Test
@@ -167,7 +181,7 @@ class CoreApiClientContractTest {
         PaymentRequestDTO request = new PaymentRequestDTO();
         request.setUserId(USER_ID);
         request.setCardId("C0001");
-        request.setAmount(1000L);
+        request.setAmount(new BigDecimal("1000"));
         request.setCurrency("HUF");
         request.setPaymentTransactionId("tx-0001");
         return request;
