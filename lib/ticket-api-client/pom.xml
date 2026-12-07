@@ -14,6 +14,13 @@
     <version>1.0-SNAPSHOT</version>
 
     <dependencies>
+        <!-- Trace id: propagation of the current id to the called service -->
+        <dependency>
+            <groupId>hu.otp.ticket.service</groupId>
+            <artifactId>trace</artifactId>
+            <version>1.0-SNAPSHOT</version>
+        </dependency>
+
         <!-- Spring Boot -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -5,6 +5,7 @@ import java.text.DateFormat;
 import java.time.Duration;
 
 import hu.otp.ticket.service.ticket.api.client.ApiClient;
+import hu.otp.trace.TraceIdRequestInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,6 +27,7 @@ public class TicketApiClientConfiguration {
         JsonMapper mapper = ApiClient.createDefaultMapper(dateFormat);
         RestClient restClient = ApiClient.buildRestClientBuilder(mapper)
                                          .requestFactory(requestFactory(connectTimeout, readTimeout))
+                                         .requestInterceptor(new TraceIdRequestInterceptor())
                                          .build();
         return new ApiClient(restClient, mapper, dateFormat).setBasePath(coreApiUrl);
     }

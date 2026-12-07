@@ -24,10 +24,12 @@ import java.util.List;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import hu.otp.ticket.service.ticket.api.client.ApiClient;
 import hu.otp.ticket.service.ticket.api.client.model.EventDTO;
 import hu.otp.ticket.service.ticket.api.client.model.EventDetailsDTO;
 import hu.otp.ticket.service.ticket.api.client.model.ReservationResponseDTO;
+import hu.otp.trace.TraceIds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -124,6 +126,26 @@ class TicketApiClientContractTest {
 
         assertEquals(401, exception.getStatusCode().value());
         assertTrue(exception.getResponseBodyAsString().contains("10051"));
+    }
+
+    @Test
+    void shouldSendCurrentTraceIdOnce() throws IOException {
+        ticket.stubFor(get(urlPathEqualTo("/partner/event/all")).willReturn(json("get-all-events.json")));
+        try (TraceIds.Scope scope = TraceIds.open("client-trace-id")) {
+            client.getAllEvents(USER_ID, USER_TOKEN);
+        }
+
+        LoggedRequest sent = ticket.findAll(getRequestedFor(urlPathEqualTo("/partner/event/all"))).getFirst();
+        assertEquals(List.of("client-trace-id"), sent.header(TraceIds.HEADER).values());
+    }
+
+    @Test
+    void shouldSendNoTraceIdWithoutCurrentId() throws IOException {
+        ticket.stubFor(get(urlPathEqualTo("/partner/event/all")).willReturn(json("get-all-events.json")));
+
+        client.getAllEvents(USER_ID, USER_TOKEN);
+
+        ticket.verify(getRequestedFor(urlPathEqualTo("/partner/event/all")).withoutHeader(TraceIds.HEADER));
     }
 
     private static ResponseDefinitionBuilder json(String contractFile) throws IOException {

@@ -20,13 +20,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import hu.otp.ticket.service.partner.client.model.EventDTO;
 import hu.otp.ticket.service.partner.client.model.EventDataDTO;
 import hu.otp.ticket.service.partner.client.model.EventDetailsDataDTO;
 import hu.otp.ticket.service.partner.client.model.SeatDTO;
 import hu.otp.ticket.service.partner.client.model.TicketStatusDTO;
+import hu.otp.trace.TraceIds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -181,6 +184,26 @@ class PartnerClientContractTest {
         assertEquals(new BigDecimal("1999.5"), details.getData().getSeats().stream()
                                                       .filter(seat -> "S3".equals(seat.getId()))
                                                       .findFirst().orElseThrow().getPrice());
+    }
+
+    @Test
+    void shouldSendCurrentTraceIdOnce() throws IOException {
+        partner.stubFor(get("/getEvents").willReturn(json(200, "get-events.json")));
+        try (TraceIds.Scope scope = TraceIds.open("client-trace-id")) {
+            client.getEvents();
+        }
+
+        LoggedRequest sent = partner.findAll(getRequestedFor(urlPathEqualTo("/getEvents"))).getFirst();
+        assertEquals(List.of("client-trace-id"), sent.header(TraceIds.HEADER).values());
+    }
+
+    @Test
+    void shouldSendNoTraceIdWithoutCurrentId() throws IOException {
+        partner.stubFor(get("/getEvents").willReturn(json(200, "get-events.json")));
+
+        client.getEvents();
+
+        partner.verify(getRequestedFor(urlPathEqualTo("/getEvents")).withoutHeader(TraceIds.HEADER));
     }
 
     private static com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder json(int status, String contractFile)

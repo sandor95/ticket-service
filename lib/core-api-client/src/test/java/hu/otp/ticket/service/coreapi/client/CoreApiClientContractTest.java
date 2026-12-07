@@ -19,14 +19,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import hu.otp.ticket.service.core.api.client.ApiClient;
 import hu.otp.ticket.service.core.api.client.model.PaymentRequestDTO;
 import hu.otp.ticket.service.core.api.client.model.PaymentResponseDTO;
 import hu.otp.ticket.service.core.api.client.model.PaymentStatusDTO;
 import hu.otp.ticket.service.core.api.client.model.TokenValidationResultDTO;
+import hu.otp.trace.TraceIds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -185,6 +188,26 @@ class CoreApiClientContractTest {
         request.setCurrency("HUF");
         request.setPaymentTransactionId("tx-0001");
         return request;
+    }
+
+    @Test
+    void shouldSendCurrentTraceIdOnce() throws IOException {
+        core.stubFor(post("/token/validate/1000").willReturn(json(200, "token-valid.json")));
+        try (TraceIds.Scope scope = TraceIds.open("client-trace-id")) {
+            client.validateToken(USER_ID, USER_TOKEN);
+        }
+
+        LoggedRequest sent = core.findAll(postRequestedFor(urlPathEqualTo("/token/validate/1000"))).getFirst();
+        assertEquals(List.of("client-trace-id"), sent.header(TraceIds.HEADER).values());
+    }
+
+    @Test
+    void shouldSendNoTraceIdWithoutCurrentId() throws IOException {
+        core.stubFor(post("/token/validate/1000").willReturn(json(200, "token-valid.json")));
+
+        client.validateToken(USER_ID, USER_TOKEN);
+
+        core.verify(postRequestedFor(urlPathEqualTo("/token/validate/1000")).withoutHeader(TraceIds.HEADER));
     }
 
     private static ResponseDefinitionBuilder json(int status, String contractFile) throws IOException {
