@@ -11,10 +11,12 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
@@ -112,7 +114,10 @@ class MainApiContractTest {
                                                   .andReturn().getResponse();
 
         assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        String body = response.getContentAsString(StandardCharsets.UTF_8);
+        ContractJson.assertMatches(expectedBody, body);
+        assertTrue(Pattern.compile("\"price\":1000[,}]").matcher(body).find(), body);
+        assertFalse(body.contains("1000.0") || body.contains("E+"), body);
         verify(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
         verify(ticketApiClient).getEventDetails(USER_ID, EVENT_ID, USER_TOKEN);
     }
@@ -350,7 +355,7 @@ class MainApiContractTest {
     private static SeatDTO seat(String seatCode, boolean reserved) {
         SeatDTO seat = new SeatDTO();
         seat.setId(seatCode);
-        seat.setPrice(1000);
+        seat.setPrice(new BigDecimal("1000"));
         seat.setCurrency("HUF");
         seat.setReserved(reserved);
         return seat;
