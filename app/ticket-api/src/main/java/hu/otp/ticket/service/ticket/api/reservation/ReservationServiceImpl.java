@@ -58,6 +58,8 @@ public class ReservationServiceImpl implements ReservationService {
 
     private final DatabaseClock clock;
 
+    private final ReservationMapper reservationMapper;
+
     // NOTE: step 1 pre-check; nothing is stored yet, so its answers carry no transaction id. The seat's reserved
     // flag is not checked: the hold decides (plan section 4)
     @Override
@@ -133,7 +135,7 @@ public class ReservationServiceImpl implements ReservationService {
     private Reservation purchase(ReservationDTO dto) throws ReservationException {
         Reservation reservation;
         try {
-            reservation = transitions.accept(pendingReservation(dto));
+            reservation = transitions.accept(reservationMapper.toPendingReservation(dto));
         } catch (DataIntegrityViolationException ex) {
             return repeatedRequestAnswer.answer(dto);
         }
@@ -193,24 +195,5 @@ public class ReservationServiceImpl implements ReservationService {
 
     private static ReservationException failure(ReservationError error, Reservation reservation) {
         return new ReservationException(error, reservation.getTransactionId());
-    }
-
-    private static Reservation pendingReservation(ReservationDTO dto) {
-        return Reservation.builder()
-                          .eventId(dto.getEventId())
-                          .seatCode(dto.getSeatCode())
-                          .userId(dto.getUserId())
-                          .cardId(dto.getCardId())
-                          .amount(dto.getAmount())
-                          .currency(dto.getCurrency())
-                          .eventName(dto.getEventName())
-                          .eventStart(toInstant(dto.getStartTime()))
-                          .eventEnd(toInstant(dto.getEndTime()))
-                          .transactionId(dto.getTransactionId())
-                          .build();
-    }
-
-    private static Instant toInstant(ZonedDateTime time) {
-        return time == null ? null : time.toInstant();
     }
 }

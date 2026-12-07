@@ -31,6 +31,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
@@ -62,6 +63,9 @@ class ReservationServiceImplTest {
 
     @Mock
     private RepeatedRequestAnswer repeatedRequestAnswer;
+
+    @Spy
+    private ReservationMapper reservationMapper = new ReservationMapperImpl();
 
     @InjectMocks
     private ReservationServiceImpl reservationService;

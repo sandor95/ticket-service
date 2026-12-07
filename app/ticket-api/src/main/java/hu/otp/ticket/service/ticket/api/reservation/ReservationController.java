@@ -1,12 +1,9 @@
 package hu.otp.ticket.service.ticket.api.reservation;
 
-import static hu.otp.ticket.service.Const.BUDAPEST_ZONE_ID;
 import static hu.otp.ticket.service.Const.USER_ID_PARAM;
 import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 import static hu.otp.ticket.service.ticket.api.TicketApiApplication.APP_NAME;
 
-import java.time.Instant;
-import java.time.ZonedDateTime;
 import java.util.Map;
 
 import hu.otp.ticket.service.journal.JournalService;
@@ -41,6 +38,8 @@ public class ReservationController {
     private final ReservationService reservationService;
 
     private final JournalService journalService;
+
+    private final ReservationMapper reservationMapper;
 
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Seat reservation was successful", useReturnTypeSchema = true),
@@ -80,25 +79,10 @@ public class ReservationController {
                                                       .build();
         reservationService.checkSeatAvailable(reservationDTO);
         Reservation reservation = reservationService.reserve(reservationDTO);
-        ReservationResponseDTO response = buildReservationResponse(reservation);
+        // NOTE: built from the confirmed row, which may be the earlier purchase of a repeated request (plan section 4 step 3)
+        ReservationResponseDTO response = reservationMapper.toResponse(reservation);
         saveJournal(reservationDTO);
         return response;
-    }
-
-    // NOTE: built from the confirmed row, which may be the earlier purchase of a repeated request (plan section 4 step 3)
-    private ReservationResponseDTO buildReservationResponse(Reservation reservation) {
-        return ReservationResponseDTO.builder()
-                                    .eventName(reservation.getEventName())
-                                    .seatCode(reservation.getSeatCode())
-                                    .transactionId(reservation.getTransactionId())
-                                    .startTime(toZoned(reservation.getEventStart()))
-                                    .endTime(toZoned(reservation.getEventEnd()))
-                                    .success(true)
-                                    .build();
-    }
-
-    private static ZonedDateTime toZoned(Instant time) {
-        return time == null ? null : time.atZone(BUDAPEST_ZONE_ID);
     }
 
     private void saveJournal(ReservationDTO reservationDTO) {

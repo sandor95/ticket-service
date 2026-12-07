@@ -27,6 +27,8 @@ public class ReservationTransitionService {
 
     private final ReservationHistoryRepository historyRepository;
 
+    private final ReservationHistoryMapper historyMapper;
+
     // IMPORTANT: call it without an outer transaction; a UQ_EVENT_SEAT violation marks a joined transaction rollback-only
     public Reservation accept(Reservation reservation) {
         return insert(reservation, PENDING, ReservationReasons.REQUEST_ACCEPTED);
@@ -78,15 +80,7 @@ public class ReservationTransitionService {
     }
 
     private void record(Reservation reservation, ReservationStatus source, ReservationStatus target, String reason) {
-        historyRepository.save(ReservationHistory.builder()
-                                                 .transactionId(reservation.getTransactionId())
-                                                 .eventId(reservation.getEventId())
-                                                 .seatCode(reservation.getSeatCode())
-                                                 .userId(reservation.getUserId())
-                                                 .fromStatus(source)
-                                                 .toStatus(target)
-                                                 .reason(reason)
-                                                 .build());
+        historyRepository.save(historyMapper.toHistory(reservation, source, target, reason));
         log.info("Reservation {} moved from {} to {}: {}", reservation.getTransactionId(), source, target, reason);
     }
 }

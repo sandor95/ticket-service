@@ -24,6 +24,7 @@ import hu.otp.ticket.service.ticket.api.exception.TicketApiExceptionHandler;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationStatus;
 import hu.otp.ticket.service.ticket.api.reservation.ReservationController;
+import hu.otp.ticket.service.ticket.api.reservation.ReservationMapperImpl;
 import hu.otp.ticket.service.ticket.api.reservation.ReservationService;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationException;
@@ -68,7 +69,8 @@ class ReservationContractTest {
     private static final ZonedDateTime NOW = ZonedDateTime.of(LocalDateTime.of(2026, 11, 26, 12, 0), BUDAPEST_ZONE_ID);
 
     @SpringBootConfiguration
-    @Import({ReservationController.class, TicketApiExceptionHandler.class, ReservationExceptionHandler.class})
+    @Import({ReservationController.class, ReservationMapperImpl.class, TicketApiExceptionHandler.class,
+             ReservationExceptionHandler.class})
     static class SliceConfiguration {
     }
 

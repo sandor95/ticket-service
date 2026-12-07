@@ -33,9 +33,12 @@ public class PaymentGateway {
 
     private final CoreApiClient coreApiClient;
 
+    private final PaymentRequestMapper paymentRequestMapper;
+
     public RemoteOutcome<Boolean> pay(Reservation reservation, String token) {
+        PaymentRequestDTO request = paymentRequestMapper.toPaymentRequest(reservation);
         return RemoteCall.classify("Payment of " + reservation.getTransactionId(),
-                                   () -> paid(coreApiClient.pay(paymentRequest(reservation), token)), PAY_REJECTIONS);
+                                   () -> paid(coreApiClient.pay(request, token)), PAY_REJECTIONS);
     }
 
     public RemoteOutcome<Boolean> refund(Reservation reservation) {
@@ -80,15 +83,5 @@ public class PaymentGateway {
     private static RemoteOutcome<Boolean> refunded(PaymentStatusDTO answer) {
         return answer != null && answer.getStatus() == PaymentStatusDTO.StatusEnum.REFUNDED
                 ? RemoteOutcome.success(true) : RemoteOutcome.unknown();
-    }
-
-    private static PaymentRequestDTO paymentRequest(Reservation reservation) {
-        PaymentRequestDTO request = new PaymentRequestDTO();
-        request.setAmount(reservation.getAmount());
-        request.setCurrency(reservation.getCurrency());
-        request.setCardId(reservation.getCardId());
-        request.setUserId(reservation.getUserId());
-        request.setPaymentTransactionId(reservation.getTransactionId());
-        return request;
     }
 }

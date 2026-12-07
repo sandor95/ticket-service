@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,9 @@ class PaymentGatewayTest {
 
     @Mock
     private CoreApiClient coreApiClient;
+
+    @Spy
+    private PaymentRequestMapper paymentRequestMapper = new PaymentRequestMapperImpl();
 
     @InjectMocks
     private PaymentGateway paymentGateway;
