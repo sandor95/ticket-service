@@ -634,6 +634,7 @@
 				{
 					"name": "Pay",
 					"request": {
+						"description": "amount is a JSON number: positive, at most 13 integer digits and the currency's fraction digits (HUF: 2), for example 1000 or 1999.5. Until the gate release of ADR-0012 the database accepts whole amounts only.",
 						"method": "POST",
 						"header": [
 							{

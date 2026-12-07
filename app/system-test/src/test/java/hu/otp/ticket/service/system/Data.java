@@ -1,5 +1,8 @@
 package hu.otp.ticket.service.system;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -81,8 +84,13 @@ final class Data {
         return rows.isEmpty() ? "none" : rows.get(0);
     }
 
-    long balance(String cardId) {
-        return core.queryForObject("SELECT AMOUNT FROM BANK_CARD WHERE CARD_ID = ?", Long.class, cardId);
+    BigDecimal balance(String cardId) {
+        return core.queryForObject("SELECT AMOUNT FROM BANK_CARD WHERE CARD_ID = ?", BigDecimal.class, cardId);
+    }
+
+    void assertBalance(String cardId, long expected) {
+        BigDecimal actual = balance(cardId);
+        assertEquals(0, BigDecimal.valueOf(expected).compareTo(actual), "balance of " + cardId + ": " + actual);
     }
 
     Map<String, Object> seat(long eventId) {

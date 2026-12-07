@@ -40,7 +40,7 @@ class LostAnswerSystemIT extends SystemTestSupport {
         assertEquals(List.of("HELD>CANCELLING|payment voided", "CANCELLING>CANCELLED|seat released"),
                      DATA.history(transactionId).subList(2, 4));
         assertEquals("VOIDED", DATA.payment(transactionId));
-        assertEquals(2000, DATA.balance("C0002"));
+        DATA.assertBalance("C0002", 2000);
         assertNull(DATA.heldBy(Data.E2));
         invariants.assertAll();
     }

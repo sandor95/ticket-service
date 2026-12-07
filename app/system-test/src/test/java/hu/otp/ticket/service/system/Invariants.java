@@ -3,6 +3,7 @@ package hu.otp.ticket.service.system;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -84,9 +85,11 @@ final class Invariants {
     // NOTE: I8 and I2: each card lost exactly the amounts of its payments that stay PAID
     void assertBalances() {
         INITIAL_BALANCES.forEach((card, initial) -> {
-            long paid = count(data.core, "SELECT COALESCE(SUM(AMOUNT), 0) FROM PAYMENT WHERE CARD_ID = '" + card
-                                         + "' AND STATUS = 'PAID'");
-            assertEquals(initial - paid, data.balance(card), "I8: balance of " + card);
+            BigDecimal paid = data.core.queryForObject("SELECT COALESCE(SUM(AMOUNT), 0) FROM PAYMENT WHERE CARD_ID = '"
+                                                       + card + "' AND STATUS = 'PAID'", BigDecimal.class);
+            BigDecimal balance = data.balance(card);
+            assertEquals(0, BigDecimal.valueOf(initial).subtract(paid).compareTo(balance),
+                         "I8: balance of " + card + ": " + balance + ", paid " + paid);
         });
     }
 

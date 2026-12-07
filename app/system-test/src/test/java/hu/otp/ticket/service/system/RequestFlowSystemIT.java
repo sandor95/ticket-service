@@ -19,7 +19,7 @@ class RequestFlowSystemIT extends SystemTestSupport {
         String transactionId = answer.transactionId();
         assertEquals(List.of("->PENDING", "PENDING>HELD", "HELD>PAID", "PAID>CONFIRMED"), DATA.transitions(transactionId));
         assertEquals("PAID", DATA.payment(transactionId));
-        assertEquals(0, DATA.balance("C0002"));
+        DATA.assertBalance("C0002", 0);
         assertEquals(transactionId, DATA.soldTo(Data.E2));
         assertEquals(List.of("HOLD|TICKET-API|" + transactionId, "CONFIRM|TICKET-API|" + transactionId),
                      DATA.seatHistory(Data.E2));
@@ -44,7 +44,7 @@ class RequestFlowSystemIT extends SystemTestSupport {
         Answer answer = api.reserve(User.U2000.withCard("C0003"), Data.E2).assertError(400, 10100);
 
         assertCancelled(answer.transactionId(), "payment rejected 10100");
-        assertEquals(3000, DATA.balance("C0003"));
+        DATA.assertBalance("C0003", 3000);
         invariants.assertAnswers(answer);
         invariants.assertAll();
     }
@@ -103,7 +103,7 @@ class RequestFlowSystemIT extends SystemTestSupport {
         Answer answer = api.reserve(User.U2000, Data.E2).assertError(401, 10051);
 
         assertCancelled(answer.transactionId(), "payment rejected 10051");
-        assertEquals(2000, DATA.balance("C0002"));
+        DATA.assertBalance("C0002", 2000);
         invariants.assertAnswers(answer);
         invariants.assertAll();
     }

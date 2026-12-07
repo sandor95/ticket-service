@@ -67,7 +67,7 @@ class InstanceSystemIT extends SystemTestSupport {
         assertEquals("HELD>CANCELLING|payment rejected 10110", DATA.history(second.transactionId()).get(2));
         assertEquals(transactionId, DATA.soldTo(Data.E2));
         assertNull(DATA.soldTo(Data.E3));
-        assertEquals(1000, DATA.balance("C0003"));
+        DATA.assertBalance("C0003", 1000);
         invariants.assertAll();
     }
 
