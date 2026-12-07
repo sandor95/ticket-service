@@ -1,6 +1,6 @@
 # 0012. Money amounts as decimal
 
-- Status: proposed
+- Status: accepted (product owner, 2026-12-07)
 - Date: 2026-12-07
 - Door: one-way (column types and API types change; once fractional amounts exist, no way back is lossless)
 
