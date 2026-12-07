@@ -1,6 +1,7 @@
 package hu.otp.ticket.service.ticket.api;
 
 import hu.otp.trace.TraceAmqpConfiguration;
+import hu.otp.trace.TraceSchedulingConfiguration;
 import hu.otp.trace.TraceWebConfiguration;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Contact;
@@ -18,7 +19,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnableRabbit
 @EnableTransactionManagement
 @ComponentScan("hu.otp.ticket.service.*")
-@Import({TraceWebConfiguration.class, TraceAmqpConfiguration.class})
+@Import({TraceWebConfiguration.class, TraceAmqpConfiguration.class, TraceSchedulingConfiguration.class})
 @SpringBootApplication
 public class TicketApiApplication {
 

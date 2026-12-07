@@ -1,5 +1,6 @@
 package hu.otp.partner;
 
+import hu.otp.trace.TraceSchedulingConfiguration;
 import hu.otp.trace.TraceWebConfiguration;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Contact;
@@ -15,7 +16,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
         description = "A hypothetical application that provides information about events and allows users to book tickets.",
         contact = @Contact(name = "Partner Kft.", email = "info@partner.hu"), version = "v1"))
 @EnableTransactionManagement
-@Import(TraceWebConfiguration.class)
+@Import({TraceWebConfiguration.class, TraceSchedulingConfiguration.class})
 @SpringBootApplication
 @ConfigurationPropertiesScan
 public class PartnerApplication {

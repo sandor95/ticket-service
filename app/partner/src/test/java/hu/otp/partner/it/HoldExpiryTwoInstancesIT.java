@@ -1,6 +1,8 @@
 package hu.otp.partner.it;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -10,11 +12,16 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import hu.otp.partner.PartnerApplication;
 import hu.otp.partner.hold.HoldExpiryJob;
+import hu.otp.trace.TraceIds;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -83,6 +90,29 @@ class HoldExpiryTwoInstancesIT extends PartnerIntegrationTest {
         assertEquals(0, countHeld("s25"));
         assertTrue(jdbcTemplate.queryForObject("SELECT MIN(UNIX_TIMESTAMP(CREATED_AT)) FROM TICKET_HISTORY "
                                                + "WHERE TRANSACTION_ID LIKE 's25-%'", Double.class) >= lockUntil);
+    }
+
+    @Test
+    void shouldLogEachRoundWithItsOwnTraceId() {
+        HoldExpiryJob job = podB.getBean(HoldExpiryJob.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(HoldExpiryJob.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            job.expireHolds();
+            job.expireHolds();
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        List<String> ids = appender.list.stream()
+                                        .filter(event -> Thread.currentThread().getName().equals(event.getThreadName()))
+                                        .map(event -> event.getMDCPropertyMap().get(TraceIds.MDC_KEY))
+                                        .toList();
+        assertEquals(2, ids.size());
+        assertNotNull(ids.get(0));
+        assertNotEquals(ids.get(0), ids.get(1));
     }
 
     private void holdExpired(String transactionPrefix) {
