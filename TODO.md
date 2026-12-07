@@ -350,6 +350,8 @@ Scope:
 
 Plan: [specs/todo-29-money-bigdecimal/plan.md](specs/todo-29-money-bigdecimal/plan.md). Correction (2026-12-04): the reservation answers carry no amount; the changed contracts are core-api `/pay` and the event-details answers of partner, ticket-api and main-api.
 
+Delivered on 2026-12-07 (ADR-0012, plan steps 1 to 10): `BigDecimal` and `DECIMAL(19,4)` everywhere, `MoneyRules` validation and normalization, the expand migrations with the integer-only CHECK gate, and `number` amounts in the client specifications. Still open: plan step 11, the gate release that drops the CHECK constraints once every service runs the new version in every environment, and the Pitest run.
+
 Done when: the ADR and the contract changes are approved; no money amount is an integer or floating-point type in code, schema or specification; migrations convert the existing data losslessly and are tested on a database at the previous version; every contract test passes with the approved files; and `ticket-build all` with Pitest is green.
 
 ## T-30 The REST paths are not versioned (`/v1`)

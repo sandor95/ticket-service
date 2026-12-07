@@ -71,7 +71,7 @@ A hibakódok a hívási láncon végig eljutnak a kliensig: a partner hibakódj�
 |A széket a véglegesítéskor már más vette meg, vagy az esemény közben elkezdődött; a fizetés visszatérítése elindul |400 |20010, 20011
 |Ugyanennek a felhasználónak ugyanerre az eseményre már fut egy kérése (például dupla kattintás), vagy a korábbi kísérlet felszabadítása még tart |409 |20012
 |Ugyanazzal a kártyával egy másik fizetés fut |409 |10110
-|Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz); zárolás után ismeretlen kimenetel esetén a reconciler felszabadítja a széket |503 |20404
+|Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz), vagy a szék ára hiányzik, érvénytelen, illetve ismeretlen a pénzneme (ez a zárolás előtt derül ki); zárolás után ismeretlen kimenetel esetén a reconciler felszabadítja a széket |503 |20404
 |A core-api nem elérhető a token ellenőrzésekor |503 |20999
 |Partner azonosítás hibás (konfigurációs hiba) |500 |20999
 |Váratlan hiba |500 |-
@@ -117,6 +117,14 @@ Az interfész tudatosan tér el a feladatkiírásban vázolttól (indoklás: `sp
 |main-api |válasz HTTP státusza |200 siker, 202 függő kimenetel, hibánál a ticket-api státusza (400, 401, 409, 500, 503)
 |partner-api |időbélyeg: szöveg, másodperc |időbélyeg: szám, ezredmásodperc
 |===
+
+=== Pénzösszegek
+
+[.text-justify]
+Minden pénzösszeg (kártya egyenleg, fizetés összege, szék ára, foglalás összege) `BigDecimal` a kódban, `DECIMAL(19,4)` az adatbázisban és JSON szám az API-n (`type: number`), lásd ADR-0012. Egy összeg érvényes, ha pozitív, legfeljebb 13 egész jegye van, és a tizedesjegyei száma (a záró nullák nélkül) nem több, mint amennyit a pénznem megenged (ISO 4217; HUF: 2). Kerekítés nincs: a core-api `/pay` végpontja az érvénytelen összeget 400 10104-gyel utasítja el, a ticket-api pedig a partner érvénytelen árát 503 20404-gyel. A válaszok, a naplóbejegyzések és a logok az összeget záró nullák és exponens nélkül írják (`1000`, `1999.5`).
+
+[.text-justify]
+A bevezetés két lépésben történik (expand, majd contract). Az első kiadás migrációi (core-api V3, partner V3, ticket-api V4) a típust cserélik, és oszloponként egy CHECK constraintet adnak hozzá, amely csak egész, a régi `INT` tartományba eső összeget enged. Így a régi verziójú podok gördülő frissítés és visszaállás alatt sem csonkolnak csendben. Törtösszeg csak a későbbi, külön „gate” kiadás után létezhet, amely ezeket a constrainteket eldobja, miután minden szolgáltatás minden környezetben az új verzión fut. Addig egy törtösszeget az adatbázis elutasít.
 
 
 [[jegyfoglalas]]
