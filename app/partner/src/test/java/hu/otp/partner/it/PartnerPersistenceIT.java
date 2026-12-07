@@ -17,6 +17,7 @@ import hu.otp.partner.common.model.Ticket;
 import hu.otp.partner.persistentlayer.EventRepository;
 import hu.otp.partner.persistentlayer.TicketRepository;
 import hu.otp.partner.query.EventConverter;
+import hu.otp.partner.query.EventMapperImpl;
 import hu.otp.partner.query.model.EventDTO;
 import hu.otp.partner.query.model.SeatDTO;
 import hu.otp.ticket.service.model.Currency;
@@ -53,7 +54,7 @@ class PartnerPersistenceIT extends PartnerIntegrationTest {
 
     @Test
     void shouldReturnSeededEventsAndSeatsInOrderWhenConverted() {
-        EventConverter converter = new EventConverter();
+        EventConverter converter = new EventConverter(new EventMapperImpl());
         Event event = eventRepository.findByIdWithDetails(NEW_YEARS_EVE_ID).orElseThrow();
 
         List<Long> eventIds = converter.convertToEventListDTO(eventRepository.findAll()).getData().stream()

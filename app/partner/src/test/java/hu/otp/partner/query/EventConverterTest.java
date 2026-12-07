@@ -23,7 +23,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 
 class EventConverterTest {
 
-    final EventConverter converter = new EventConverter();
+    final EventConverter converter = new EventConverter(new EventMapperImpl());
 
     @Test
     void shouldConvertEntityToDto() {

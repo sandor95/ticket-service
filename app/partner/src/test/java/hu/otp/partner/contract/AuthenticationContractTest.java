@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.nio.charset.StandardCharsets;
 
 import hu.otp.partner.query.EventConverter;
+import hu.otp.partner.query.EventMapperImpl;
 import hu.otp.partner.query.EventQueryController;
 import hu.otp.partner.query.EventQueryService;
 import hu.otp.partner.security.ApiKeyFilter;
@@ -26,7 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = EventQueryController.class)
 @EnableConfigurationProperties(PartnerProperties.class)
-@Import({EventConverter.class, ApiKeyFilter.class})
+@Import({EventConverter.class, EventMapperImpl.class, ApiKeyFilter.class})
 class AuthenticationContractTest {
 
     private static final String EVENTS_PATH = "/getEvents";

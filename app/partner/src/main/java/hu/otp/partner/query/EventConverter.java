@@ -10,9 +10,11 @@ import hu.otp.partner.common.model.Event;
 import hu.otp.partner.common.model.Ticket;
 import hu.otp.partner.query.model.*;
 import hu.otp.ticket.service.util.MoneyRules;
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Component;
 
+@RequiredArgsConstructor
 @Component
 public class EventConverter {
 
@@ -22,13 +24,15 @@ public class EventConverter {
                                                                         .thenComparingLong(EventConverter::seatNumber)
                                                                         .thenComparing(Comparator.naturalOrder());
 
+    private final EventMapper eventMapper;
+
     public EventDataDTO convertToEventListDTO(List<Event> events) {
         List<EventDTO> eventDTOS;
         if (CollectionUtils.isEmpty(events)) {
             eventDTOS = List.of();
         } else {
             eventDTOS = events.stream()
-                    .map(this::convertEventToDTO)
+                    .map(eventMapper::toEventDTO)
                     .sorted(Comparator.comparing(EventDTO::eventId))
                     .toList();
         }
@@ -71,15 +75,5 @@ public class EventConverter {
                     .currency(ticket.getCurrency())
                     .reserved(ticket.getReservationId() != null || ticket.getHoldTxId() != null)
                     .build();
-    }
-
-    private EventDTO convertEventToDTO(Event event) {
-        return EventDTO.builder()
-                        .eventId(event.getId())
-                        .title(event.getTitle())
-                        .location(event.getLocation())
-                        .startTimeStamp(event.getStartTime().toInstant().toEpochMilli())
-                        .endTimeStamp(event.getEndTime().toInstant().toEpochMilli())
-                        .build();
     }
 }

@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 
 import hu.otp.partner.exception.NoEntityFoundException;
 import hu.otp.partner.query.EventConverter;
+import hu.otp.partner.query.EventMapperImpl;
 import hu.otp.partner.query.EventQueryController;
 import hu.otp.partner.query.EventQueryService;
 import hu.otp.partner.security.ApiKeyFilter;
@@ -31,7 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = EventQueryController.class)
 @EnableConfigurationProperties(PartnerProperties.class)
-@Import({EventConverter.class, ApiKeyFilter.class})
+@Import({EventConverter.class, EventMapperImpl.class, ApiKeyFilter.class})
 class EventQueryContractTest {
 
     private static final Long UNKNOWN_EVENT_ID = 999L;
