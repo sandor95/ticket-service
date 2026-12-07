@@ -331,6 +331,8 @@ Scope: every inbound HTTP entry point and the RabbitMQ listener fill the MDC and
 
 Plan: [specs/todo-28-trace-id/plan.md](specs/todo-28-trace-id/plan.md) (independent of T-25, T-27 and T-29).
 
+Work order (2026-12-07): [specs/todo-28-trace-id/implementation-brief.md](specs/todo-28-trace-id/implementation-brief.md). Decided by the user on 2026-12-07: `ticket-build all` counts as green when the only failure is one of the known T-31 tests with its evidence recorded (D28-8); the smoke test runs the five services as local JVMs on the compose infrastructure, without deleting data (D28-9).
+
 Done when: one purchase through main-api shows the same trace id in the logs of main-api, ticket-api, core-api, partner and journal-api; tests cover propagation over REST and RabbitMQ and the MDC cleanup; and `ticket-build all` is green.
 
 ## T-29 Money amounts are integers; use `BigDecimal`
