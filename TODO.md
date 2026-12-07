@@ -262,12 +262,15 @@ Recorded on 2026-12-04 (FEAT-01 merge review), severity set by the user. The kno
 - core-api, partner, ticket-api and main-api write their controllers and DTOs by hand; springdoc derives the OpenAPI document from the code at runtime.
 - The client libraries (`lib/core-api-client`, `lib/partner-api-client`, `lib/ticket-api-client`) generate their clients from hand-maintained `swagger.json` files. Nothing checks these files against the provider's `/v3/api-docs`, so a provider change can drift from its client unnoticed (merge review `specs/feat-01-reservation/validation/code-review.md`, B9 and R41).
 
-Scope:
+Scope (refined by the user on 2026-12-07):
 
+- **Mandatory for every REST API:** each REST provider (partner, core-api, ticket-api, main-api) gets an OpenAPI specification, and both its server side and its client side are generated from it. No provider is left code-first, and no provider is left without a generated client: main-api gets a client library too (`lib/main-api-client`).
 - One versioned OpenAPI specification per provider under `src/main/resources/openapi/<service>/`, whose file name names the API and the contract version (not the application version).
-- Server code generated in `generate-sources` (openapi-generator `spring`, `interfaceOnly`, `skipDefaultInterface`, `useJakartaEe`, `documentationProvider=springdoc`, no supporting files; generated code only under `target`). Controllers implement the generated interfaces and stay thin. Generated models are mapped to application models at the boundary and never become domain models.
+- **Complete responses:** the specification declares every response code each operation can answer, each with its response body (schema and media type), or explicitly no body. This includes the answers of the controllers, the exception advices, the servlet filters (partner `ApiKeyFilter` 401), the shared `BaseExceptionHandler` (400, 500) and the framework (for example a missing or unparsable parameter, an unsupported media type). A `default` response or a free-form body is not allowed; main-api's passed-through downstream errors are listed by status and body. Completeness is enforced by tests: every contract-test response is validated against the specification, and every declared response has at least one contract file.
+- Server code generated in `generate-sources` (openapi-generator `spring`, `interfaceOnly`, `skipDefaultInterface`, `useJakartaEe`, `documentationProvider=springdoc`, no supporting files; generated code only under `target`). Controllers implement the generated interfaces and stay thin. The success bodies are generated models built at the boundary; every error body is a Spring `ProblemDetail`, declared in the specification. Generated models are mapped to application models at the boundary and never become domain models.
 - Each client library generates from its provider's specification (a single source, not a hand-written copy).
-- The external behavior does not change: every contract file under `src/test/resources/contract/` passes unchanged. Any deviation the specification makes visible (status codes, error bodies, required fields, enum values, the `x-user-token` header) is a contract change and needs the product owner's approval.
+- **Unified error body (user, 2026-12-07):** every error answer (4xx, 5xx) of every REST API becomes an `org.springframework.http.ProblemDetail` (RFC 9457, `application/problem+json`), inside T-25. Today's `errorCode` stays as an extension property; statuses do not change; the 202 pending answer is not an error and keeps its shape. The error contract files change with the user's approval; the consumers read both formats during the rollout.
+- Otherwise the external behavior does not change: every success contract file under `src/test/resources/contract/` passes unchanged. Any other deviation the specification makes visible (status codes, required fields, enum values, the `x-user-token` header) is documented as it is and recorded as a separate contract-change TODO for the product owner.
 
 Decisions before implementation (one-way door, ADR in `specs/adr/`):
 
@@ -277,7 +280,7 @@ Decisions before implementation (one-way door, ADR in `specs/adr/`):
 
 Plan: [specs/todo-25-contract-first/plan.md](specs/todo-25-contract-first/plan.md) (independent of T-27, T-28 and T-29).
 
-Done when: the ADR is accepted; every REST service compiles its controllers against generated interfaces from a versioned specification; the client libraries are generated from those specifications; no hand-written transport DTO or `swagger.json` is left; every contract test passes; and `ticket-build all` with Pitest is green.
+Done when: the ADR is accepted; every REST service compiles its controllers against generated interfaces from a versioned specification; every REST service, main-api included, has a client library generated from its specification; every error answer is a `ProblemDetail`; every specification declares every possible response code with its body, with no `default` response, enforced by the response validation and the coverage test; no hand-written transport DTO or `swagger.json` is left; every contract test passes; and `ticket-build all` with Pitest is green.
 
 ## T-26 core-api: a parallel `/pay` with the same transaction id can answer 10110 for a debited payment
 
