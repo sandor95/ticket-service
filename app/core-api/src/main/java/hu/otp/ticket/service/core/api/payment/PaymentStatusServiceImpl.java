@@ -40,9 +40,12 @@ public class PaymentStatusServiceImpl implements PaymentStatusService {
 
     private final TransactionTemplate transaction;
 
+    private final PaymentMapper paymentMapper;
+
     public PaymentStatusServiceImpl(PaymentRepository paymentRepository, PaymentLockRepository lockRepository,
                                     BankCardRepository bankCardRepository, PaymentLockService lockService,
-                                    JournalService journalService, PlatformTransactionManager transactionManager) {
+                                    JournalService journalService, PlatformTransactionManager transactionManager,
+                                    PaymentMapper paymentMapper) {
         this.paymentRepository = paymentRepository;
         this.lockRepository = lockRepository;
         this.bankCardRepository = bankCardRepository;
@@ -50,12 +53,13 @@ public class PaymentStatusServiceImpl implements PaymentStatusService {
         this.journalService = journalService;
         this.transaction = new TransactionTemplate(transactionManager);
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        this.paymentMapper = paymentMapper;
     }
 
     @Override
     public PaymentStatusDTO getStatus(String transactionId) {
         return paymentRepository.findByPaymentTransactionId(transactionId)
-                                .map(PaymentStatusServiceImpl::toDTO)
+                                .map(paymentMapper::toStatusDTO)
                                 .orElseGet(() -> statusWithoutRow(transactionId));
     }
 
@@ -80,8 +84,8 @@ public class PaymentStatusServiceImpl implements PaymentStatusService {
         }
         Payment payment = stored.orElseThrow();
         return switch (payment.getStatus()) {
-            case REJECTED, VOIDED -> toDTO(payment);
-            default -> throw new PaymentStatusConflictException(toDTO(payment));
+            case REJECTED, VOIDED -> paymentMapper.toStatusDTO(payment);
+            default -> throw new PaymentStatusConflictException(paymentMapper.toStatusDTO(payment));
         };
     }
 
@@ -116,7 +120,7 @@ public class PaymentStatusServiceImpl implements PaymentStatusService {
                 yield refunded(payment);
             }
             case REFUNDED -> refunded(payment);
-            default -> throw new PaymentStatusConflictException(toDTO(payment));
+            default -> throw new PaymentStatusConflictException(paymentMapper.toStatusDTO(payment));
         };
     }
 
@@ -140,14 +144,6 @@ public class PaymentStatusServiceImpl implements PaymentStatusService {
     private static PaymentStatusDTO refunded(Payment payment) {
         return PaymentStatusDTO.builder()
                                .status(PaymentStatus.REFUNDED)
-                               .paymentTransactionId(payment.getPaymentTransactionId())
-                               .build();
-    }
-
-    private static PaymentStatusDTO toDTO(Payment payment) {
-        return PaymentStatusDTO.builder()
-                               .status(payment.getStatus())
-                               .errorCode(payment.getErrorCode())
                                .paymentTransactionId(payment.getPaymentTransactionId())
                                .build();
     }

@@ -65,7 +65,7 @@ class PaymentStatusServiceImplTest {
     void setUp() {
         when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         service = new PaymentStatusServiceImpl(paymentRepository, lockRepository, bankCardRepository, lockService,
-                                               journalService, transactionManager);
+                                               journalService, transactionManager, new PaymentMapperImpl());
     }
 
     @Test

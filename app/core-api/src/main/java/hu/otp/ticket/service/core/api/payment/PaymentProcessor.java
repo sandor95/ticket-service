@@ -35,6 +35,8 @@ public class PaymentProcessor {
 
     private final PaymentRepository paymentRepository;
 
+    private final PaymentMapper paymentMapper;
+
     // NOTE: the timeout keeps the processing shorter than the payment lock's TTL (60 s), so a lock never expires
     // while its payment can still commit
     @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 30, rollbackFor = Exception.class)
@@ -55,15 +57,7 @@ public class PaymentProcessor {
     private Payment store(PaymentRequestDTO request, Integer errorCode) {
         String transactionId = request.paymentTransactionId();
         PaymentStatus status = errorCode == null ? PaymentStatus.PAID : PaymentStatus.REJECTED;
-        paymentRepository.insert(Payment.builder()
-                                        .paymentTransactionId(transactionId)
-                                        .userId(request.userId())
-                                        .cardId(request.cardId())
-                                        .amount(request.amount())
-                                        .currency(request.currency())
-                                        .status(status)
-                                        .errorCode(errorCode)
-                                        .build());
+        paymentRepository.insert(paymentMapper.toPayment(request, status, errorCode));
         log.info("Payment {} stored with status {} and error code {}", transactionId, status, errorCode);
         return paymentRepository.findByPaymentTransactionId(transactionId).orElseThrow();
     }

@@ -28,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatcher;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,6 +58,9 @@ class PaymentProcessorTest {
 
     @Mock
     PaymentRepository paymentRepository;
+
+    @Spy
+    PaymentMapper paymentMapper = new PaymentMapperImpl();
 
     @InjectMocks
     PaymentProcessor processor;
