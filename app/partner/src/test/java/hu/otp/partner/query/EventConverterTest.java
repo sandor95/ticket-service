@@ -4,6 +4,7 @@ import static hu.otp.partner.knownobject.Events.*;
 import static hu.otp.partner.knownobject.Tickets.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -88,9 +89,10 @@ class EventConverterTest {
 
     @Test
     void shouldReportHeldSeatAsReservedWhenConvertingEventDetails() {
-        Ticket held = Ticket.builder().price(1).currency(Currency.HUF).seat(Seat.builder().seatCode("S1").build())
+        Ticket held = Ticket.builder().price(BigDecimal.ONE).currency(Currency.HUF).seat(Seat.builder().seatCode("S1").build())
                             .holdTxId("tx-1").build();
-        Ticket free = Ticket.builder().price(1).currency(Currency.HUF).seat(Seat.builder().seatCode("S2").build()).build();
+        Ticket free = Ticket.builder().price(BigDecimal.ONE).currency(Currency.HUF).seat(Seat.builder().seatCode("S2").build())
+                            .build();
         Event event = Event.builder().id(1L).tickets(Set.of(held, free)).build();
 
         List<SeatDTO> seats = List.copyOf(converter.convertToEventDetailsListDTO(event).getData().seats());
@@ -99,10 +101,24 @@ class EventConverterTest {
         assertFalse(seats.get(1).reserved());
     }
 
+    @Test
+    void shouldWritePriceWithoutDatabaseScaleWhenConvertingEventDetails() {
+        Ticket whole = Ticket.builder().price(new BigDecimal("4590.0000")).currency(Currency.HUF)
+                             .seat(Seat.builder().seatCode("S1").build()).build();
+        Ticket fractional = Ticket.builder().price(new BigDecimal("1999.5000")).currency(Currency.HUF)
+                                  .seat(Seat.builder().seatCode("S2").build()).build();
+        Event event = Event.builder().id(1L).tickets(Set.of(whole, fractional)).build();
+
+        List<SeatDTO> seats = List.copyOf(converter.convertToEventDetailsListDTO(event).getData().seats());
+
+        assertEquals("4590", seats.get(0).price().toString());
+        assertEquals("1999.5", seats.get(1).price().toString());
+    }
+
     private static Set<Ticket> tickets(String... seatCodes) {
         return Set.of(seatCodes).stream()
                   .map(code -> Ticket.builder()
-                                     .price(1)
+                                     .price(BigDecimal.ONE)
                                      .currency(Currency.HUF)
                                      .seat(Seat.builder().seatCode(code).build())
                                      .build())

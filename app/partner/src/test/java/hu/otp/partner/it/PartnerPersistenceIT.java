@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -83,7 +84,7 @@ class PartnerPersistenceIT extends PartnerIntegrationTest {
         Ticket ticket = ticketRepository.findByEventIdAndSeatId(NEW_YEARS_EVE_ID, "S2").orElseThrow();
 
         assertNull(ticket.getReservationId());
-        assertEquals(1000, ticket.getPrice());
+        assertEquals(0, new BigDecimal("1000").compareTo(ticket.getPrice()));
         assertEquals(Currency.HUF, ticket.getCurrency());
         assertEquals(NEW_YEARS_EVE_ID, ticket.getEvent().getId());
     }

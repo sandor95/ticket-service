@@ -1,5 +1,6 @@
 package hu.otp.partner.common.model;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import hu.otp.ticket.service.model.Currency;
@@ -21,7 +22,7 @@ import lombok.experimental.SuperBuilder;
 public class Ticket extends DatabaseEntry {
 
     @Column(name = "PRICE")
-    private Integer price;
+    private BigDecimal price;
 
     @Column(name = "CURRENCY")
     @Enumerated(value = EnumType.STRING)

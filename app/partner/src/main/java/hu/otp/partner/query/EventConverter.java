@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import hu.otp.partner.common.model.Event;
 import hu.otp.partner.common.model.Ticket;
 import hu.otp.partner.query.model.*;
+import hu.otp.ticket.service.util.MoneyRules;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Component;
 
@@ -66,7 +67,7 @@ public class EventConverter {
     private SeatDTO extractSeat(Ticket ticket) {
         return SeatDTO.builder()
                     .id(ticket.getSeat().getSeatCode())
-                    .price(ticket.getPrice())
+                    .price(MoneyRules.normalize(ticket.getPrice()))
                     .currency(ticket.getCurrency())
                     .reserved(ticket.getReservationId() != null || ticket.getHoldTxId() != null)
                     .build();

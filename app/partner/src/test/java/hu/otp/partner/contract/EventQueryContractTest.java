@@ -3,12 +3,15 @@ package hu.otp.partner.contract;
 import static hu.otp.partner.knownobject.Events.BETON_HOFI_CONCERT;
 import static hu.otp.partner.knownobject.Events._30Y_CONCERT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import hu.otp.partner.exception.NoEntityFoundException;
 import hu.otp.partner.query.EventConverter;
@@ -62,7 +65,10 @@ class EventQueryContractTest {
                                                   .andReturn().getResponse();
 
         assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+        String body = response.getContentAsString(StandardCharsets.UTF_8);
+        ContractJson.assertMatches(expectedBody, body);
+        assertTrue(Pattern.compile("\"price\":4590[,}]").matcher(body).find(), body);
+        assertFalse(body.contains("4590.0") || body.contains("E+"), body);
         verify(queryService).getById(_30Y_CONCERT.getId());
     }
 
