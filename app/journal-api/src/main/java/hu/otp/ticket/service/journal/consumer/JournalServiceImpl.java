@@ -22,5 +22,6 @@ public class JournalServiceImpl implements JournalService {
     public void saveJournal(Journal journal) {
         JournalDbModel dbModel = journalMapper.toDbModel(journal);
         journalRepository.save(dbModel);
+        log.info("Journal entry stored, type: {}", journal.getType());
     }
 }

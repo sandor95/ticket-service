@@ -15,6 +15,13 @@
 
     <dependencies>
 
+        <!-- Trace id: listener scope from the message header -->
+        <dependency>
+            <groupId>hu.otp.ticket.service</groupId>
+            <artifactId>trace</artifactId>
+            <version>1.0-SNAPSHOT</version>
+        </dependency>
+
         <!-- Journal model -->
         <dependency>
             <groupId>hu.otp.ticket.service</groupId>

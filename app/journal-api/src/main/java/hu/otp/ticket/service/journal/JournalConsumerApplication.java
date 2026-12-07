@@ -1,14 +1,17 @@
 package hu.otp.ticket.service.journal;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import hu.otp.trace.TraceAmqpConfiguration;
 import org.springframework.amqp.rabbit.annotation.EnableRabbit;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 @EnableRabbit
+@Import(TraceAmqpConfiguration.class)
 @SpringBootApplication
 public class JournalConsumerApplication {
 

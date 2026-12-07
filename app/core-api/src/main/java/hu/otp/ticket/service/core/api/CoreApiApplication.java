@@ -1,5 +1,6 @@
 package hu.otp.ticket.service.core.api;
 
+import hu.otp.trace.TraceAmqpConfiguration;
 import hu.otp.trace.TraceWebConfiguration;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Contact;
@@ -15,7 +16,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
         contact = @Contact(name = "OTP Mobil Kft.", email = "info@otpmobil.com"), version = "v1"))
 @EnableRabbit
 @EnableTransactionManagement
-@Import(TraceWebConfiguration.class)
+@Import({TraceWebConfiguration.class, TraceAmqpConfiguration.class})
 @SpringBootApplication
 public class CoreApiApplication {
 
