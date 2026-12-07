@@ -75,7 +75,7 @@ This plan starts from the current `master` and needs no other TODO first.
 - **T-25 (contract-first):**
   - Step 9 changes the type wherever the contract source is at implementation time: `swagger.json` and the code today, or the OpenAPI specification if T-25 landed first.
   - In the second case the change is an approved incompatible change under T-25's rules: a contract version bump in the file name, and the openapi-diff baseline replaced with a reference to the approval.
-- **T-27 (MapStruct):** if T-27 landed first, its mappers must use `typeConversionPolicy = ReportingPolicy.ERROR`, because MapStruct converts `BigDecimal` to and from `Long` implicitly. A missed field would otherwise compile and truncate. Without T-27 the handwritten copies fail to compile, which is the safer state.
+- **T-27 (MapStruct):** if T-27 landed first, its mappers must use `typeConversionPolicy = ReportingPolicy.ERROR`, because MapStruct converts `BigDecimal` to and from `Long` implicitly. A missed field would otherwise compile and truncate. Without T-27 the handwritten copies fail to compile, which is the safer state. Update 2026-12-07: T-27 landed after T-29 and its shared `MapperDefaults` sets this policy for every mapper.
 - **T-28 (trace id):** no overlap.
 
 ## 4. Decisions

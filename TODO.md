@@ -35,6 +35,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-28 | open | major | No trace id across the services; calls cannot be followed in the logs |
 | T-29 | open | major | Money amounts are integers; use `BigDecimal` |
 | T-30 | open | minor | The REST paths are not versioned (`/v1`) |
+| T-31 | open | minor | Timing-sensitive system tests fail intermittently on a loaded machine |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -303,6 +304,8 @@ Scope and constraints:
 
 Decided by the user (2026-12-07): MapStruct 1.6.3 with `lombok-mapstruct-binding` 0.2.0; scope is the structural mappings plus the mixed ones whose business part is a caller-computed parameter; the generated `*MapperImpl` classes are excluded from JaCoCo and Pitest, and any logic in a mapping lives in counted, tested handwritten code. Work order: [specs/todo-27-mapstruct/implementation-brief.md](specs/todo-27-mapstruct/implementation-brief.md).
 
+Delivered on 2026-12-07 (commits `60d959f`, `88ac8e0`, `daf70d7`, `e196518`; record: [specs/todo-27-mapstruct/implementation-report.md](specs/todo-27-mapstruct/implementation-report.md); how to write a mapper: [knowledge/engineering/mapstruct-mappers.md](knowledge/engineering/mapstruct-mappers.md)): the processor order, the shared `MapperDefaults`, the gate exclusions of the generated implementations, and seven mappers in journal-api, core-api, partner and ticket-api. Every module build is green, no contract file changed, and no test lost an assertion. Still open: a green `ticket-build all`, which failed three times on one timing-sensitive system test each (T-31), and the Pitest run.
+
 Done when: the processor order is set, the listed structural mappings use mappers with unit tests, no contract test changes, and `ticket-build all` with Pitest is green.
 
 ## T-28 No trace id across the services; calls cannot be followed in the logs
@@ -361,3 +364,21 @@ Done when: the ADR and the contract changes are approved; no money amount is an 
 Recorded on 2026-12-04; split from T-25 by the user's decision (T-25 plan, Q25-1). The knowledge base expects versioned paths (`/v1/...`, RES-OPENAPI-002), while ADR-0008 keeps the implemented, unversioned paths. Introducing `/v1` breaks every caller, the Postman collection and the client contract tests, so it needs a new ADR that supersedes the path part of ADR-0008 and a transition period in which the old and the versioned paths are served side by side. Severity set provisionally to minor; to be confirmed by the user.
 
 Done when: the ADR is accepted; the versioned paths are served next to the old ones; every client uses them; the old paths are removed after the agreed transition; every contract test passes with the approved files.
+
+## T-31 Timing-sensitive system tests fail intermittently on a loaded machine
+
+Recorded on 2026-12-07 during the T-27 validation. Three `ticket-build all` runs on the same code each failed one different system test; every one of them passed in the other runs and in the last run before T-27 (10:45 the same day). The system-test module took 12 to 13 minutes in every run, the green one included, so the runs were not systematically slower. Observed causes, from the service logs in `app/system-test/target/system-logs`:
+
+- `InstanceSystemIT.s22`: core-api stored the payment as `PAID` after 1.49 s; ticket-api's scenario read timeout is 1500 ms, so it answered 202 / 20999 instead of 200.
+- `InstanceSystemIT.s25`: the hold expired (`EXPIRE` at 14:07:12.345) before the test inserted the dead pod's expiry job lock (14:07:14.096, both on the partner database clock): the step `timeline.at(29)` was reached late, so the scenario's precondition did not hold.
+- `AbnormalStateSystemIT.s18`: the partner sold the seat "from free seat" while the expiry job cleared no hold, and a sold ticket kept `HOLD_CALLER = 'TICKET-API'` (I4). Inference: the reconciler confirmed the back-dated `PAID` row before the test setup wrote the hold, and the setup then wrote the hold onto the sold ticket. The database was gone when this was analysed, so the order is not proven.
+
+None of the failures is in mapping code. The FEAT-01 code review already named the flake risk of these timings (`specs/feat-01-reservation/validation/code-review.md`, R8 to R11, R40, R45). Whether T-27 plays any part is not measured yet: the control is two or three `ticket-build all` runs on `7820e47`, the commit before T-27.
+
+Scope:
+
+- Make each scenario's setup independent of the background jobs' rounds (for example write the hold before the reservation becomes due, or pause the reconciler and the expiry job during the setup).
+- Give the scenarios that race against a timeout a margin that does not depend on the machine's load, or assert the precondition (for example that the hold still exists at `timeline.at(29)`) so a late step fails as "precondition missed", not as a product defect.
+- No product timeout or job interval changes only to make the tests pass.
+
+Done when: the control runs on `7820e47` are recorded; the setup races are removed; and five consecutive `ticket-build all` runs pass the system tests.

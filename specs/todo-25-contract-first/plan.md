@@ -116,7 +116,7 @@ This plan starts from the current `master` and needs no other TODO first.
 - **T-29 (BigDecimal):**
   - Each specification describes the types the code has when its provider is migrated, and each baseline is captured inside that provider's own step, so it is never stale.
   - If T-29 lands later, it changes the specifications as an approved incompatible change (section 5.3).
-- **T-27 (MapStruct):** the boundary mappings are handwritten by default and MapStruct mappers if T-27 landed first; the plan does not depend on it.
+- **T-27 (MapStruct):** the boundary mappings are handwritten by default and MapStruct mappers if T-27 landed first; the plan does not depend on it. Update 2026-12-07: T-27 has landed on `feature/todo-23-27-28-29`; structural boundary mappings follow [knowledge/engineering/mapstruct-mappers.md](../../knowledge/engineering/mapstruct-mappers.md).
 - **T-28 (trace id):**
   - The header is handled by a filter and an interceptor, not by operation signatures, so the specifications do not list it.
   - Both plans touch the `*ClientConfiguration` classes and partner's `ApiKeyFilter` area: a merge-order matter, not a dependency.

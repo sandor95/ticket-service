@@ -8,6 +8,7 @@ Project knowledge that is neither documentation of the product nor code: environ
 |---|---|
 | [environment/local-toolchain.md](environment/local-toolchain.md) | JDK, Maven, settings, Docker on the development machine |
 | [engineering/maven-isolated-build.md](engineering/maven-isolated-build.md) | project-local Maven settings, wrapper, Enforcer, pitfalls |
+| [engineering/mapstruct-mappers.md](engineering/mapstruct-mappers.md) | MapStruct mappers: shared config, no logic in generated code, naming against the gate patterns, test wiring |
 | [lessons/2026-11-27-boot-4-1-java-25-upgrade.md](lessons/2026-11-27-boot-4-1-java-25-upgrade.md) | behavior changes found by the regression net, environment traps, misleading configuration, working method |
 | [upgrade/boot-4.1-java-25/runbook.md](upgrade/boot-4.1-java-25/runbook.md) | step-by-step agent runbook: upgrade to Spring Boot 4.1, Java 25, newest plugins and images, regression safety net |
 | [upgrade/boot-4.1-java-25/how-to-run.md](upgrade/boot-4.1-java-25/how-to-run.md) | how to start and steer the upgrade agent: preconditions, session plan, prompts, skills |
