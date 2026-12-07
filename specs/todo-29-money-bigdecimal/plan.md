@@ -1,8 +1,9 @@
 # T-29 plan: money amounts as `BigDecimal`
 
-- Status: draft, version 2
+- Status: draft, version 3
   - Version 1: the user decided Q29-1 to Q29-4 (2026-12-04).
   - Version 2: fixes the gaps of [validation.md](validation.md).
+  - Version 3 (2026-12-07): spike results (section 9.1); corrections B4 and B5 of [implementation-brief.md](implementation-brief.md) applied to 5.3.
 - Date: 2026-12-04
 - Source: [TODO.md T-29](../../TODO.md) (major)
 - Door: one-way. The database column types and the API types change, and once fractional amounts exist no way back is lossless. An ADR is needed (step 2).
@@ -162,7 +163,7 @@ Notes:
 
 ### 5.3 API
 
-- The amount and price properties: `type: number`, no `format`, `exclusiveMinimum: 0`, `maximum: 9999999999999.99`.
+- The amount and price properties: `type: number`, no `format`, `minimum: 0` with `exclusiveMinimum: true` (OpenAPI 3.0 form; the `swagger.json` files are 3.0.1), `maximum: 9999999999999.99`. The clients do not enable bean validation, so these bounds are documentation only.
 - The description states the scale rule.
 - Validation stays in code (10104), so the error answers do not change.
 
@@ -310,3 +311,14 @@ Every build goes through `ticket-build` in a subagent; ITs need Docker.
 | The metadata-lock wait during migration | bounded | `lock_wait_timeout = 30`; recorded in the ADR. |
 | A future computation needs a rounding mode | residual risk | ADR rule; `normalize` never rounds. |
 | The gate is opened before every service is upgraded | process risk | Step 11 is a separate release with an explicit check of the deployed versions. |
+
+### 9.1 Spike results (2026-12-07, observed)
+
+| Item | Result | Evidence |
+|---|---|---|
+| a | WireMock 3.13.2 `equalToJson` matches `1000` with `1000.0`, `1000.00` and `1000.0000`, and does not match `1000.5`. The client contract tests keep their whole-number contract files. | `lib/core-api-client` `JsonNumberMatchingTest`, 5 of 5 green |
+| b | openapi-generator 7.28.0 maps `type: number` without `format` to `BigDecimal` (`DefaultCodegen` `typeMapping.put("number", "BigDecimal")`); `serializeBigDecimalAsString` is off by default. | bytecode of `openapi-generator-7.28.0.jar` (javap) |
+| c | Jackson 3 (default `JsonMapper`) reads `4590.5` into an `Integer` field as `4590` and `1000.5` into a `Long` field as `1000`: **silent truncation**, no error. A service of the previous version would cut a fractional amount without notice; this is why the gate exists. | `lib/common` `LegacyAmountReadTest`, 3 of 3 green |
+| d | MySQL Connector/J 9.7.0 reads a `DECIMAL(19,4)` `1000.0000` as `1000` through `getLong`, `getInt`, `getObject(…, Long.class)` and `getObject(…, Integer.class)` (the calls Hibernate uses for `Long` and `Integer` fields). `1000.5000` reads as `1000` through all four: **silent truncation**, no exception. The rolling-update argument of section 7 holds while the CHECK keeps values whole. | core-api `DecimalAmountSpikeIT`, MySQL 9.7.4 |
+| e | MySQL 9.7.4 runs `MODIFY … DECIMAL(19,4) … COMMENT …, ADD CONSTRAINT … CHECK (AMOUNT = TRUNCATE(AMOUNT, 0) AND AMOUNT <= 2147483647)` as one statement on a V2 schema with data. Values, `NOT NULL`/`NULL` and the comments are kept; the CHECK rejects `0.5` with error 3819 and an update past 2147483647. | core-api `DecimalAmountSpikeIT`, 6 of 6 green |
+
