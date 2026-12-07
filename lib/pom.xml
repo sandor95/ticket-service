@@ -17,6 +17,7 @@
     <modules>
         <module>common</module>
         <module>journal</module>
+        <module>trace</module>
         <module>core-api-client</module>
         <module>partner-api-client</module>
         <module>ticket-api-client</module>
