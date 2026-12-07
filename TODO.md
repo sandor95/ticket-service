@@ -380,6 +380,8 @@ Recorded on 2026-12-07 during the T-27 validation. Three `ticket-build all` runs
 
 None of the failures is in mapping code. The FEAT-01 code review already named the flake risk of these timings (`specs/feat-01-reservation/validation/code-review.md`, R8 to R11, R40, R45). Whether T-27 plays any part is not measured yet: the control is two or three `ticket-build all` runs on `7820e47`, the commit before T-27.
 
+Observed since: the T-28 `ticket-build all` run of 2026-12-07 16:18 (`.build-logs/20261207-161813-all.log`, after T-27 and T-28) was green, with `InstanceSystemIT.s22`, `s25` and `AbnormalStateSystemIT.s18` passing and no rerun; the system-test module took 11:58 min. One green run does not show that the races are gone.
+
 Scope:
 
 - Make each scenario's setup independent of the background jobs' rounds (for example write the hold before the reservation becomes due, or pause the reconciler and the expiry job during the setup).

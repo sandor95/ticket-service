@@ -21,7 +21,7 @@ The 2 skipped IT are partner's `EventQueryControllerIT`, `@Disabled` before T-28
 
 | Item | Result |
 |---|---|
-| 1. `ticket-build all` | **Green** (`.build-logs/20261207-161813-all.log`): 679 unit tests, 122 IT, 31 system tests (`TraceSystemIT` 2 of them), 0 failures, 2 skipped; JaCoCo "All coverage checks have been met" in every module with counted code; no Checkstyle or Enforcer violation. No T-31 test failed, so D28-8 was not needed. |
+| 1. `ticket-build all` | **Green** (`.build-logs/20261207-161813-all.log`): 679 unit tests, 122 IT, 31 system tests (`TraceSystemIT` 2 of them), 0 failures, 2 skipped; JaCoCo "All coverage checks have been met" in every module with counted code; no Checkstyle or Enforcer violation. No T-31 test failed, so D28-8 was not needed. No test passed only on a rerun (no flake or rerun line in the log). The log's 13 timeout lines (`Read timed out`, `connect timed out`, `HttpTimeoutException`) come from tests that provoke a timeout on purpose and assert its handling: `RemoteCallTest`, `CommonServiceImplTest`, `EventQueryServiceImplTest`, `ReconcilerIT`, `ReservationFlowIT`, `MainApiContractTest`, all green. |
 | 2. Contract files | `git diff 42f2c46 -- ':(glob)**/src/test/resources/contract/**'` is empty |
 | 3. Test changes | `git diff 42f2c46 --stat -- '*Test.java' '*IT.java'`: 22 files, 1304 insertions, 0 deletions: only new test classes and new cases; no assertion changed |
 | 4. No AspectJ, no tracing library | both greps are empty |
