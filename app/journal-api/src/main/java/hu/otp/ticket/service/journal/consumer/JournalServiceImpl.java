@@ -15,20 +15,12 @@ public class JournalServiceImpl implements JournalService {
 
     private final JournalRepository journalRepository;
 
+    private final JournalMapper journalMapper;
+
     @Transactional
     @Override
     public void saveJournal(Journal journal) {
-        JournalDbModel dbModel = buildDbModel(journal);
+        JournalDbModel dbModel = journalMapper.toDbModel(journal);
         journalRepository.save(dbModel);
-    }
-
-    private JournalDbModel buildDbModel(Journal journal) {
-        return JournalDbModel.builder()
-                            .user(journal.getUser())
-                            .application(journal.getApplication())
-                            .timestamp(journal.getTimestamp())
-                            .type(journal.getType())
-                            .content(journal.getContent())
-                            .build();
     }
 }

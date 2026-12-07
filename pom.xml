@@ -58,7 +58,20 @@
         <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
 
         <wiremock.version>3.13.2</wiremock.version>
+
+        <mapstruct.version>1.6.3</mapstruct.version>
+        <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
 
@@ -91,7 +104,7 @@
 
         <plugins>
 
-            <!-- Compiler plugin: Lombok through the annotation processor path -->
+            <!-- Compiler plugin: Lombok, then the Lombok-MapStruct binding, then MapStruct; the order matters -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -103,7 +116,20 @@
                             <artifactId>lombok</artifactId>
                             <version>${lombok.version}</version>
                         </path>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok-mapstruct-binding</artifactId>
+                            <version>${lombok-mapstruct-binding.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.mapstruct</groupId>
+                            <artifactId>mapstruct-processor</artifactId>
+                            <version>${mapstruct.version}</version>
+                        </path>
                     </annotationProcessorPaths>
+                    <compilerArgs>
+                        <arg>-Amapstruct.suppressGeneratorTimestamp=true</arg>
+                    </compilerArgs>
                 </configuration>
             </plugin>
 
@@ -287,6 +313,8 @@
                         <param>hu/otp/**/*Gateway*</param>
                         <param>hu/otp/**/*Mock*</param>
                         <param>hu/otp/**/model/**</param>
+                        <!-- NOTE: generated MapStruct implementations; logic lives in the mapper interfaces' default methods, which are counted (T-27, D27-3) -->
+                        <param>hu/otp/**/*MapperImpl*</param>
                     </excludes>
                 </configuration>
             </plugin>
@@ -320,6 +348,8 @@
                         <excludedClass>hu.otp.**.*Gateway</excludedClass>
                         <excludedClass>hu.otp.**.*Mock</excludedClass>
                         <excludedClass>hu.otp.**.model.*</excludedClass>
+                        <!-- NOTE: generated MapStruct implementations; logic lives in the mapper interfaces' default methods, which are counted (T-27, D27-3) -->
+                        <excludedClass>hu.otp.**.*MapperImpl</excludedClass>
                     </excludedClasses>
                     <mutationThreshold>97</mutationThreshold>
                     <timestampedReports>false</timestampedReports>

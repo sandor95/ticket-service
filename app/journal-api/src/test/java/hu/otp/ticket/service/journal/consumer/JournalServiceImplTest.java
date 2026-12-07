@@ -18,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -25,6 +26,9 @@ class JournalServiceImplTest {
 
     @Mock
     JournalRepository journalRepository;
+
+    @Spy
+    JournalMapper journalMapper = new JournalMapperImpl();
 
     @InjectMocks
     JournalServiceImpl journalService;

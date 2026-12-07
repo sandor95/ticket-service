@@ -15,6 +15,12 @@
 
     <dependencies>
 
+        <!-- MapStruct: the shared mapper configuration; every app module gets it through this library -->
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct</artifactId>
+        </dependency>
+
         <!-- Spring Boot -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
