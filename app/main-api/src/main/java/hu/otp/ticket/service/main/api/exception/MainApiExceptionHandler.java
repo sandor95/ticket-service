@@ -37,8 +37,8 @@ public class MainApiExceptionHandler extends BaseExceptionHandler {
     @ApiResponse(responseCode = "500", description = "Error occurred",
             content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessage.class))})
     public ResponseEntity<ErrorMessage> handleUnhandledException(Exception exception) {
-        log.error("Unhandled exception", exception);
         String uuid = Util.randomUuid();
+        log.error("Unhandled exception [{}]", uuid, exception);
         ErrorMessage errorMessage = ErrorMessage.builder().id(uuid).message("Error").build();
         saveJournal(JournalType.ERROR, errorMessage.toString(), exception);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorMessage);
