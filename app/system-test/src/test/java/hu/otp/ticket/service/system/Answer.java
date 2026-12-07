@@ -4,9 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.http.HttpHeaders;
+
 import tools.jackson.databind.JsonNode;
 
-record Answer(int status, JsonNode body) {
+record Answer(int status, JsonNode body, HttpHeaders headers) {
+
+    String header(String name) {
+        return headers.firstValue(name).orElse(null);
+    }
 
     String transactionId() {
         return text("transactionId");

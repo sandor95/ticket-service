@@ -6,6 +6,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -20,9 +21,13 @@ final class Api {
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     Answer reserve(User user, long eventId) {
+        return reserve(user, eventId, Map.of());
+    }
+
+    Answer reserve(User user, long eventId, Map<String, String> headers) {
         String query = "/reservation?eventid=" + eventId + "&seatcode=S1&userid=" + user.id() + "&cardid=" + user.card();
         return send(HttpRequest.newBuilder(URI.create(Landscape.MAIN.url() + query)).header("x-user-token", user.token())
-                               .POST(HttpRequest.BodyPublishers.noBody()));
+                               .POST(HttpRequest.BodyPublishers.noBody()), headers);
     }
 
     Answer reserveAt(ServiceContainer ticketPod, User user, long eventId) {
@@ -51,10 +56,15 @@ final class Api {
     }
 
     private Answer send(HttpRequest.Builder request) {
+        return send(request, Map.of());
+    }
+
+    private Answer send(HttpRequest.Builder request, Map<String, String> headers) {
+        headers.forEach(request::header);
         try {
             HttpResponse<String> response = client.send(request.timeout(TIMEOUT).build(), HttpResponse.BodyHandlers.ofString());
             String body = response.body().isBlank() ? "{}" : response.body();
-            return new Answer(response.statusCode(), JSON.readTree(body));
+            return new Answer(response.statusCode(), JSON.readTree(body), response.headers());
         } catch (IOException ex) {
             throw new IllegalStateException("Request failed: " + request.build().uri(), ex);
         } catch (InterruptedException ex) {
