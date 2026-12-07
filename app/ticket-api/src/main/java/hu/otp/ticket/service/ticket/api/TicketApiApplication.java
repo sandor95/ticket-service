@@ -1,5 +1,6 @@
 package hu.otp.ticket.service.ticket.api;
 
+import hu.otp.trace.TraceWebConfiguration;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Contact;
 import io.swagger.v3.oas.annotations.info.Info;
@@ -7,6 +8,7 @@ import org.springframework.amqp.rabbit.annotation.EnableRabbit;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 @OpenAPIDefinition(info = @Info(title = "OTP Mobil - Ticket Service TICKET-API definition",
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnableRabbit
 @EnableTransactionManagement
 @ComponentScan("hu.otp.ticket.service.*")
+@Import(TraceWebConfiguration.class)
 @SpringBootApplication
 public class TicketApiApplication {
 

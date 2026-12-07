@@ -29,10 +29,10 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Spring test support: mock servlet objects -->
+        <!-- Spring Boot test support: mock servlet objects and an embedded Tomcat for the error dispatch -->
         <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-test</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
 

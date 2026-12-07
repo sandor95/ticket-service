@@ -15,6 +15,13 @@
 
     <dependencies>
 
+        <!-- Trace id: MDC scope, HTTP filter, propagation -->
+        <dependency>
+            <groupId>hu.otp.ticket.service</groupId>
+            <artifactId>trace</artifactId>
+            <version>1.0-SNAPSHOT</version>
+        </dependency>
+
         <!-- Apache commons validators -->
         <dependency>
             <groupId>commons-validator</groupId>
