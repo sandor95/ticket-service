@@ -32,6 +32,8 @@ import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationExcepti
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
 import hu.otp.ticket.service.util.Util;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +44,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @WebMvcTest
 class ReservationContractTest {
@@ -266,30 +269,44 @@ class ReservationContractTest {
     }
 
     @Test
-    void shouldAcceptTokenHeaderWhateverItsCase() throws Exception {
-        stubReserveReturningNewReservation();
+    void shouldTreatNonLowerCaseTokenHeaderAsMissing() throws Exception {
+        doThrow(new InvalidUserException(ReservationError.TOKEN_MISSING))
+                .when(commonService).validatePurchaseToken(USER_ID, null);
 
         MockHttpServletResponse response = performReservation("X-User-Token");
 
-        assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(ContractJson.read("reserve-success.json"),
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("reserve-unauthorized-10050.json"),
                                    response.getContentAsString(StandardCharsets.UTF_8));
-        verify(commonService).validatePurchaseToken(USER_ID, USER_TOKEN);
+        verify(commonService).validatePurchaseToken(USER_ID, null);
+        verifyNoInteractions(reservationService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x-user-token", "X-User-Token"})
+    void shouldRejectRepeatedTokenHeaderAsInvalid(String secondHeader) throws Exception {
+        MockHttpServletResponse response = performReservation(USER_TOKEN_HEADER, secondHeader);
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("reserve-unauthorized-10051.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(commonService, reservationService, journalService);
     }
 
     private MockHttpServletResponse performReservation() throws Exception {
         return performReservation(USER_TOKEN_HEADER);
     }
 
-    private MockHttpServletResponse performReservation(String tokenHeader) throws Exception {
+    private MockHttpServletResponse performReservation(String... tokenHeaders) throws Exception {
+        MockHttpServletRequestBuilder request = post(RESERVE_PATH, EVENT_ID, SEAT_CODE).param("userid", USER_ID.toString())
+                                                                                     .param("cardid", CARD_ID);
+        for (String tokenHeader : tokenHeaders) {
+            request.header(tokenHeader, USER_TOKEN);
+        }
         try (MockedStatic<Util> util = mockStatic(Util.class)) {
             util.when(Util::randomUuid).thenReturn(TRANSACTION_ID);
             util.when(Util::sysdate).thenReturn(NOW);
-            return mockMvc.perform(post(RESERVE_PATH, EVENT_ID, SEAT_CODE)
-                                       .header(tokenHeader, USER_TOKEN)
-                                       .param("userid", USER_ID.toString())
-                                       .param("cardid", CARD_ID))
-                          .andReturn().getResponse();
+            return mockMvc.perform(request).andReturn().getResponse();
         }
     }
 }

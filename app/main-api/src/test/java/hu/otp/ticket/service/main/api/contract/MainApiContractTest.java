@@ -32,6 +32,9 @@ import hu.otp.ticket.service.ticket.api.client.model.ReservationResponseDTO;
 import hu.otp.ticket.service.ticket.api.client.model.SeatDTO;
 import hu.otp.ticket.service.ticketapi.client.TicketApiClient;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -44,6 +47,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -334,61 +338,49 @@ class MainApiContractTest {
                                                body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }
 
-    @Test
-    void shouldAcceptTokenHeaderWhateverItsCaseWhenListingEvents() throws Exception {
-        when(ticketApiClient.getAllEvents(USER_ID, USER_TOKEN)).thenReturn(List.of(newYearsEve()));
+    @ParameterizedTest
+    @ValueSource(strings = {"all", "details", "reservation"})
+    void shouldTreatNonLowerCaseTokenHeaderAsMissing(String endpoint) throws Exception {
+        doThrow(new TokenValidationException(MISSING_CODE)).when(tokenValidationService).validateToken(USER_ID, null);
 
-        MockHttpServletResponse response = mockMvc.perform(get("/events/all")
-                                                               .header(CAPITALIZED_TOKEN_HEADER, USER_TOKEN)
-                                                               .param("userid", USER_ID.toString()))
+        MockHttpServletResponse response = mockMvc.perform(requestTo(endpoint).header(CAPITALIZED_TOKEN_HEADER, USER_TOKEN))
                                                   .andReturn().getResponse();
 
-        assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(ContractJson.read("get-all-events.json"),
-                                   response.getContentAsString(StandardCharsets.UTF_8));
-        verify(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("token-missing.json"), response.getContentAsString(StandardCharsets.UTF_8));
+        verify(tokenValidationService).validateToken(USER_ID, null);
+        verifyNoInteractions(ticketApiClient);
     }
 
-    @Test
-    void shouldAcceptTokenHeaderWhateverItsCaseWhenQueryingEventDetails() throws Exception {
-        EventDetailsDTO details = new EventDetailsDTO();
-        details.setEventId(EVENT_ID);
-        details.setSeats(List.of(seat("S1", true), seat("S2", false)));
-        when(ticketApiClient.getEventDetails(USER_ID, EVENT_ID, USER_TOKEN)).thenReturn(details);
-
-        MockHttpServletResponse response = mockMvc.perform(get("/events/{id}/details", EVENT_ID)
-                                                               .header(CAPITALIZED_TOKEN_HEADER, USER_TOKEN)
-                                                               .param("userid", USER_ID.toString()))
+    @ParameterizedTest
+    @CsvSource({"all, x-user-token", "all, X-User-Token", "details, x-user-token", "details, X-User-Token",
+                "reservation, x-user-token", "reservation, X-User-Token"})
+    void shouldRejectRepeatedTokenHeaderAsInvalid(String endpoint, String secondHeader) throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(requestTo(endpoint).header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                                              .header(secondHeader, USER_TOKEN))
                                                   .andReturn().getResponse();
 
-        assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(ContractJson.read("get-event-details.json"),
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("token-rejected.json"),
                                    response.getContentAsString(StandardCharsets.UTF_8));
-        verify(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
+        assertJournaledAs(JournalType.TOKEN_VALIDATION);
+        verifyNoInteractions(tokenValidationService, ticketApiClient);
     }
 
-    @Test
-    void shouldAcceptTokenHeaderWhateverItsCaseWhenReserving() throws Exception {
-        ReservationResponseDTO reservation = new ReservationResponseDTO();
-        reservation.setTransactionId("tx-0001");
-        reservation.setSuccess(true);
-        when(ticketApiClient.reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN))
-                .thenReturn(ResponseEntity.ok(reservation));
-
-        MockHttpServletResponse response = performReservation(CAPITALIZED_TOKEN_HEADER);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatus());
-        verify(tokenValidationService).validateToken(USER_ID, USER_TOKEN);
-        verify(ticketApiClient).reserveSeat(EVENT_ID, SEAT_CODE, USER_ID, CARD_ID, USER_TOKEN);
+    private static MockHttpServletRequestBuilder requestTo(String endpoint) {
+        MockHttpServletRequestBuilder request = switch (endpoint) {
+            case "all" -> get("/events/all");
+            case "details" -> get("/events/{id}/details", EVENT_ID);
+            default -> post("/reservation").param("eventid", EVENT_ID.toString())
+                                           .param("seatcode", SEAT_CODE)
+                                           .param("cardid", CARD_ID);
+        };
+        return request.param("userid", USER_ID.toString());
     }
 
     private MockHttpServletResponse performReservation() throws Exception {
-        return performReservation(USER_TOKEN_HEADER);
-    }
-
-    private MockHttpServletResponse performReservation(String tokenHeader) throws Exception {
         return mockMvc.perform(post("/reservation")
-                                   .header(tokenHeader, USER_TOKEN)
+                                   .header(USER_TOKEN_HEADER, USER_TOKEN)
                                    .param("eventid", EVENT_ID.toString())
                                    .param("seatcode", SEAT_CODE)
                                    .param("userid", USER_ID.toString())

@@ -44,6 +44,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @WebMvcTest(controllers = PaymentController.class)
 class PaymentContractTest {
@@ -297,31 +298,38 @@ class PaymentContractTest {
     }
 
     @Test
-    void shouldAcceptTokenHeaderWhateverItsCase() throws Exception {
-        Payment payment = Payment.builder().paymentTransactionId(PAYMENT_REQUEST.paymentTransactionId()).build();
-        PaymentResponseDTO approvedResponse = PaymentResponseDTO.builder()
-                                                                .success(true)
-                                                                .paymentTransactionId(PAYMENT_REQUEST.paymentTransactionId())
-                                                                .build();
-        when(paymentService.pay(PAYMENT_REQUEST)).thenReturn(payment);
-        when(paymentConverter.convertToDTO(payment)).thenReturn(approvedResponse);
+    void shouldTreatNonLowerCaseTokenHeaderAsMissing() throws Exception {
+        doThrow(new TokenException(TokenError.EMPTY)).when(tokenValidator).validate(any(), isNull(), isNull());
 
-        MockHttpServletResponse response = performPay("X-User-Token", ContractJson.read("pay-request.json"));
+        MockHttpServletResponse response = performPay(ContractJson.read("pay-request.json"), "X-User-Token");
 
-        assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(ContractJson.read("pay-success.json"), response.getContentAsString(StandardCharsets.UTF_8));
-        verify(tokenValidator).validate(PAYMENT_REQUEST.userId(), USER_TOKEN, null);
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("pay-token-missing.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verify(tokenValidator).validate(PAYMENT_REQUEST.userId(), null, null);
+        verifyNoInteractions(paymentConverter, paymentService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x-user-token", "X-User-Token"})
+    void shouldRejectRepeatedTokenHeaderAsInvalid(String secondHeader) throws Exception {
+        MockHttpServletResponse response = performPay(ContractJson.read("pay-request.json"), USER_TOKEN_HEADER, secondHeader);
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("pay-token-invalid.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(tokenValidator, paymentConverter, paymentService);
     }
 
     private MockHttpServletResponse performPay(String requestBody) throws Exception {
-        return performPay(USER_TOKEN_HEADER, requestBody);
+        return performPay(requestBody, USER_TOKEN_HEADER);
     }
 
-    private MockHttpServletResponse performPay(String tokenHeader, String requestBody) throws Exception {
-        return mockMvc.perform(post(PAY_PATH)
-                                   .header(tokenHeader, USER_TOKEN)
-                                   .contentType(MediaType.APPLICATION_JSON)
-                                   .content(requestBody))
-                      .andReturn().getResponse();
+    private MockHttpServletResponse performPay(String requestBody, String... tokenHeaders) throws Exception {
+        MockHttpServletRequestBuilder request = post(PAY_PATH).contentType(MediaType.APPLICATION_JSON).content(requestBody);
+        for (String tokenHeader : tokenHeaders) {
+            request.header(tokenHeader, USER_TOKEN);
+        }
+        return mockMvc.perform(request).andReturn().getResponse();
     }
 }

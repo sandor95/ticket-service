@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -41,6 +42,8 @@ class TokenValidationContractTest {
             + "QkNCRkNGQTMwRkNDQjM2RjcyRENBMjJBODE3";
 
     private static final Integer EXPIRED_OR_INVALID_CODE = 10051;
+
+    private static final Integer TOKEN_MISSING_CODE = 10050;
 
     @Autowired
     private MockMvc mockMvc;
@@ -100,15 +103,32 @@ class TokenValidationContractTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"X-User-Token", "X-USER-TOKEN"})
-    void shouldAcceptTokenHeaderWhateverItsCase(String tokenHeader) throws Exception {
-        TokenValidationResultDTO validResult = TokenValidationResultDTO.builder().result(ValidationResult.SUCCESS).build();
-        when(validationService.validate(USER_ID, USER_TOKEN)).thenReturn(validResult);
+    void shouldTreatNonLowerCaseTokenHeaderAsMissing(String tokenHeader) throws Exception {
+        TokenValidationResultDTO missingResult = TokenValidationResultDTO.builder()
+                                                                         .result(ValidationResult.FAILURE)
+                                                                         .errorCode(TOKEN_MISSING_CODE)
+                                                                         .build();
+        when(validationService.validate(USER_ID, null)).thenReturn(missingResult);
 
         MockHttpServletResponse response = mockMvc.perform(post(VALIDATE_PATH, USER_ID).header(tokenHeader, USER_TOKEN))
                                                   .andReturn().getResponse();
 
         assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(ContractJson.read("token-valid.json"), response.getContentAsString(StandardCharsets.UTF_8));
-        verify(validationService).validate(USER_ID, USER_TOKEN);
+        ContractJson.assertMatches("{\"result\":\"FAILURE\",\"errorCode\":10050}",
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verify(validationService).validate(USER_ID, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x-user-token", "X-User-Token"})
+    void shouldRejectRepeatedTokenHeaderAsInvalid(String secondHeader) throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(post(VALIDATE_PATH, USER_ID).header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                                                      .header(secondHeader, USER_TOKEN))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("token-invalid.json"), response.getContentAsString(StandardCharsets.UTF_8));
+        verifyNoInteractions(validationService);
+        verify(journalService).save(any(Journal.class));
     }
 }

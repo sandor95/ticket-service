@@ -4,6 +4,8 @@ import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 import static hu.otp.ticket.service.core.api.CoreApiApplication.APP_NAME;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
+import hu.otp.ticket.service.UserTokenHeader;
+import hu.otp.ticket.service.core.api.exception.TokenError;
 import hu.otp.ticket.service.core.api.exception.TokenException;
 import hu.otp.ticket.service.core.api.model.Payment;
 import hu.otp.ticket.service.core.api.payment.exception.PaymentError;
@@ -25,6 +27,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -33,7 +36,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
@@ -78,10 +80,11 @@ public class PaymentController {
                             content = @Content(schema = @Schema(implementation = String.class)))}
     )
     @PostMapping("/pay")
-    public PaymentResponseDTO pay(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
+    public PaymentResponseDTO pay(HttpServletRequest request,
                                   @RequestBody PaymentRequestDTO requestDTO) throws PaymentException, TokenException {
         log.info("Payment request received with ID: {}", requestDTO.paymentTransactionId());
         validateParameters(requestDTO);
+        String token = UserTokenHeader.read(request).tokenOr(() -> new TokenException(TokenError.EXPIRED_OR_INVALID));
         tokenFormalValidator.validate(requestDTO.userId(), token, null);
         Payment approvedPayment = paymentService.pay(requestDTO);
         log.info("Successful payment: {}", approvedPayment.getPaymentTransactionId());

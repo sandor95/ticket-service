@@ -2,6 +2,7 @@ package hu.otp.ticket.service.main.api.controller;
 
 import static hu.otp.ticket.service.Const.*;
 
+import hu.otp.ticket.service.UserTokenHeader;
 import hu.otp.ticket.service.main.api.common.TokenValidationService;
 import hu.otp.ticket.service.main.api.exception.TokenValidationException;
 import hu.otp.ticket.service.ticket.api.client.model.ReservationResponseDTO;
@@ -13,12 +14,12 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClientException;
@@ -55,11 +56,12 @@ public class ReservationController {
                                 content = @Content(schema = @Schema(implementation = String.class)))}
     )
     @PostMapping("/reservation")
-    public ResponseEntity<ReservationResponseDTO> reserve(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
+    public ResponseEntity<ReservationResponseDTO> reserve(HttpServletRequest request,
                                           @RequestParam(EVENT_ID_PARAM) Long eventId,
                                           @RequestParam(SEAT_CODE_PARAM) String seatCode,
                                           @RequestParam(USER_ID_PARAM) Long userId,
                                           @RequestParam(CARD_ID_PARAM) String cardId) throws TokenValidationException {
+        String token = UserTokenHeader.read(request).tokenOr(TokenValidationException::invalidToken);
         tokenValidationService.validateToken(userId, token);
         try {
             ResponseEntity<ReservationResponseDTO> answer = ticketApiClient.reserveSeat(eventId, seatCode, userId, cardId,

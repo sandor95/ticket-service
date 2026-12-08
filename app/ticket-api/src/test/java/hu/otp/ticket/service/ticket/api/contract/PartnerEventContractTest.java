@@ -28,6 +28,9 @@ import hu.otp.ticket.service.ticket.api.partnerquery.EventQueryController;
 import hu.otp.ticket.service.ticket.api.partnerquery.EventQueryService;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -192,34 +195,37 @@ class PartnerEventContractTest {
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
     }
 
-    @Test
-    void shouldAcceptTokenHeaderWhateverItsCaseWhenListingEvents() throws Exception {
-        when(eventQueryService.getAllEventsFromPartner()).thenReturn(newYearsEveEvents());
+    @ParameterizedTest
+    @ValueSource(strings = {"/partner/event/all", "/partner/event/1"})
+    void shouldTreatNonLowerCaseTokenHeaderAsMissing(String path) throws Exception {
+        doThrow(new InvalidUserException(ReservationError.TOKEN_MISSING)).when(commonService).validateToken(USER_ID, null);
 
-        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/all")
+        MockHttpServletResponse response = mockMvc.perform(get(path)
                                                                .header(CAPITALIZED_TOKEN_HEADER, USER_TOKEN)
                                                                .param(USER_ID_PARAM, USER_ID.toString()))
                                                   .andReturn().getResponse();
 
-        assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(ContractJson.read("get-all-events.json"),
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("unauthorized-10050.json"),
                                    response.getContentAsString(StandardCharsets.UTF_8));
-        verify(commonService).validateToken(USER_ID, USER_TOKEN);
+        verify(commonService).validateToken(USER_ID, null);
+        verifyNoInteractions(eventQueryService);
     }
 
-    @Test
-    void shouldAcceptTokenHeaderWhateverItsCaseWhenQueryingEventDetails() throws Exception {
-        when(eventQueryService.getEvent(EVENT_ID)).thenReturn(newYearsEveDetails());
-
-        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/{id}", EVENT_ID)
-                                                               .header(CAPITALIZED_TOKEN_HEADER, USER_TOKEN)
+    @ParameterizedTest
+    @CsvSource({"/partner/event/all, x-user-token", "/partner/event/all, X-User-Token",
+                "/partner/event/1, x-user-token", "/partner/event/1, X-User-Token"})
+    void shouldRejectRepeatedTokenHeaderAsInvalid(String path, String secondHeader) throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(get(path)
+                                                               .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                                               .header(secondHeader, USER_TOKEN)
                                                                .param(USER_ID_PARAM, USER_ID.toString()))
                                                   .andReturn().getResponse();
 
-        assertEquals(HttpStatus.OK.value(), response.getStatus());
-        ContractJson.assertMatches(ContractJson.read("get-event-details.json"),
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("unauthorized-10051.json"),
                                    response.getContentAsString(StandardCharsets.UTF_8));
-        verify(commonService).validateToken(USER_ID, USER_TOKEN);
+        verifyNoInteractions(commonService, eventQueryService);
     }
 
     private static EventDataDTO newYearsEveEvents() {

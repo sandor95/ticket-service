@@ -3,7 +3,10 @@ package hu.otp.ticket.service.core.api.tokenvalidation;
 import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 import static hu.otp.ticket.service.core.api.CoreApiApplication.APP_NAME;
 
+import hu.otp.ticket.service.UserTokenHeader;
+import hu.otp.ticket.service.core.api.exception.TokenError;
 import hu.otp.ticket.service.core.api.tokenvalidation.model.TokenValidationResultDTO;
+import hu.otp.ticket.service.core.api.tokenvalidation.model.ValidationResult;
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
@@ -15,6 +18,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,9 +41,11 @@ public class TokenValidationController {
                           @Parameter(name = "userId", in = ParameterIn.PATH, description = "User id")}
     )
     @PostMapping("/validate/{userId}")
-    public TokenValidationResultDTO validate(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
+    public TokenValidationResultDTO validate(HttpServletRequest request,
                                              @PathVariable Long userId) {
-        TokenValidationResultDTO validationResultDTO = validationService.validate(userId, token);
+        UserTokenHeader header = UserTokenHeader.read(request);
+        TokenValidationResultDTO validationResultDTO = header.isDuplicate() ? invalidTokenResult()
+                                                                            : validationService.validate(userId, header.token());
         saveJournal(userId, validationResultDTO);
         return validationResultDTO;
     }
@@ -58,5 +64,12 @@ public class TokenValidationController {
     private String createJournalContent(Long userId, TokenValidationResultDTO validationResultDTO) {
         return "Token validation requested for user: [" + userId + "]\n"
                 + "Result: " + validationResultDTO;
+    }
+
+    private static TokenValidationResultDTO invalidTokenResult() {
+        return TokenValidationResultDTO.builder()
+                                       .result(ValidationResult.FAILURE)
+                                       .errorCode(TokenError.EXPIRED_OR_INVALID.errorCode)
+                                       .build();
     }
 }

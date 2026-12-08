@@ -4,11 +4,14 @@ import static hu.otp.ticket.service.Const.USER_ID_PARAM;
 import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 import static hu.otp.ticket.service.ticket.api.TicketApiApplication.APP_NAME;
 
+import hu.otp.ticket.service.UserTokenHeader;
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
 import hu.otp.ticket.service.ticket.api.common.CommonService;
+import hu.otp.ticket.service.ticket.api.exception.InvalidUserException;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
+import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationException;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationResponseDTO;
@@ -20,6 +23,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -60,7 +64,7 @@ public class ReservationController {
                                         content = @Content(schema = @Schema(implementation = String.class)))}
     )
     @PostMapping("/reserve/event/@{eventId}/seat/@{seatCode}")
-    public ReservationResponseDTO reserve(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
+    public ReservationResponseDTO reserve(HttpServletRequest request,
                                           @PathVariable Long eventId,
                                           @PathVariable String seatCode,
                                           @RequestParam(USER_ID_PARAM) Long userId,
@@ -68,6 +72,7 @@ public class ReservationController {
         String transactionId = Util.randomUuid();
         log.info("Seat reservation requested for seat {} at event {} for userId {}. Transaction started with Id: {}",
                 seatCode, eventId, userId, transactionId);
+        String token = UserTokenHeader.read(request).tokenOr(() -> new InvalidUserException(ReservationError.TOKEN_INVALID));
         commonService.validatePurchaseToken(userId, token);
         ReservationDTO reservationDTO = ReservationDTO.builder()
                                                       .userId(userId).cardId(cardId)
