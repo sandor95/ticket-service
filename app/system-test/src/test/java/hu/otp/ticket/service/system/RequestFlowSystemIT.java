@@ -111,11 +111,13 @@ class RequestFlowSystemIT extends SystemTestSupport {
 
     @Test
     void s15TokenExpiringDuringThePurchaseShouldRejectThePaymentAndReleaseTheSeat() {
-        Landscape.PARTNER_FAULTS.answerLate("GET", "/getEvent/.*", Timing.SLOW);
-        Landscape.PARTNER_FAULTS.answerLate("POST", "/hold/.*", Timing.SLOW);
-        DATA.expireTokenSoon(2000);
+        Landscape.PARTNER_FAULTS.answerLate("POST", "/hold/.*", Timing.SLOWER);
+        CompletableFuture<Answer> request = Timeline.meanwhile(() -> api.reserve(User.U2000, Data.E2));
+        // NOTE: T-31: the stored row shows that the token check passed; the token expires while the hold is slow
+        Waits.until("the accepted request", SETTLE, () -> !DATA.transactions(2000).isEmpty());
+        DATA.expireToken(2000);
 
-        Answer answer = api.reserve(User.U2000, Data.E2).assertError(401, 10051);
+        Answer answer = request.join().assertError(401, 10051);
 
         assertCancelled(answer.transactionId(), "payment rejected 10051");
         DATA.assertBalance("C0002", 2000);

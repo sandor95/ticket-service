@@ -3,7 +3,6 @@ package hu.otp.ticket.service.system;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -133,11 +132,9 @@ final class Data {
         return ticket.queryForObject("SELECT ATTEMPTS FROM RESERVATION WHERE TRANSACTION_ID = ?", Integer.class, transactionId);
     }
 
-    // NOTE: right after a full second of the database clock, so the token is valid for one more second
-    void expireTokenSoon(long userId) {
-        Waits.until("the start of a second", Duration.ofSeconds(2),
-                    () -> core.queryForObject("SELECT MICROSECOND(NOW(6))", Long.class) < 200_000);
-        core.update("UPDATE TOKEN SET VALID_TO = NOW() + INTERVAL 1 SECOND WHERE USER_ID = ?", userId);
+    // NOTE: T-31: expired by a whole minute, so neither the moment of the check nor a clock step of the Docker VM matters
+    void expireToken(long userId) {
+        core.update("UPDATE TOKEN SET VALID_TO = NOW() - INTERVAL 1 MINUTE WHERE USER_ID = ?", userId);
     }
 
     // NOTE: a state the scenario starts from, written as the services would have written it; due for the reconciler at once

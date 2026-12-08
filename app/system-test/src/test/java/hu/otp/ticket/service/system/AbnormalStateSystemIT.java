@@ -45,16 +45,18 @@ class AbnormalStateSystemIT extends SystemTestSupport {
         invariants.assertBalances();
     }
 
+    // NOTE: T-31: the reservation row, which the reconciler picks up, is written last, so the reconciler never sees it
+    // before the hold, the payment and the history exist
     private void paidReservationWhoseHoldExpiresNow() {
-        DATA.insertReservation(TRANSACTION, User.U2000, "PAID", 6);
-        DATA.ticket.update("UPDATE RESERVATION SET UPDATED_AT = NOW(3) - INTERVAL ? SECOND", Timing.MIN_AGE.toSeconds() - 1);
+        DATA.insertPayment(TRANSACTION, User.U2000, "PAID", null);
+        DATA.core.update("UPDATE BANK_CARD SET AMOUNT = 0 WHERE CARD_ID = 'C0002'");
         DATA.insertTransition(TRANSACTION, User.U2000, "->PENDING", "request accepted");
         DATA.insertTransition(TRANSACTION, User.U2000, "PENDING>HELD", "seat held");
         DATA.insertTransition(TRANSACTION, User.U2000, "HELD>PAID", "payment accepted");
-        DATA.insertPayment(TRANSACTION, User.U2000, "PAID", null);
-        DATA.core.update("UPDATE BANK_CARD SET AMOUNT = 0 WHERE CARD_ID = 'C0002'");
         DATA.partner.update("UPDATE TICKET SET HOLD_CALLER = 'TICKET-API', HOLD_TX_ID = ?, HOLD_EXPIRES_AT = NOW(3) + INTERVAL 1 "
                             + "SECOND WHERE EVENT_ID = 2 AND SEAT_ID = 1", TRANSACTION);
+        DATA.insertReservation(TRANSACTION, User.U2000, "PAID", 6);
+        DATA.ticket.update("UPDATE RESERVATION SET UPDATED_AT = NOW(3) - INTERVAL ? SECOND", Timing.MIN_AGE.toSeconds() - 1);
     }
 
     private void cancellingReservationWhoseSeatWasSoldByHand() {

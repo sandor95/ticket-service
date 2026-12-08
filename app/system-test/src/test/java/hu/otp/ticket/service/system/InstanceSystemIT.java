@@ -117,9 +117,8 @@ class InstanceSystemIT extends SystemTestSupport {
         Timeline timeline = new Timeline();
         final String transactionId = payThenLosePartner(User.U2000, Data.E2);
 
-        timeline.at(29);
-        final Timestamp lockedUntil = lockExpiryJobForDeadPod();
         Landscape.kill(Landscape.PARTNER_A);
+        final Timestamp lockedUntil = lockExpiryJobForDeadPod();
         timeline.at(40);
         Landscape.PARTNER_FAULTS.forwardTo(Landscape.PARTNER_B);
         Landscape.OUTAGES.restorePartner();
@@ -133,10 +132,20 @@ class InstanceSystemIT extends SystemTestSupport {
         invariants.assertAll();
     }
 
+    // NOTE: T-31: the lock is written long before the hold expires and ends 5 s after it, so a late test step does not
+    // matter. A round of partner B that was running at the write releases the lock by name, so the write is repeated
+    // until the lock survives one job interval
     private Timestamp lockExpiryJobForDeadPod() {
-        DATA.partner.update("INSERT INTO SHEDLOCK (NAME, LOCK_UNTIL, LOCKED_AT, LOCKED_BY) VALUES ('partner-hold-expiry', "
-                            + "NOW(3) + INTERVAL 5 SECOND, NOW(3), 'partner-a') ON DUPLICATE KEY UPDATE "
-                            + "LOCK_UNTIL = NOW(3) + INTERVAL 5 SECOND, LOCKED_AT = NOW(3), LOCKED_BY = 'partner-a'");
-        return DATA.partner.queryForObject("SELECT LOCK_UNTIL FROM SHEDLOCK WHERE NAME = 'partner-hold-expiry'", Timestamp.class);
+        Timestamp lockUntil = DATA.partner.queryForObject("SELECT HOLD_EXPIRES_AT + INTERVAL 5 SECOND FROM TICKET "
+                                                          + "WHERE EVENT_ID = 2 AND SEAT_ID = 1", Timestamp.class);
+        Waits.until("the lock of the dead pod", SETTLE, () -> {
+            DATA.partner.update("INSERT INTO SHEDLOCK (NAME, LOCK_UNTIL, LOCKED_AT, LOCKED_BY) VALUES ('partner-hold-expiry', "
+                                + "?, NOW(3), 'partner-a') ON DUPLICATE KEY UPDATE LOCK_UNTIL = ?, LOCKED_AT = NOW(3), "
+                                + "LOCKED_BY = 'partner-a'", lockUntil, lockUntil);
+            Waits.pause(Timing.MINUTE.multipliedBy(2));
+            return lockUntil.equals(DATA.partner.queryForObject("SELECT LOCK_UNTIL FROM SHEDLOCK WHERE NAME = "
+                                                                + "'partner-hold-expiry'", Timestamp.class));
+        });
+        return lockUntil;
     }
 }
