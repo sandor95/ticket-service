@@ -21,10 +21,10 @@ Open findings and decided work. T-01 to T-16 come from the documentation-versus-
 | T-15 | done | nit | main-api journals every error as `TOKEN_VALIDATION` |
 | FEAT-01 | done | feature | Compensation after a failed payment or reservation |
 | T-16 | done | minor | A concurrent payment of the same card reaches the client as 20999 |
-| T-17 | open | minor | ticket-api answers 500 for an unexpected partner answer in the pre-check |
-| T-18 | open | minor | Every integrity violation of the `PENDING` insert is read as a repeated request |
+| T-17 | done | minor | ticket-api answers 500 for an unexpected partner answer in the pre-check |
+| T-18 | done | minor | Every integrity violation of the `PENDING` insert is read as a repeated request |
 | T-19 | open | minor | The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests (to investigate) |
-| T-20 | open | minor | A failed release of the purchase lock replaces the decided answer |
+| T-20 | done | minor | A failed release of the purchase lock replaces the decided answer |
 | T-21 | open | nit | A voided payment is recorded as `payment rejected 10107` |
 | T-22 | done | minor | The Postman collection is not verified against the running services |
 | T-23 | done | minor | Header names of `x-user-token` are matched case-sensitively |
@@ -36,7 +36,6 @@ Open findings and decided work. T-01 to T-16 come from the documentation-versus-
 | T-29 | done | major | Money amounts are integers; use `BigDecimal` |
 | T-30 | open | minor | The REST paths are not versioned (`/v1`) |
 | T-31 | open | major | Timing-sensitive system tests fail intermittently on a loaded machine |
-| T-32 | open | minor | partner logs the raw `x-api-name` header of a rejected call (log injection) |
 | T-33 | deferred | minor | core-api void, refund and status endpoints do not authenticate the caller |
 | T-34 | deferred | minor | No readiness and liveness probes or business metrics |
 
@@ -217,6 +216,8 @@ Found in FEAT-01 phase P3b (review F1, 2026-12-03). `PartnerErrorMapper` turns a
 
 Done when: every pre-check partner answer that is not a definite rejection ends as 503 20404 without `transactionId` (plan 4 step 1), and a test per answer kind covers it.
 
+Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `PartnerGateway` answers every `RestClientException` that is not a known partner rejection (an unreadable body, a 4xx without a known code) as 20404, and a 2xx without `success` (no event list, no event details) is 20404 instead of 20001; the partner's own 404 90001 stays 20001. `PartnerGatewayTest` and `ReservationPreCheckTest` cover each kind. The event query endpoints (`partnerquery`) keep their behavior.
+
 ## T-18 Every integrity violation of the `PENDING` insert is read as a repeated request
 
 Found in FEAT-01 phase P3b (review F4, 2026-12-03). `ReservationServiceImpl.purchase` catches every `DataIntegrityViolationException` of `accept` as the seat key `UQ_EVENT_SEAT`. Another violation (a value too long for a column, a NOT NULL of the history row) reaches `RepeatedRequestAnswer`, which finds no row and answers 409 20012 ("retry later") on every attempt, hiding the real error.
@@ -224,6 +225,8 @@ Found in FEAT-01 phase P3b (review F4, 2026-12-03). `ReservationServiceImpl.purc
 Same pattern (assessment 2026-12-08): `takeLock` reads every `DataIntegrityViolationException` of the purchase lock insert as "lock held" (409 20012); it is fixed together with this item.
 
 Done when: only the seat key violation leads to the repeated-request answer, and only the lock key violation to "lock held"; any other violation is a server error that is logged with its cause, and a test covers each.
+
+Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `UniqueKeys.isViolated` reads the key name from Hibernate's `ConstraintViolationException` (MySQL reports `TABLE.KEY`); `purchase` and `takeLock` act only on `UQ_EVENT_SEAT` and `UQ_EVENT_USER`, and rethrow any other violation after an error log. `ReservationLockIT` and `ReservationTransitionIT` prove the key names on MySQL, including a too-long seat code that is not read as a repeat.
 
 ## T-19 The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests
 
@@ -240,6 +243,8 @@ Decided (product owner, 2026-12-03): when the purchase succeeded or the seat was
 Consequence to state in the fix (tribunal J2-1, 2026-12-08): while the stale lock stays, the same buyer's next purchase of the event answers 409 20012 for up to the lock's minimum age (`PT3M`) plus one reconciler round. The answer must say so (retry later), and a test pins it.
 
 Done when: a failed unlock is logged as an error and never changes the request's answer, and a test covers a successful purchase and a released seat with a failing unlock.
+
+Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `reserve` releases the lock through `release`, which logs a failed unlock as an error and keeps the answer; `ReservationServiceImplTest` covers a confirmed sale and a payment rejection (seat released) with a failing unlock. The J2-1 consequence (409 20012 until the reconciler removes the stale lock) is in the AsciiDoc; `ReservationLockIT` already pins the refusal and the release of a stale lock.
 
 ## T-21 A voided payment is recorded as `payment rejected 10107`
 
@@ -348,7 +353,7 @@ Plan: [specs/todo-28-trace-id/plan.md](specs/todo-28-trace-id/plan.md) (independ
 
 Work order (2026-12-07): [specs/todo-28-trace-id/implementation-brief.md](specs/todo-28-trace-id/implementation-brief.md). Decided by the user on 2026-12-07: `ticket-build all` counts as green when the only failure is one of the known T-31 tests with its evidence recorded (D28-8); the smoke test runs the five services as local JVMs on the compose infrastructure, without deleting data (D28-9).
 
-Delivered on 2026-12-07 (commits `2ed6b60`, `b240a1c`, `9c8bea5`, `c2bab32`, `4886308`, `4db3972`, `3188e06`; record: [specs/todo-28-trace-id/implementation-report.md](specs/todo-28-trace-id/implementation-report.md); rules for new code: [knowledge/engineering/trace-id.md](knowledge/engineering/trace-id.md)): module `lib/trace` with a filter, a REST interceptor, a RabbitMQ post-processor and listener advice and a `@Scheduled` advisor, wired by `@Import`, without AspectJ; `[%X{traceId:--}]` in every log pattern; `x-trace-id` echoed on every answer. `ticket-build all` is green, `TraceSystemIT` follows one purchase through all five services, and the local smoke test found the id in all five logs. No contract file changed and no test lost an assertion. New finding from the scope: T-32. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`).
+Delivered on 2026-12-07 (commits `2ed6b60`, `b240a1c`, `9c8bea5`, `c2bab32`, `4886308`, `4db3972`, `3188e06`; record: [specs/todo-28-trace-id/implementation-report.md](specs/todo-28-trace-id/implementation-report.md); rules for new code: [knowledge/engineering/trace-id.md](knowledge/engineering/trace-id.md)): module `lib/trace` with a filter, a REST interceptor, a RabbitMQ post-processor and listener advice and a `@Scheduled` advisor, wired by `@Import`, without AspectJ; `[%X{traceId:--}]` in every log pattern; `x-trace-id` echoed on every answer. `ticket-build all` is green, `TraceSystemIT` follows one purchase through all five services, and the local smoke test found the id in all five logs. No contract file changed and no test lost an assertion. New finding from the scope: T-32 (the raw `x-api-name` in a partner log line; dropped by the user on 2026-12-08, the log line stays as it is). Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`).
 
 Done when: one purchase through main-api shows the same trace id in the logs of main-api, ticket-api, core-api, partner and journal-api; tests cover propagation over REST and RabbitMQ and the MDC cleanup; and `ticket-build all` is green.
 
@@ -374,7 +379,7 @@ Scope:
 
 Plan: [specs/todo-29-money-bigdecimal/plan.md](specs/todo-29-money-bigdecimal/plan.md). Correction (2026-12-04): the reservation answers carry no amount; the changed contracts are core-api `/pay` and the event-details answers of partner, ticket-api and main-api.
 
-Delivered on 2026-12-07 (ADR-0012, plan steps 1 to 10): `BigDecimal` and `DECIMAL(19,4)` everywhere, `MoneyRules` validation and normalization, the expand migrations with the integer-only CHECK gate, and `number` amounts in the client specifications. Step 11, the gate release, was made on 2026-12-08 by the user's decision (no environment keeps data or runs the previous version): core-api V5 and V6, partner V4 and ticket-api V5 drop the CHECK constraints, and a system-test scenario buys a seat priced `1999.5` and the card is debited exactly. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`), before the gate release; the release changed only migrations and tests. Still open: a Pitest run after the release, to close the item formally.
+Delivered on 2026-12-07 (ADR-0012, plan steps 1 to 10): `BigDecimal` and `DECIMAL(19,4)` everywhere, `MoneyRules` validation and normalization, the expand migrations with the integer-only CHECK gate, and `number` amounts in the client specifications. Step 11, the gate release, was made on 2026-12-08 by the user's decision (no environment keeps data or runs the previous version): core-api V5 and V6, partner V4 and ticket-api V5 drop the CHECK constraints, and a system-test scenario buys a seat priced `1999.5` and the card is debited exactly. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`), before the gate release; the release changed only migrations and tests. Still open: a Pitest run after the release, to close the item formally. Review finding m-1 fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): ticket-api copies the partner seat price normalized (`MoneyRules.normalize`, D29-6).
 
 Done when: the ADR and the contract changes are approved; no money amount is an integer or floating-point type in code, schema or specification; migrations convert the existing data losslessly and are tested on a database at the previous version; every contract test passes with the approved files; and `ticket-build all` with Pitest is green.
 
@@ -412,14 +417,6 @@ Scope:
 - No product timeout or job interval changes only to make the tests pass.
 
 Done when: the control runs on `7820e47` are recorded; the setup races are removed; five consecutive `ticket-build all` runs pass the system tests; and the D28-8 rule ("one known T-31 failure counts as green") is retired. Decided by the user on 2026-12-08: D28-8 ends when T-31 closes.
-
-## T-32 partner logs the raw `x-api-name` header of a rejected call (log injection)
-
-Recorded on 2026-12-07 during T-28 (plan section 9). `ApiKeyFilter` writes the caller's `x-api-name` unchanged into its warning "Rejected partner API call without valid credentials, caller name: {}, path: {}". The header comes from an unauthenticated caller, so a value with CR, LF or other control characters can forge or split log lines; with the T-28 trace id the forged line can even carry another call's id. The trace id itself is safe: only `[A-Za-z0-9._-]{1,64}` is accepted.
-
-Scope: log only a sanitized or bounded form of the name (for example the accepted characters, cut to a fixed length, or only whether it was a known caller); check the other places that log a request header or parameter before validation.
-
-Done when: no log line contains an unvalidated header value, and a test sends a name with CR and LF and asserts the logged message has neither.
 
 ## T-33 core-api void, refund and status endpoints do not authenticate the caller (deferred)
 

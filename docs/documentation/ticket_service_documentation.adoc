@@ -71,7 +71,7 @@ A hibakódok a hívási láncon végig eljutnak a kliensig: a partner hibakódj�
 |A széket a véglegesítéskor már más vette meg, vagy az esemény közben elkezdődött; a fizetés visszatérítése elindul |400 |20010, 20011
 |Ugyanennek a felhasználónak ugyanerre az eseményre már fut egy kérése (például dupla kattintás), vagy a korábbi kísérlet felszabadítása még tart |409 |20012
 |Ugyanazzal a kártyával egy másik fizetés fut |409 |10110
-|Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz), vagy a szék ára hiányzik, érvénytelen, illetve ismeretlen a pénzneme (ez a zárolás előtt derül ki); zárolás után ismeretlen kimenetel esetén a reconciler felszabadítja a széket |503 |20404
+|Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz), váratlan választ ad (értelmezhetetlen body, ismert hibakód nélküli 4xx, sikertelen 2xx), vagy a szék ára hiányzik, érvénytelen, illetve ismeretlen a pénzneme (ez a zárolás előtt derül ki); zárolás után ismeretlen kimenetel esetén a reconciler felszabadítja a széket |503 |20404
 |A core-api nem elérhető a token ellenőrzésekor |503 |20999
 |Partner azonosítás hibás (konfigurációs hiba) |500 |20999
 |Váratlan hiba |500 |-
@@ -139,7 +139,7 @@ a pontos szabályok: `specs/feat-01-reservation/plan.md`.
 === Egy kérés folyamata (ticket-api)
 
 . Token ellenőrzés a core-api-nál, majd előellenőrzés a partnernél: az esemény és a szék létezik, az esemény nem kezdődött el; a szék árát és pénznemét innen veszi.
-. Kérészár (`RESERVATION_LOCK`) a felhasználó és az esemény párra: egy felhasználónak egy eseményre egyszerre egy kérése futhat (409 20012).
+. Kérészár (`RESERVATION_LOCK`) a felhasználó és az esemény párra: egy felhasználónak egy eseményre egyszerre egy kérése futhat (409 20012). A zár a kérés végén felszabadul; ha ez adatbázishiba miatt nem sikerül, a kérés válasza nem változik, a zárat a reconciler törli, amikor régebbi a `RECONCILER_MIN_AGE`-nél (alapból 3 perc). Addig ugyanennek a felhasználónak a vásárlásai ennél az eseménynél 409 20012-t kapnak.
 . Foglalási sor (`RESERVATION`) `PENDING` állapotban, új tranzakció ID-val. Ha a székre már van sor, a ticket-api a meglévő sor szerint válaszol: ugyanannak a felhasználónak a véglegesített foglalása 200, a függő 202, másé 400 20010. Így egy 202 után a kliens ugyanazzal a kéréssel ismeri meg a kimenetelt.
 . Hold a partnernél: siker esetén `HELD`; végleges elutasításnál a sor törlődik (`FAILED`), a válasz 400; ismeretlen kimenetelnél a sor `PENDING` marad, a válasz 503 20404, a reconciler felszabadítja a széket.
 . Fizetés a core-api-nál a tranzakció ID-val (idempotens): siker esetén `PAID`; végleges elutasításnál `CANCELLING`, a ticket-api felszabadítja a széket (cancel), a válasz a fizetés hibakódja; ismeretlen kimenetelnél a válasz 202.
