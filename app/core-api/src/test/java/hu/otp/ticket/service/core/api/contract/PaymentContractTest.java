@@ -296,9 +296,30 @@ class PaymentContractTest {
                                                   response.getContentAsString(StandardCharsets.UTF_8));
     }
 
+    @Test
+    void shouldAcceptTokenHeaderWhateverItsCase() throws Exception {
+        Payment payment = Payment.builder().paymentTransactionId(PAYMENT_REQUEST.paymentTransactionId()).build();
+        PaymentResponseDTO approvedResponse = PaymentResponseDTO.builder()
+                                                                .success(true)
+                                                                .paymentTransactionId(PAYMENT_REQUEST.paymentTransactionId())
+                                                                .build();
+        when(paymentService.pay(PAYMENT_REQUEST)).thenReturn(payment);
+        when(paymentConverter.convertToDTO(payment)).thenReturn(approvedResponse);
+
+        MockHttpServletResponse response = performPay("X-User-Token", ContractJson.read("pay-request.json"));
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("pay-success.json"), response.getContentAsString(StandardCharsets.UTF_8));
+        verify(tokenValidator).validate(PAYMENT_REQUEST.userId(), USER_TOKEN, null);
+    }
+
     private MockHttpServletResponse performPay(String requestBody) throws Exception {
+        return performPay(USER_TOKEN_HEADER, requestBody);
+    }
+
+    private MockHttpServletResponse performPay(String tokenHeader, String requestBody) throws Exception {
         return mockMvc.perform(post(PAY_PATH)
-                                   .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                   .header(tokenHeader, USER_TOKEN)
                                    .contentType(MediaType.APPLICATION_JSON)
                                    .content(requestBody))
                       .andReturn().getResponse();

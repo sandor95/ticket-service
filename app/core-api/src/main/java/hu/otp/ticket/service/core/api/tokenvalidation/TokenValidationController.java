@@ -3,8 +3,6 @@ package hu.otp.ticket.service.core.api.tokenvalidation;
 import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 import static hu.otp.ticket.service.core.api.CoreApiApplication.APP_NAME;
 
-import java.util.Map;
-
 import hu.otp.ticket.service.core.api.tokenvalidation.model.TokenValidationResultDTO;
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
@@ -39,8 +37,8 @@ public class TokenValidationController {
                           @Parameter(name = "userId", in = ParameterIn.PATH, description = "User id")}
     )
     @PostMapping("/validate/{userId}")
-    public TokenValidationResultDTO validate(@RequestHeader Map<String, String> headers, @PathVariable Long userId) {
-        String token = headers.get(X_USER_TOKEN);
+    public TokenValidationResultDTO validate(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
+                                             @PathVariable Long userId) {
         TokenValidationResultDTO validationResultDTO = validationService.validate(userId, token);
         saveJournal(userId, validationResultDTO);
         return validationResultDTO;

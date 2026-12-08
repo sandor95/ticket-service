@@ -42,6 +42,8 @@ class PartnerEventContractTest {
 
     private static final String USER_TOKEN_HEADER = "x-user-token";
 
+    private static final String CAPITALIZED_TOKEN_HEADER = "X-User-Token";
+
     private static final String USER_ID_PARAM = "userid";
 
     private static final Long USER_ID = 1000L;
@@ -188,6 +190,36 @@ class PartnerEventContractTest {
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), response.getStatus());
         ContractJson.assertMatches(expectedBody, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void shouldAcceptTokenHeaderWhateverItsCaseWhenListingEvents() throws Exception {
+        when(eventQueryService.getAllEventsFromPartner()).thenReturn(newYearsEveEvents());
+
+        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/all")
+                                                               .header(CAPITALIZED_TOKEN_HEADER, USER_TOKEN)
+                                                               .param(USER_ID_PARAM, USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("get-all-events.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verify(commonService).validateToken(USER_ID, USER_TOKEN);
+    }
+
+    @Test
+    void shouldAcceptTokenHeaderWhateverItsCaseWhenQueryingEventDetails() throws Exception {
+        when(eventQueryService.getEvent(EVENT_ID)).thenReturn(newYearsEveDetails());
+
+        MockHttpServletResponse response = mockMvc.perform(get("/partner/event/{id}", EVENT_ID)
+                                                               .header(CAPITALIZED_TOKEN_HEADER, USER_TOKEN)
+                                                               .param(USER_ID_PARAM, USER_ID.toString()))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("get-event-details.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verify(commonService).validateToken(USER_ID, USER_TOKEN);
     }
 
     private static EventDataDTO newYearsEveEvents() {

@@ -17,6 +17,8 @@ import hu.otp.ticket.service.core.api.tokenvalidation.model.ValidationResult;
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -94,5 +96,19 @@ class TokenValidationContractTest {
         assertEquals(USER_ID.toString(), journal.getValue().getUser());
         assertFalse(journal.getValue().getContent().contains(USER_TOKEN));
         assertTrue(journal.getValue().getContent().contains(USER_ID.toString()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"X-User-Token", "X-USER-TOKEN"})
+    void shouldAcceptTokenHeaderWhateverItsCase(String tokenHeader) throws Exception {
+        TokenValidationResultDTO validResult = TokenValidationResultDTO.builder().result(ValidationResult.SUCCESS).build();
+        when(validationService.validate(USER_ID, USER_TOKEN)).thenReturn(validResult);
+
+        MockHttpServletResponse response = mockMvc.perform(post(VALIDATE_PATH, USER_ID).header(tokenHeader, USER_TOKEN))
+                                                  .andReturn().getResponse();
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("token-valid.json"), response.getContentAsString(StandardCharsets.UTF_8));
+        verify(validationService).validate(USER_ID, USER_TOKEN);
     }
 }

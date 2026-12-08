@@ -265,12 +265,28 @@ class ReservationContractTest {
         verifyNoInteractions(journalService);
     }
 
+    @Test
+    void shouldAcceptTokenHeaderWhateverItsCase() throws Exception {
+        stubReserveReturningNewReservation();
+
+        MockHttpServletResponse response = performReservation("X-User-Token");
+
+        assertEquals(HttpStatus.OK.value(), response.getStatus());
+        ContractJson.assertMatches(ContractJson.read("reserve-success.json"),
+                                   response.getContentAsString(StandardCharsets.UTF_8));
+        verify(commonService).validatePurchaseToken(USER_ID, USER_TOKEN);
+    }
+
     private MockHttpServletResponse performReservation() throws Exception {
+        return performReservation(USER_TOKEN_HEADER);
+    }
+
+    private MockHttpServletResponse performReservation(String tokenHeader) throws Exception {
         try (MockedStatic<Util> util = mockStatic(Util.class)) {
             util.when(Util::randomUuid).thenReturn(TRANSACTION_ID);
             util.when(Util::sysdate).thenReturn(NOW);
             return mockMvc.perform(post(RESERVE_PATH, EVENT_ID, SEAT_CODE)
-                                       .header(USER_TOKEN_HEADER, USER_TOKEN)
+                                       .header(tokenHeader, USER_TOKEN)
                                        .param("userid", USER_ID.toString())
                                        .param("cardid", CARD_ID))
                           .andReturn().getResponse();

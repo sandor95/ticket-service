@@ -4,8 +4,6 @@ import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 import static hu.otp.ticket.service.core.api.CoreApiApplication.APP_NAME;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
-import java.util.Map;
-
 import hu.otp.ticket.service.core.api.exception.TokenException;
 import hu.otp.ticket.service.core.api.model.Payment;
 import hu.otp.ticket.service.core.api.payment.exception.PaymentError;
@@ -80,11 +78,11 @@ public class PaymentController {
                             content = @Content(schema = @Schema(implementation = String.class)))}
     )
     @PostMapping("/pay")
-    public PaymentResponseDTO pay(@RequestHeader Map<String, String> headers,
+    public PaymentResponseDTO pay(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
                                   @RequestBody PaymentRequestDTO requestDTO) throws PaymentException, TokenException {
         log.info("Payment request received with ID: {}", requestDTO.paymentTransactionId());
         validateParameters(requestDTO);
-        tokenFormalValidator.validate(requestDTO.userId(), headers.get(X_USER_TOKEN), null);
+        tokenFormalValidator.validate(requestDTO.userId(), token, null);
         Payment approvedPayment = paymentService.pay(requestDTO);
         log.info("Successful payment: {}", approvedPayment.getPaymentTransactionId());
         PaymentResponseDTO responseDTO = paymentConverter.convertToDTO(approvedPayment);

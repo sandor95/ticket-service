@@ -4,7 +4,6 @@ import static hu.otp.ticket.service.Const.USER_ID_PARAM;
 import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 
 import java.util.List;
-import java.util.Map;
 
 import hu.otp.ticket.service.main.api.common.TokenValidationService;
 import hu.otp.ticket.service.main.api.exception.TokenValidationException;
@@ -41,9 +40,8 @@ public class EventQueryController {
                                     content = @Content(schema = @Schema(implementation = Long.class)))}
     )
     @GetMapping("/all")
-    public List<EventDTO> getAllEvents(@RequestHeader Map<String, String> headers,
+    public List<EventDTO> getAllEvents(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
                                        @RequestParam(USER_ID_PARAM) Long userId) throws TokenValidationException {
-        String token = headers.get(X_USER_TOKEN);
         tokenValidationService.validateToken(userId, token);
         return ticketApiClient.getAllEvents(userId, token);
     }
@@ -58,10 +56,9 @@ public class EventQueryController {
                           @Parameter(name = USER_ID_PARAM, in = ParameterIn.QUERY, description = "Logged user ID")}
     )
     @GetMapping("/{id}/details")
-    public EventDetailsDTO getEvent(@RequestHeader Map<String, String> headers,
+    public EventDetailsDTO getEvent(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
                                     @PathVariable("id") Long eventId,
                                     @RequestParam(USER_ID_PARAM) Long userId) throws TokenValidationException {
-        String token = headers.get(X_USER_TOKEN);
         tokenValidationService.validateToken(userId, token);
         return ticketApiClient.getEventDetails(userId, eventId, token);
     }

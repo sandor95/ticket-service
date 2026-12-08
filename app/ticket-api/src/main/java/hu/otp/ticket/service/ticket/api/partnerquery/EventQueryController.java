@@ -4,7 +4,6 @@ import static hu.otp.ticket.service.Const.USER_ID_PARAM;
 import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 
 import java.util.List;
-import java.util.Map;
 
 import hu.otp.ticket.service.partner.client.model.EventDTO;
 import hu.otp.ticket.service.partner.client.model.EventDataDTO;
@@ -42,9 +41,9 @@ public class EventQueryController {
                           @Parameter(name = USER_ID_PARAM, in = ParameterIn.QUERY, description = "Logged user ID")}
     )
     @GetMapping("/all")
-    public List<EventDTO> getAllEvents(@RequestHeader Map<String, String> headers,
+    public List<EventDTO> getAllEvents(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
                                        @RequestParam(USER_ID_PARAM) Long userId) {
-        commonService.validateToken(userId, headers.get(X_USER_TOKEN));
+        commonService.validateToken(userId, token);
         EventDataDTO allEvents = eventQueryService.getAllEventsFromPartner();
         return eventConverter.convertToInternalDTO(allEvents);
     }
@@ -59,10 +58,10 @@ public class EventQueryController {
                           @Parameter(name = USER_ID_PARAM, in = ParameterIn.QUERY, description = "Logged user ID")}
     )
     @GetMapping("/{id}")
-    public EventDetailsDTO getEvent(@RequestHeader Map<String, String> headers,
+    public EventDetailsDTO getEvent(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
                                     @PathVariable("id") Long eventId,
                                     @RequestParam(USER_ID_PARAM) Long userId) {
-        commonService.validateToken(userId, headers.get(X_USER_TOKEN));
+        commonService.validateToken(userId, token);
         EventDetailsDataDTO event = eventQueryService.getEvent(eventId);
         return eventConverter.convertToInternalDTO(event);
     }

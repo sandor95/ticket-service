@@ -4,8 +4,6 @@ import static hu.otp.ticket.service.Const.USER_ID_PARAM;
 import static hu.otp.ticket.service.Const.X_USER_TOKEN;
 import static hu.otp.ticket.service.ticket.api.TicketApiApplication.APP_NAME;
 
-import java.util.Map;
-
 import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
@@ -62,7 +60,7 @@ public class ReservationController {
                                         content = @Content(schema = @Schema(implementation = String.class)))}
     )
     @PostMapping("/reserve/event/@{eventId}/seat/@{seatCode}")
-    public ReservationResponseDTO reserve(@RequestHeader Map<String, String> headers,
+    public ReservationResponseDTO reserve(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
                                           @PathVariable Long eventId,
                                           @PathVariable String seatCode,
                                           @RequestParam(USER_ID_PARAM) Long userId,
@@ -70,7 +68,6 @@ public class ReservationController {
         String transactionId = Util.randomUuid();
         log.info("Seat reservation requested for seat {} at event {} for userId {}. Transaction started with Id: {}",
                 seatCode, eventId, userId, transactionId);
-        String token = headers.get(X_USER_TOKEN);
         commonService.validatePurchaseToken(userId, token);
         ReservationDTO reservationDTO = ReservationDTO.builder()
                                                       .userId(userId).cardId(cardId)

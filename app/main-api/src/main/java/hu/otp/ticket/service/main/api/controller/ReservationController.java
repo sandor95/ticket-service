@@ -2,8 +2,6 @@ package hu.otp.ticket.service.main.api.controller;
 
 import static hu.otp.ticket.service.Const.*;
 
-import java.util.Map;
-
 import hu.otp.ticket.service.main.api.common.TokenValidationService;
 import hu.otp.ticket.service.main.api.exception.TokenValidationException;
 import hu.otp.ticket.service.ticket.api.client.model.ReservationResponseDTO;
@@ -57,12 +55,11 @@ public class ReservationController {
                                 content = @Content(schema = @Schema(implementation = String.class)))}
     )
     @PostMapping("/reservation")
-    public ResponseEntity<ReservationResponseDTO> reserve(@RequestHeader Map<String, String> headers,
+    public ResponseEntity<ReservationResponseDTO> reserve(@RequestHeader(name = X_USER_TOKEN, required = false) String token,
                                           @RequestParam(EVENT_ID_PARAM) Long eventId,
                                           @RequestParam(SEAT_CODE_PARAM) String seatCode,
                                           @RequestParam(USER_ID_PARAM) Long userId,
                                           @RequestParam(CARD_ID_PARAM) String cardId) throws TokenValidationException {
-        String token = headers.get(X_USER_TOKEN);
         tokenValidationService.validateToken(userId, token);
         try {
             ResponseEntity<ReservationResponseDTO> answer = ticketApiClient.reserveSeat(eventId, seatCode, userId, cardId,
