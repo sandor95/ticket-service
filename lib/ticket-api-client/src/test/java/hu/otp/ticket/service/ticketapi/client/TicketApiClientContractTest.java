@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -85,6 +86,20 @@ class TicketApiClientContractTest {
         assertEquals(EVENT_ID, details.getEventId());
         assertEquals(2, details.getSeats().size());
         assertTrue(details.getSeats().get(0).getReserved());
+        assertEquals(new BigDecimal("1000"), details.getSeats().get(0).getPrice());
+    }
+
+    @Test
+    void shouldReadFractionalSeatPriceExactly() throws IOException {
+        String body = Files.readString(PROVIDER_CONTRACTS.resolve("get-event-details.json"), StandardCharsets.UTF_8)
+                           .replace("{ \"id\": \"S2\", \"price\": 1000,", "{ \"id\": \"S2\", \"price\": 1999.5,");
+        ticket.stubFor(get(urlPathEqualTo("/partner/event/1")).willReturn(aResponse().withStatus(200)
+                                                                          .withHeader("Content-Type", "application/json")
+                                                                          .withBody(body)));
+
+        EventDetailsDTO details = client.getEventDetails(USER_ID, EVENT_ID, USER_TOKEN);
+
+        assertEquals(new BigDecimal("1999.5"), details.getSeats().get(1).getPrice());
     }
 
     @Test
