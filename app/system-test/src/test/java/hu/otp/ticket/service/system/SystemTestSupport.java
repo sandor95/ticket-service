@@ -66,7 +66,8 @@ abstract class SystemTestSupport {
 
     // NOTE: the purchase is paid, then the partner becomes unreachable for ticket-api before the confirm call
     String payThenLosePartner(User user, long eventId) {
-        Landscape.CORE_FAULTS.answerLate("POST", "/pay", Timing.SLOW);
+        // NOTE: T-31: the partner is cut while the payment is slow; 2 s leave room on a loaded machine
+        Landscape.CORE_FAULTS.answerLate("POST", "/pay", Timing.SLOWER);
         CompletableFuture<Answer> request = Timeline.meanwhile(() -> api.reserve(user, eventId));
         awaitHeld(user);
         Landscape.OUTAGES.cutPartner();

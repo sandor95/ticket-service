@@ -11,11 +11,14 @@ final class Timing {
     // NOTE: reconciler.min-age of the ticket-api scenario profile
     static final Duration MIN_AGE = Duration.ofSeconds(5);
 
-    // NOTE: longer than any read timeout of the scenario profile (1.5 s), so the stopped answer counts as lost
-    static final Duration LOST = Duration.ofSeconds(4);
+    // NOTE: 2 s longer than any read timeout of the scenario profile (3 s), so the stopped answer counts as lost
+    static final Duration LOST = Duration.ofSeconds(5);
 
     // NOTE: shorter than the read timeout: a slow but successful call
     static final Duration SLOW = Duration.ofMillis(800);
+
+    // NOTE: 1 s shorter than the read timeout: a call slow enough for the test to change data while it runs
+    static final Duration SLOWER = Duration.ofSeconds(2);
 
     private Timing() {
     }

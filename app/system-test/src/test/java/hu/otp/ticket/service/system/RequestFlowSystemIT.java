@@ -134,7 +134,8 @@ class RequestFlowSystemIT extends SystemTestSupport {
 
     @Test
     void s19SeatSoldBetweenPreCheckAndHoldShouldFailTheReservation() {
-        Landscape.PARTNER_FAULTS.answerLate("GET", "/getEvent/.*", Timing.SLOW);
+        // NOTE: T-31: the other reseller has at least 1.5 s to sell the seat while the pre-check waits for the partner
+        Landscape.PARTNER_FAULTS.answerLate("GET", "/getEvent/.*", Timing.SLOWER);
         CompletableFuture<Answer> request = Timeline.meanwhile(() -> api.reserve(User.U3000, Data.E2));
         Waits.pause(Timing.SLOW.dividedBy(2));
         api.otherReseller("hold", Data.E2, "tx-other");

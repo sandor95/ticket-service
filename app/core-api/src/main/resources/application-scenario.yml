@@ -1,3 +1,4 @@
 # NOTE: system scenario suite only (app/system-test): one scenario minute is one second; never active in production
 core-api:
-  payment-lock-ttl: 3s
+  # NOTE: twice ticket-api's scenario read timeout, the same ratio as the production defaults (60 s and 30 s)
+  payment-lock-ttl: 6s
