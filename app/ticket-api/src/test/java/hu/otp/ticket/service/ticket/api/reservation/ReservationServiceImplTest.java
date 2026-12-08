@@ -33,6 +33,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
@@ -153,6 +154,40 @@ class ReservationServiceImplTest {
         // then
         assertSame(existing, answer);
         verifyNoInteractions(seatGateway, paymentGateway);
+        verify(lockService).unlock(lock);
+    }
+
+    // NOTE: T-20
+    @Test
+    void shouldKeepTheSaleAnswerWhenTheLockReleaseFails() throws ReservationException {
+        // given
+        stubPaidPurchase();
+        when(seatGateway.confirm(any())).thenReturn(RemoteOutcome.success(123L));
+        doThrow(new DataAccessResourceFailureException("database down")).when(lockService).unlock(lock);
+
+        // when
+        Reservation confirmed = reservationService.reserve(request());
+
+        // then
+        assertEquals(123L, confirmed.getPartnerReservationId());
+        verify(transitions).move(confirmed, CONFIRMED, "sale confirmed 123");
+        verify(lockService).unlock(lock);
+    }
+
+    // NOTE: T-20
+    @Test
+    void shouldKeepTheReleasedSeatAnswerWhenTheLockReleaseFails() {
+        // given
+        when(seatGateway.hold(any())).thenReturn(RemoteOutcome.success(HOLD_EXPIRES_AT));
+        when(paymentGateway.pay(any(), anyString())).thenReturn(RemoteOutcome.rejected(10101));
+        doThrow(new DataAccessResourceFailureException("database down")).when(lockService).unlock(lock);
+
+        // when
+        ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.reserve(request()));
+
+        // then
+        assertFailure(exception, ReservationError.CARD_LIMIT, TX);
+        verify(settlement).cancel(any(), eq("payment rejected 10101"));
         verify(lockService).unlock(lock);
     }
 

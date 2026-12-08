@@ -119,7 +119,17 @@ public class ReservationServiceImpl implements ReservationService {
         try {
             return purchase(dto);
         } finally {
+            release(lock);
+        }
+    }
+
+    // NOTE: T-20: a failed release never replaces the decided answer. The lock stays until the reconciler removes it
+    // as stale (RECONCILER_MIN_AGE); until then the same user's purchases at the event answer 409 20012
+    private void release(ReservationLock lock) {
+        try {
             lockService.unlock(lock);
+        } catch (RuntimeException ex) {
+            log.error("Purchase lock {} was not released; the reconciler removes it as stale", lock.getTransactionId(), ex);
         }
     }
 
