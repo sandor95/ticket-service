@@ -7,6 +7,7 @@ Project knowledge that is neither documentation of the product nor code: environ
 | Note | Content |
 |---|---|
 | [environment/local-toolchain.md](environment/local-toolchain.md) | JDK, Maven, settings, Docker on the development machine |
+| [environment/docker-vm-clock.md](environment/docker-vm-clock.md) | the Docker VM clock steps back by up to 1.27 s; which ITs and system tests it breaks, and how to read such a red run |
 | [engineering/maven-isolated-build.md](engineering/maven-isolated-build.md) | project-local Maven settings, wrapper, Enforcer, pitfalls |
 | [engineering/mapstruct-mappers.md](engineering/mapstruct-mappers.md) | MapStruct mappers: shared config, no logic in generated code, naming against the gate patterns, test wiring |
 | [engineering/trace-id.md](engineering/trace-id.md) | trace id: entry points and scopes, MDC copy for new threads, `@Import` wiring, the infrastructure-role advisor, test pitfalls |

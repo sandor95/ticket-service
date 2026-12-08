@@ -1,6 +1,6 @@
 # TODO
 
-Findings of the documentation-versus-behavior review of 2026-12-02. Every item is decided as "to fix"; item T-02 is deferred. Status `done` means fixed in the working tree and verified on 2026-12-02 by `ticket-build all` (255 unit tests, 21 integration tests with Testcontainers, 2 skipped by `@Disabled`) and Pitest (every module at or above 97%).
+Open findings and decided work. T-01 to T-16 come from the documentation-versus-behavior review of 2026-12-02; later items from the FEAT-01 reviews, the merge review and the project status assessment of 2026-12-08 ([specs/assessment-2026-12-08/](specs/assessment-2026-12-08/), tribunal verdict in `tribunal/verdict.md`). Status `done` means fixed and verified by `ticket-build all`; the item says when its Pitest run is still open. State on 2026-12-08: `ticket-build all` is green at `a60874a` (896 tests, 34 of them system tests). Pitest is not bound to a step: it runs as an extra goal with the `all` or `it` step, never with `unit` (see `CLAUDE.md`).
 
 | ID | Status | Severity | Item |
 |---|---|---|---|
@@ -31,12 +31,14 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-24 | open | nit | Postman: `Pay` ignores the collection variables; the default seat is sold in the seed |
 | T-25 | open | critical | The REST APIs are code-first; migrate them to OpenAPI contract-first |
 | T-26 | open | minor | core-api: a parallel `/pay` with the same transaction id can answer 10110 for a debited payment |
-| T-27 | open | minor | Structural mappings are handwritten; introduce MapStruct |
+| T-27 | done | minor | Structural mappings are handwritten; introduce MapStruct |
 | T-28 | done | major | No trace id across the services; calls cannot be followed in the logs |
 | T-29 | done | major | Money amounts are integers; use `BigDecimal` |
 | T-30 | open | minor | The REST paths are not versioned (`/v1`) |
-| T-31 | open | minor | Timing-sensitive system tests fail intermittently on a loaded machine |
+| T-31 | open | major | Timing-sensitive system tests fail intermittently on a loaded machine |
 | T-32 | open | minor | partner logs the raw `x-api-name` header of a rejected call (log injection) |
+| T-33 | deferred | minor | core-api void, refund and status endpoints do not authenticate the caller |
+| T-34 | deferred | minor | No readiness and liveness probes or business metrics |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -219,7 +221,9 @@ Done when: every pre-check partner answer that is not a definite rejection ends 
 
 Found in FEAT-01 phase P3b (review F4, 2026-12-03). `ReservationServiceImpl.purchase` catches every `DataIntegrityViolationException` of `accept` as the seat key `UQ_EVENT_SEAT`. Another violation (a value too long for a column, a NOT NULL of the history row) reaches `RepeatedRequestAnswer`, which finds no row and answers 409 20012 ("retry later") on every attempt, hiding the real error.
 
-Done when: only the seat key violation leads to the repeated-request answer; any other violation is a server error that is logged with its cause, and a test covers both.
+Same pattern (assessment 2026-12-08): `takeLock` reads every `DataIntegrityViolationException` of the purchase lock insert as "lock held" (409 20012); it is fixed together with this item.
+
+Done when: only the seat key violation leads to the repeated-request answer, and only the lock key violation to "lock held"; any other violation is a server error that is logged with its cause, and a test covers each.
 
 ## T-19 The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests
 
@@ -232,6 +236,8 @@ Done when: a test with several parallel lock attempts of one key shows the actua
 Found in FEAT-01 phase P3b (review F3, 2026-12-03). `ReservationServiceImpl.reserve` releases the purchase lock in `finally`. If `unlock` throws (for example a transient database error), its exception replaces the answer already decided: the client gets 500, which main-api turns into 202 20999 without `transactionId`. The lock stays until the reconciler removes it as stale.
 
 Decided (product owner, 2026-12-03): when the purchase succeeded or the seat was released, a failed unlock writes an error log and the request keeps its answer; the stale lock is left to the reconciler's cleanup.
+
+Consequence to state in the fix (tribunal J2-1, 2026-12-08): while the stale lock stays, the same buyer's next purchase of the event answers 409 20012 for up to the lock's minimum age (`PT3M`) plus one reconciler round. The answer must say so (retry later), and a test pins it.
 
 Done when: a failed unlock is logged as an error and never changes the request's answer, and a test covers a successful purchase and a released seat with a failing unlock.
 
@@ -257,7 +263,9 @@ ticket-api (`partnerquery/EventQueryController`, `reservation/ReservationControl
 
 Delivered on 2026-12-08 (commits `813f5da`, `4c72d79`; record: [specs/todo-23-header-case/implementation-report.md](specs/todo-23-header-case/implementation-report.md)): the eight methods in core-api, main-api and ticket-api read the token through `@RequestHeader(name = X_USER_TOKEN, required = false) String`, which matches the name case-insensitively; a missing token still answers 401 10050. Contract tests send `X-User-Token` and `X-USER-TOKEN`, and `HeaderCaseSystemIT` buys a seat through main-api on a real Tomcat with `X-User-Token`; every new test failed on the old code first. The springdoc output keeps one `x-user-token` parameter per operation, now with an explicit `required: false`. No contract file changed and no test lost an assertion. Still open: the Pitest run.
 
-Revised on 2026-12-08 by the user's decision after the T-23 validation ([ADR-0013](specs/adr/0013-user-token-header-lower-case-one-line.md); commits `9817956`, `1f2d4f6`, `f839916`; record: [specs/todo-23-header-case/strict-header-report.md](specs/todo-23-header-case/strict-header-report.md)): only one header line named exactly `x-user-token` is read, through `UserTokenHeader` (`lib/common`). Another case is treated as a missing token (10050); two or more lines in any case answer the endpoint's invalid-token answer (10051) without a call to core-api. The contract tests and `HeaderCaseSystemIT` now assert these answers; the OpenAPI output is back to its pre-T-23 form. Still open: the Pitest run.
+Revised on 2026-12-08 by the user's decision after the T-23 validation ([ADR-0013](specs/adr/0013-user-token-header-lower-case-one-line.md); commits `9817956`, `1f2d4f6`, `f839916`; record: [specs/todo-23-header-case/strict-header-report.md](specs/todo-23-header-case/strict-header-report.md)): only one header line named exactly `x-user-token` is read, through `UserTokenHeader` (`lib/common`). Another case is treated as a missing token (10050); two or more lines in any case answer the endpoint's invalid-token answer (10051) without a call to core-api. The contract tests and `HeaderCaseSystemIT` now assert these answers; the OpenAPI output is back to its pre-T-23 form. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`).
+
+Follow-up of the assessment (tribunal M-2, commit `4538c8c`): ticket-api journals a repeated header as an invalid token (`CommonService.rejectRepeatedToken`), still without a call to core-api. Still open: a Pitest run of ticket-api after `4538c8c`.
 
 ## T-24 Postman: `Pay` ignores the collection variables; the default seat is sold in the seed
 
@@ -311,7 +319,7 @@ Scope and constraints:
 
 Decided by the user (2026-12-07): MapStruct 1.6.3 with `lombok-mapstruct-binding` 0.2.0; scope is the structural mappings plus the mixed ones whose business part is a caller-computed parameter; the generated `*MapperImpl` classes are excluded from JaCoCo and Pitest, and any logic in a mapping lives in counted, tested handwritten code. Work order: [specs/todo-27-mapstruct/implementation-brief.md](specs/todo-27-mapstruct/implementation-brief.md).
 
-Delivered on 2026-12-07 (commits `60d959f`, `88ac8e0`, `daf70d7`, `e196518`; record: [specs/todo-27-mapstruct/implementation-report.md](specs/todo-27-mapstruct/implementation-report.md); how to write a mapper: [knowledge/engineering/mapstruct-mappers.md](knowledge/engineering/mapstruct-mappers.md)): the processor order, the shared `MapperDefaults`, the gate exclusions of the generated implementations, and seven mappers in journal-api, core-api, partner and ticket-api. Every module build is green, no contract file changed, and no test lost an assertion. Still open: a green `ticket-build all`, which failed three times on one timing-sensitive system test each (T-31), and the Pitest run.
+Delivered on 2026-12-07 (commits `60d959f`, `88ac8e0`, `daf70d7`, `e196518`; record: [specs/todo-27-mapstruct/implementation-report.md](specs/todo-27-mapstruct/implementation-report.md); how to write a mapper: [knowledge/engineering/mapstruct-mappers.md](knowledge/engineering/mapstruct-mappers.md)): the processor order, the shared `MapperDefaults`, the gate exclusions of the generated implementations, and seven mappers in journal-api, core-api, partner and ticket-api. Every module build is green, no contract file changed, and no test lost an assertion. Closed on 2026-12-08: `ticket-build all` with Pitest is green at `1092cc6` (`.build-logs/20261208-164616-all.log`); the earlier red runs were T-31 timing failures.
 
 Done when: the processor order is set, the listed structural mappings use mappers with unit tests, no contract test changes, and `ticket-build all` with Pitest is green.
 
@@ -340,7 +348,7 @@ Plan: [specs/todo-28-trace-id/plan.md](specs/todo-28-trace-id/plan.md) (independ
 
 Work order (2026-12-07): [specs/todo-28-trace-id/implementation-brief.md](specs/todo-28-trace-id/implementation-brief.md). Decided by the user on 2026-12-07: `ticket-build all` counts as green when the only failure is one of the known T-31 tests with its evidence recorded (D28-8); the smoke test runs the five services as local JVMs on the compose infrastructure, without deleting data (D28-9).
 
-Delivered on 2026-12-07 (commits `2ed6b60`, `b240a1c`, `9c8bea5`, `c2bab32`, `4886308`, `4db3972`, `3188e06`; record: [specs/todo-28-trace-id/implementation-report.md](specs/todo-28-trace-id/implementation-report.md); rules for new code: [knowledge/engineering/trace-id.md](knowledge/engineering/trace-id.md)): module `lib/trace` with a filter, a REST interceptor, a RabbitMQ post-processor and listener advice and a `@Scheduled` advisor, wired by `@Import`, without AspectJ; `[%X{traceId:--}]` in every log pattern; `x-trace-id` echoed on every answer. `ticket-build all` is green, `TraceSystemIT` follows one purchase through all five services, and the local smoke test found the id in all five logs. No contract file changed and no test lost an assertion. Still open: the Pitest run. New finding from the scope: T-32.
+Delivered on 2026-12-07 (commits `2ed6b60`, `b240a1c`, `9c8bea5`, `c2bab32`, `4886308`, `4db3972`, `3188e06`; record: [specs/todo-28-trace-id/implementation-report.md](specs/todo-28-trace-id/implementation-report.md); rules for new code: [knowledge/engineering/trace-id.md](knowledge/engineering/trace-id.md)): module `lib/trace` with a filter, a REST interceptor, a RabbitMQ post-processor and listener advice and a `@Scheduled` advisor, wired by `@Import`, without AspectJ; `[%X{traceId:--}]` in every log pattern; `x-trace-id` echoed on every answer. `ticket-build all` is green, `TraceSystemIT` follows one purchase through all five services, and the local smoke test found the id in all five logs. No contract file changed and no test lost an assertion. New finding from the scope: T-32. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`).
 
 Done when: one purchase through main-api shows the same trace id in the logs of main-api, ticket-api, core-api, partner and journal-api; tests cover propagation over REST and RabbitMQ and the MDC cleanup; and `ticket-build all` is green.
 
@@ -366,7 +374,7 @@ Scope:
 
 Plan: [specs/todo-29-money-bigdecimal/plan.md](specs/todo-29-money-bigdecimal/plan.md). Correction (2026-12-04): the reservation answers carry no amount; the changed contracts are core-api `/pay` and the event-details answers of partner, ticket-api and main-api.
 
-Delivered on 2026-12-07 (ADR-0012, plan steps 1 to 10): `BigDecimal` and `DECIMAL(19,4)` everywhere, `MoneyRules` validation and normalization, the expand migrations with the integer-only CHECK gate, and `number` amounts in the client specifications. Step 11, the gate release, was made on 2026-12-08 by the user's decision (no environment keeps data or runs the previous version): core-api V5 and V6, partner V4 and ticket-api V5 drop the CHECK constraints, and a system-test scenario buys a seat priced `1999.5` and the card is debited exactly. Still open: the Pitest run (with the `all` or `it` step, not `unit`).
+Delivered on 2026-12-07 (ADR-0012, plan steps 1 to 10): `BigDecimal` and `DECIMAL(19,4)` everywhere, `MoneyRules` validation and normalization, the expand migrations with the integer-only CHECK gate, and `number` amounts in the client specifications. Step 11, the gate release, was made on 2026-12-08 by the user's decision (no environment keeps data or runs the previous version): core-api V5 and V6, partner V4 and ticket-api V5 drop the CHECK constraints, and a system-test scenario buys a seat priced `1999.5` and the card is debited exactly. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`), before the gate release; the release changed only migrations and tests. Still open: a Pitest run after the release, to close the item formally.
 
 Done when: the ADR and the contract changes are approved; no money amount is an integer or floating-point type in code, schema or specification; migrations convert the existing data losslessly and are tested on a database at the previous version; every contract test passes with the approved files; and `ticket-build all` with Pitest is green.
 
@@ -380,7 +388,7 @@ Done when: the ADR is accepted; the versioned paths are served next to the old o
 
 ## T-31 Timing-sensitive system tests fail intermittently on a loaded machine
 
-Recorded on 2026-12-07 during the T-27 validation. Three `ticket-build all` runs on the same code each failed one different system test; every one of them passed in the other runs and in the last run before T-27 (10:45 the same day). The system-test module took 12 to 13 minutes in every run, the green one included, so the runs were not systematically slower. Observed causes, from the service logs in `app/system-test/target/system-logs`:
+Recorded on 2026-12-07 during the T-27 validation. Severity raised to major on 2026-12-08 (assessment): the D28-8 rule lets one known failure count as green, so a real regression in these scenarios can hide behind it. Three `ticket-build all` runs on the same code each failed one different system test; every one of them passed in the other runs and in the last run before T-27 (10:45 the same day). The system-test module took 12 to 13 minutes in every run, the green one included, so the runs were not systematically slower. Observed causes, from the service logs in `app/system-test/target/system-logs`:
 
 - `InstanceSystemIT.s22`: core-api stored the payment as `PAID` after 1.49 s; ticket-api's scenario read timeout is 1500 ms, so it answered 202 / 20999 instead of 200.
 - `InstanceSystemIT.s25`: the hold expired (`EXPIRE` at 14:07:12.345) before the test inserted the dead pod's expiry job lock (14:07:14.096, both on the partner database clock): the step `timeline.at(29)` was reached late, so the scenario's precondition did not hold.
@@ -391,6 +399,11 @@ None of the failures is in mapping code. The FEAT-01 code review already named t
 Observed since: the T-28 `ticket-build all` run of 2026-12-07 16:18 (`.build-logs/20261207-161813-all.log`, after T-27 and T-28) was green, with `InstanceSystemIT.s22`, `s25` and `AbnormalStateSystemIT.s18` passing and no rerun; the system-test module took 11:58 min. One green run does not show that the races are gone.
 
 The T-23 `ticket-build all` run of 2026-12-08 13:21 (`.build-logs/20261208-132145-all.log`) failed `InstanceSystemIT.s22` alone, with the known signature: core-api received the payment at 13:39:31.392 and stored it as `PAID` at 13:39:32.859 (1.47 s, 1.41 s of it after the payment lock was taken), and ticket-api answered 202 / 20999 at 13:39:32.905, after its 1500 ms scenario read timeout. `s25` and `s18` passed; no rerun.
+
+Also in scope (assessment 2026-12-08):
+
+- `RequestFlowSystemIT.s15` (token expiry) back-dates the token on the database clock (`Data.java`) while core-api checks the expiry on the JVM clock (`UserTokenBusinessValidator`) (review p-1); the scenario uses one clock.
+- The Docker VM clock steps back (measured 1.27 s and 0.71 s, also after a WSL restart; [knowledge/environment/docker-vm-clock.md](knowledge/environment/docker-vm-clock.md)). ShedLock `usingDbTime` and every assertion that compares a database time with a JVM time are exposed; the tests tolerate it or avoid the comparison.
 
 Scope:
 
@@ -407,3 +420,15 @@ Recorded on 2026-12-07 during T-28 (plan section 9). `ApiKeyFilter` writes the c
 Scope: log only a sanitized or bounded form of the name (for example the accepted characters, cut to a fixed length, or only whether it was a known caller); check the other places that log a request header or parameter before validation.
 
 Done when: no log line contains an unvalidated header value, and a test sends a name with CR and LF and asserts the logged message has neither.
+
+## T-33 core-api void, refund and status endpoints do not authenticate the caller (deferred)
+
+Recorded on 2026-12-08 (assessment, tribunal P-1). core-api's `POST /pay/{transactionId}/void`, `POST /pay/{transactionId}/refund` and `GET /pay/{transactionId}` take no credential; only the network keeps them internal. Severity minor by the user's decision (2026-12-08): nothing but ticket-api reaches core-api for now; it rises to major once core-api is reachable by others. Deferred until a deployment is planned.
+
+Done when: the deployment exposes core-api beyond the service network, or a decision names service-to-service authentication; then only ticket-api can call these endpoints, and a test rejects another caller.
+
+## T-34 No readiness and liveness probes or business metrics (deferred)
+
+Recorded on 2026-12-08 (assessment, tribunal J2-2). `spring-boot-starter-actuator` is on the classpath (`app/pom.xml`), but no `application.yml` has a `management` setting: readiness and liveness probes are not configured, and the purchase flow publishes no metric (pending answers, reconciler rounds, expired holds). In the multi-pod target an orchestrator cannot tell a starting or stuck pod from a healthy one. Deferred by the user (2026-12-08) until the multi-pod rollout.
+
+Done when: every service answers readiness and liveness probes that check its database and broker, and the purchase flow publishes counters for 202 answers, reconciler outcomes and expired holds.

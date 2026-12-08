@@ -34,6 +34,8 @@ Each step is one `mvn -B -ntp -o clean <goals>` run; several steps run in the gi
 - `release`: `release:prepare release:perform`, local only: no push, no deploy
 - `all`: `verify`, from check to docs; never releases
 
+Pitest has no step of its own: add it as an extra goal to `all` or `it` (`all -- org.pitest:pitest-maven:mutationCoverage`), never to `unit`; in the `test` phase the reactor modules' `target/classes` are scanned as test roots and the green-suite precondition fails.
+
 Options:
 
 - `--online`: allow downloads (the default is offline, `-o`); on Windows it sets `MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT` for this run only

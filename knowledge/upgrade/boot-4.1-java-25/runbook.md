@@ -125,7 +125,7 @@ Store the expected JSON bodies as test resources (`src/test/resources/contract/<
 
 0.7 **R-6 Journal round trip IT:** RabbitMQ container loaded with `tools/rabbit_mq/definitions.json`; send through `ExternalJournalService`, consume with the journal-api listener, assert the `JOURNAL` row.
 
-0.8 Build `all` and `it` on Java 17; run Pitest once (`build.sh unit -- org.pitest:pitest-maven:mutationCoverage`) to record the baseline score. Commit `test: add regression safety net before the spring boot 4 upgrade` (split by service if large). Tag `regression-baseline`.
+0.8 Build `all` and `it` on Java 17; run Pitest once (`build.sh all -- org.pitest:pitest-maven:mutationCoverage`; not with `unit`, see `CLAUDE.md`) to record the baseline score. Commit `test: add regression safety net before the spring boot 4 upgrade` (split by service if large). Tag `regression-baseline`.
 
 Exit: `all` green, R-1 to R-6 green, baseline numbers (test count, coverage, mutation score) written in the phase report.
 

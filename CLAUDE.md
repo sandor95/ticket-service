@@ -20,7 +20,8 @@ ticket-service simulates a ticket reservation system as Spring Boot microservice
 - **Never** build with the user-level Maven settings: they may route downloads through an organisation's repository. `.mvn/maven.config` forces `.mvn/settings.xml` (Maven Central only); do not bypass it with `-s` or `-gs`. Background: [knowledge/engineering/maven-isolated-build.md](knowledge/engineering/maven-isolated-build.md).
 - Only `./mvnw`; the machine's own `mvn` is not a build tool for this project.
 - Build with the JDK named in [knowledge/environment/local-toolchain.md](knowledge/environment/local-toolchain.md) (`--java-home`); the default `java` on the PATH is older than the project's Java version.
-- Quality gates (Checkstyle, Enforcer, JaCoCo 97%, Pitest 97%) are never weakened to get a passing build.
+- Quality gates (Checkstyle, Enforcer, JaCoCo 97%, Pitest 97%) are never weakened to get a passing build. Both coverage gates exclude the same class groups (root `pom.xml`): `*Application*`, `*Configuration*`, `*Const*`, `*Controller*`, `*Exception*`, `*Error*`, `*Gateway*`, `*Mock*`, `model` packages and the generated `*MapperImpl`. The controllers are covered by the contract tests instead; a new exclusion is a gate change and needs the user's decision.
+- **Pitest** is not bound to a step: run it as an extra goal with the `all` or `it` step (`build.sh all -- org.pitest:pitest-maven:mutationCoverage`), never with `unit`. In the `test` phase the reactor modules' `target/classes` directories are scanned as test roots, Pitest's green-suite precondition then fails on main classes, and the report shows a misleading timeout.
 
 ## Behavior and tests
 

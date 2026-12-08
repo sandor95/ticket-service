@@ -1,6 +1,6 @@
 # Frontend brief: ticket-service web client
 
-This brief is written for a coding agent that builds a browser frontend for ticket-service. It describes the backend as it is on branch `feature/todo-23-27-28-29` (2026-12-08): the reservation flow of FEAT-01 plus decimal money amounts (TODO T-29), the trace id (TODO T-28) and the strict user token header rule (TODO T-23, ADR-0013). The frontend must work against that backend **without any backend change**. Planned backend changes that the frontend must already tolerate are listed in section 4.5. All paths are absolute paths on the development machine; the repository root is `C:\projects\vibe\ticket-service`.
+This brief is written for a coding agent that builds a browser frontend for ticket-service. It describes the backend as it is on `master` after the merge of branch `assessment/tribunal-2026-12-08` (2026-12-08): the reservation flow of FEAT-01 plus decimal money amounts (TODO T-29), the trace id (TODO T-28) and the strict user token header rule (TODO T-23, ADR-0013). The frontend must work against that backend **without any backend change**. Planned backend changes that the frontend must already tolerate are listed in section 4.5. All paths are absolute paths on the development machine; the repository root is `C:\projects\vibe\ticket-service`.
 
 ## 1. Goal
 
@@ -78,7 +78,7 @@ Every call carries the header `x-user-token: <token>` and the query parameter `u
 
 #### 4.2.1 Money amounts
 
-`price` is a JSON number in plain notation without trailing zeros (`1000`, `1999.5`), positive, with at most 13 integer digits and at most the currency's fraction digits (HUF: 2, ISO 4217); ADR `C:\projects\vibe\ticket-service\specs\adr\0012-money-amounts-as-decimal.md`. Every price is still whole today: a database constraint keeps amounts whole until the gate release (T-29 plan step 11). Within these limits a JavaScript `number` holds every price exactly. Display it with `Intl.NumberFormat('hu-HU', {style: 'currency', currency})`, which shows the currency's own decimals; never compute totals with floating-point arithmetic.
+`price` is a JSON number in plain notation without trailing zeros (`1000`, `1999.5`), positive, with at most 13 integer digits and at most the currency's fraction digits (HUF: 2, ISO 4217); ADR `C:\projects\vibe\ticket-service\specs\adr\0012-money-amounts-as-decimal.md`. Fractional prices are stored since the gate release of 2026-12-08 (ADR-0012 point 8), so the frontend must expect them; the seed prices are whole. Within these limits a JavaScript `number` holds every price exactly. Display it with `Intl.NumberFormat('hu-HU', {style: 'currency', currency})`, which shows the currency's own decimals; never compute totals with floating-point arithmetic.
 
 Error body of every endpoint: `{success: false, errorCode}`; `reserveSeat` adds `transactionId` (may be null) and null event fields. An unexpected error answers 500 `{message, id}`.
 
