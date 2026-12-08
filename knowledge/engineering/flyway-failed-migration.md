@@ -31,9 +31,9 @@ Run as the Flyway user (`FLYWAY_USER`) against the service's database. Do it whi
    Prefer the `DELETE`: `repair` also realigns the checksums of every applied migration, which hides an edited migration.
 5. Restart one pod and check its log for "Successfully applied"; then roll the rest.
 
-## Case: core-api `V3__money_as_decimal.sql`
+## Case: a script with two `ALTER` statements
 
-The script converts `BANK_CARD.AMOUNT`, then `PAYMENT.AMOUNT`. If the second `ALTER` fails, `BANK_CARD` is already `DECIMAL(19,4)` with `CK_BANK_CARD_AMOUNT_WHOLE`.
+Worked example: core-api's first version of `V3__money_as_decimal.sql` converted `BANK_CARD.AMOUNT`, then `PAYMENT.AMOUNT`. If the second `ALTER` had failed, `BANK_CARD` would already have been `DECIMAL(19,4)` with `CK_BANK_CARD_AMOUNT_WHOLE`. The script was split on 2026-12-08 into `V3__bank_card_amount_as_decimal.sql` and `V4__payment_amount_as_decimal.sql`, one `ALTER` each, before it had run on any database that keeps its data; the steps below show the undo for such a script.
 
 - Check:
   ```sql
@@ -50,7 +50,7 @@ The script converts `BANK_CARD.AMOUNT`, then `PAYMENT.AMOUNT`. If the second `AL
   ```
 - Then steps 4 and 5.
 
-partner's `V3__price_as_decimal.sql` and ticket-api's `V4__amount_as_decimal.sql` hold one `ALTER` each: after a failure the schema is unchanged, and only steps 4 and 5 are needed.
+Every money migration now holds one `ALTER` (core-api V3 and V4, partner's `V3__price_as_decimal.sql`, ticket-api's `V4__amount_as_decimal.sql`): after a failure the schema is unchanged, and only steps 4 and 5 are needed.
 
 ## Rule for new migrations
 

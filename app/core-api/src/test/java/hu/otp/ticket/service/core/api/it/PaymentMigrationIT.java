@@ -19,7 +19,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-// NOTE: T-29 (ADR-0012): the V3 expand migration on a V2 schema with integer rows, and how a service of the previous
+// NOTE: T-29 (ADR-0012): the V3 and V4 expand migrations on a V2 schema with integer rows, and how a service of the previous
 // version reads the DECIMAL column into its Long or Integer field
 class PaymentMigrationIT extends IntegrationTestSupport {
 

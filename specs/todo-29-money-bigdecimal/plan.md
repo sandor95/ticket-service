@@ -128,7 +128,7 @@ D29-6, the boundary rules:
 
 | Service | Migration (expand) | Statements |
 |---|---|---|
-| core-api | `V3__money_as_decimal.sql` | `SET SESSION lock_wait_timeout = 30;` then `ALTER TABLE BANK_CARD MODIFY AMOUNT DECIMAL(19,4) NOT NULL COMMENT 'Actual amount', ADD CONSTRAINT CK_BANK_CARD_AMOUNT_WHOLE CHECK (AMOUNT = TRUNCATE(AMOUNT, 0) AND AMOUNT <= 2147483647);` and the same for `PAYMENT.AMOUNT` (`NULL`, `CK_PAYMENT_AMOUNT_WHOLE`; a null passes a CHECK) |
+| core-api | `V3__money_as_decimal.sql` (split on 2026-12-08 into `V3__bank_card_amount_as_decimal.sql` and `V4__payment_amount_as_decimal.sql`) | `SET SESSION lock_wait_timeout = 30;` then `ALTER TABLE BANK_CARD MODIFY AMOUNT DECIMAL(19,4) NOT NULL COMMENT 'Actual amount', ADD CONSTRAINT CK_BANK_CARD_AMOUNT_WHOLE CHECK (AMOUNT = TRUNCATE(AMOUNT, 0) AND AMOUNT <= 2147483647);` and the same for `PAYMENT.AMOUNT` (`NULL`, `CK_PAYMENT_AMOUNT_WHOLE`; a null passes a CHECK) |
 | partner | `V3__price_as_decimal.sql` | `TICKET.PRICE DECIMAL(19,4) NOT NULL COMMENT 'Ticket price in the event currency'` (a comment added; there is none today) with `CK_TICKET_PRICE_WHOLE` (`<= 2147483647`) |
 | ticket-api | `V4__amount_as_decimal.sql` | `RESERVATION.AMOUNT DECIMAL(19,4) NULL COMMENT ...` with `CK_RESERVATION_AMOUNT_WHOLE` (`<= 2147483647`, the range of the source price) |
 
@@ -139,11 +139,11 @@ Notes:
 - **Locking:**
   - A column type change uses `ALGORITHM=COPY`: the table is rebuilt and concurrent DML is blocked.
   - Before that, the `ALTER` waits for the metadata lock behind open transactions; core-api's payments run up to 30 s. New DML queues behind the waiting `ALTER`.
-  - `lock_wait_timeout = 30` bounds that wait. A timeout fails the migration and the pod's start. A restart does not retry it: MySQL has no transactional DDL, so Flyway records the failure (`success = 0`) and stops every later start at validation; recovery is manual ([knowledge/engineering/flyway-failed-migration.md](../../knowledge/engineering/flyway-failed-migration.md); ADR-0012 erratum of 2026-12-08). core-api's V3 holds two `ALTER` statements and can be left half applied.
+  - `lock_wait_timeout = 30` bounds that wait. A timeout fails the migration and the pod's start. A restart does not retry it: MySQL has no transactional DDL, so Flyway records the failure (`success = 0`) and stops every later start at validation; recovery is manual ([knowledge/engineering/flyway-failed-migration.md](../../knowledge/engineering/flyway-failed-migration.md); ADR-0012 erratum of 2026-12-08). core-api's V3 held two `ALTER` statements and could be left half applied; it was split into V3 (`BANK_CARD`) and V4 (`PAYMENT`) on 2026-12-08 (tribunal verdict P-7).
   - The tables are small, so the rebuild itself takes milliseconds to seconds. The ADR states the bound: at most about 30 s of wait plus the rebuild.
 - **The seed** (`db/seed/V1_1__seed_data.sql`) stays valid.
 - **A credit or debit that breaks a CHECK** fails in MySQL strict mode (error 3819). Before the gate, a fractional amount is rejected by the database. After the gate, a credit past 15 integer digits fails as out of range. Both are failures, not silent truncation; at 13 accepted integer digits the second cannot happen through the API.
-- **Gate migrations (step 11):** core-api V4, partner V4, ticket-api V5 (`ALTER TABLE ... DROP CHECK ...`), or the next free numbers then.
+- **Gate migrations (step 11):** core-api V5, partner V4, ticket-api V5 (`ALTER TABLE ... DROP CHECK ...`), or the next free numbers then.
 
 ### 5.2 Code
 
