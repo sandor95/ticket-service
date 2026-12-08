@@ -25,9 +25,18 @@ final class Api {
     }
 
     Answer reserve(User user, long eventId, Map<String, String> headers) {
-        String query = "/reservation?eventid=" + eventId + "&seatcode=S1&userid=" + user.id() + "&cardid=" + user.card();
-        return send(HttpRequest.newBuilder(URI.create(Landscape.MAIN.url() + query)).header("x-user-token", user.token())
+        return send(HttpRequest.newBuilder(reservationUri(user, eventId)).header("x-user-token", user.token())
                                .POST(HttpRequest.BodyPublishers.noBody()), headers);
+    }
+
+    Answer reserveWithTokenHeader(User user, long eventId, String tokenHeader) {
+        return send(HttpRequest.newBuilder(reservationUri(user, eventId)).header(tokenHeader, user.token())
+                               .POST(HttpRequest.BodyPublishers.noBody()));
+    }
+
+    private static URI reservationUri(User user, long eventId) {
+        String query = "/reservation?eventid=" + eventId + "&seatcode=S1&userid=" + user.id() + "&cardid=" + user.card();
+        return URI.create(Landscape.MAIN.url() + query);
     }
 
     Answer reserveAt(ServiceContainer ticketPod, User user, long eventId) {
