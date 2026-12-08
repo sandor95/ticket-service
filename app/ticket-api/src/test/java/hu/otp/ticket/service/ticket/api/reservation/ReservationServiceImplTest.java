@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -21,6 +22,7 @@ import hu.otp.ticket.service.ticket.api.reservation.model.RemoteOutcome;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
 import hu.otp.ticket.service.ticket.api.reservation.remote.PaymentGateway;
 import hu.otp.ticket.service.ticket.api.reservation.remote.SeatGateway;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -130,7 +132,7 @@ class ReservationServiceImplTest {
     @Test
     void shouldAnswerPurchaseInProgressWithoutTransactionIdWhenTheLockIsTaken() {
         // given
-        when(lockService.lock(7L, 2000L, TX)).thenThrow(new DataIntegrityViolationException("UQ_EVENT_USER"));
+        when(lockService.lock(7L, 2000L, TX)).thenThrow(keyViolation("RESERVATION_LOCK.UQ_EVENT_USER"));
 
         // when
         ReservationException exception = assertThrows(ReservationException.class, () -> reservationService.reserve(request()));
@@ -145,7 +147,7 @@ class ReservationServiceImplTest {
     void shouldAnswerByTheExistingRowWhenTheSeatKeyExists() throws ReservationException {
         // given
         Reservation existing = Reservation.builder().transactionId("tx-0").status(CONFIRMED).build();
-        when(transitions.accept(any(Reservation.class))).thenThrow(new DataIntegrityViolationException("UQ_EVENT_SEAT"));
+        when(transitions.accept(any(Reservation.class))).thenThrow(keyViolation("RESERVATION.UQ_EVENT_SEAT"));
         when(repeatedRequestAnswer.answer(any(ReservationDTO.class))).thenReturn(existing);
 
         // when
@@ -154,6 +156,40 @@ class ReservationServiceImplTest {
         // then
         assertSame(existing, answer);
         verifyNoInteractions(seatGateway, paymentGateway);
+        verify(lockService).unlock(lock);
+    }
+
+    // NOTE: T-18
+    @Test
+    void shouldFailAsServerErrorWhenTheLockInsertBreaksAnotherConstraint() {
+        // given
+        DataIntegrityViolationException tooLong = new DataIntegrityViolationException("Data too long for column");
+        when(lockService.lock(7L, 2000L, TX)).thenThrow(tooLong);
+
+        // when
+        DataIntegrityViolationException exception = assertThrows(DataIntegrityViolationException.class,
+                                                                  () -> reservationService.reserve(request()));
+
+        // then
+        assertSame(tooLong, exception);
+        verifyNoInteractions(transitions);
+        verify(lockService, never()).unlock(any());
+    }
+
+    // NOTE: T-18
+    @Test
+    void shouldFailAsServerErrorWhenThePendingInsertBreaksAnotherConstraint() {
+        // given
+        DataIntegrityViolationException otherKey = keyViolation("RESERVATION.TRANSACTION_ID");
+        when(transitions.accept(any(Reservation.class))).thenThrow(otherKey);
+
+        // when
+        DataIntegrityViolationException exception = assertThrows(DataIntegrityViolationException.class,
+                                                                  () -> reservationService.reserve(request()));
+
+        // then
+        assertSame(otherKey, exception);
+        verifyNoInteractions(repeatedRequestAnswer, seatGateway, paymentGateway);
         verify(lockService).unlock(lock);
     }
 
@@ -302,6 +338,12 @@ class ReservationServiceImplTest {
     private void stubPaidPurchase() {
         when(seatGateway.hold(any())).thenReturn(RemoteOutcome.success(HOLD_EXPIRES_AT));
         when(paymentGateway.pay(any(), anyString())).thenReturn(RemoteOutcome.success(true));
+    }
+
+    private static DataIntegrityViolationException keyViolation(String constraintName) {
+        SQLException duplicate = new SQLException("Duplicate entry", "23000", 1062);
+        return new DataIntegrityViolationException("could not execute statement",
+                new ConstraintViolationException("could not execute statement", duplicate, constraintName));
     }
 
     private static void assertFailure(ReservationException exception, ReservationError error, String transactionId) {

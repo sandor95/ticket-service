@@ -16,6 +16,7 @@ import hu.otp.ticket.service.ticket.api.exception.PartnerRejectedException;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationLock;
 import hu.otp.ticket.service.ticket.api.persistentlayer.DatabaseClock;
+import hu.otp.ticket.service.ticket.api.persistentlayer.UniqueKeys;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationConflictException;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationException;
@@ -137,6 +138,10 @@ public class ReservationServiceImpl implements ReservationService {
         try {
             return lockService.lock(dto.getEventId(), dto.getUserId(), dto.getTransactionId());
         } catch (DataIntegrityViolationException ex) {
+            if (!UniqueKeys.isViolated(ex, UniqueKeys.EVENT_USER)) {
+                log.error("Purchase lock of user {} at event {} was not stored", dto.getUserId(), dto.getEventId(), ex);
+                throw ex;
+            }
             log.info("User {} already purchases at event {}", dto.getUserId(), dto.getEventId());
             throw new ReservationException(PURCHASE_IN_PROGRESS, null);
         }
@@ -147,6 +152,10 @@ public class ReservationServiceImpl implements ReservationService {
         try {
             reservation = transitions.accept(reservationMapper.toPendingReservation(dto));
         } catch (DataIntegrityViolationException ex) {
+            if (!UniqueKeys.isViolated(ex, UniqueKeys.EVENT_SEAT)) {
+                log.error("Reservation {} was not stored", dto.getTransactionId(), ex);
+                throw ex;
+            }
             return repeatedRequestAnswer.answer(dto);
         }
         try {

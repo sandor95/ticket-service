@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
 import hu.otp.ticket.service.ticket.api.model.ReservationStatus;
 import hu.otp.ticket.service.ticket.api.persistentlayer.ReservationRepository;
+import hu.otp.ticket.service.ticket.api.persistentlayer.UniqueKeys;
 import hu.otp.ticket.service.ticket.api.reservation.ReservationReasons;
 import hu.otp.ticket.service.ticket.api.reservation.ReservationTransitionService;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationConflictException;
@@ -204,6 +205,23 @@ class ReservationTransitionIT extends IntegrationTestSupport {
         assertEquals(4, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM RESERVATION_HISTORY WHERE EVENT_ID = ? "
                                                     + "AND SEAT_CODE = ?", Integer.class, EVENT_ID, confirmed.getSeatCode()),
                      "the refused insert leaves no history row");
+    }
+
+    // NOTE: T-18: only the seat key violation of the insert is read as a repeated request
+    @Test
+    void shouldTellTheSeatKeyViolationApartFromAnyOtherViolation() {
+        // given
+        Reservation pending = acceptedReservation();
+
+        // when
+        DataIntegrityViolationException duplicate = assertThrows(DataIntegrityViolationException.class,
+                                                                 () -> transitions.accept(newReservation(pending.getSeatCode())));
+        DataIntegrityViolationException tooLong = assertThrows(DataIntegrityViolationException.class,
+                                                               () -> transitions.accept(newReservation("SEAT-CODE-TOO-LONG")));
+
+        // then
+        assertEquals(List.of(true, false), List.of(UniqueKeys.isViolated(duplicate, UniqueKeys.EVENT_SEAT),
+                                                   UniqueKeys.isViolated(tooLong, UniqueKeys.EVENT_SEAT)));
     }
 
     private void moveInOtherTransaction(Reservation reservation, ReservationStatus target) {

@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 import hu.otp.ticket.service.ticket.api.model.ReservationLock;
+import hu.otp.ticket.service.ticket.api.persistentlayer.UniqueKeys;
 import hu.otp.ticket.service.ticket.api.reservation.ReservationLockService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,8 +45,12 @@ class ReservationLockIT extends IntegrationTestSupport {
         // given
         lockService.lock(5102L, 2002L, tx());
 
-        // when, then
-        assertThrows(DataIntegrityViolationException.class, () -> lockService.lock(5102L, 2002L, tx()));
+        // when
+        DataIntegrityViolationException refused = assertThrows(DataIntegrityViolationException.class,
+                                                               () -> lockService.lock(5102L, 2002L, tx()));
+
+        // then
+        assertTrue(UniqueKeys.isViolated(refused, UniqueKeys.EVENT_USER), "T-18: the lock key is named in the violation");
     }
 
     @Test
