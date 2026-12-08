@@ -1,6 +1,6 @@
 # Frontend brief: ticket-service web client
 
-This brief is written for a coding agent that builds a browser frontend for ticket-service. It describes the backend as it is on branch `feature/todo-23-27-28-29` (2026-12-08): the reservation flow of FEAT-01 plus decimal money amounts (TODO T-29), the trace id (TODO T-28) and case-insensitive header names (TODO T-23). The frontend must work against that backend **without any backend change**. Planned backend changes that the frontend must already tolerate are listed in section 4.5. All paths are absolute paths on the development machine; the repository root is `C:\projects\vibe\ticket-service`.
+This brief is written for a coding agent that builds a browser frontend for ticket-service. It describes the backend as it is on branch `feature/todo-23-27-28-29` (2026-12-08): the reservation flow of FEAT-01 plus decimal money amounts (TODO T-29), the trace id (TODO T-28) and the strict user token header rule (TODO T-23, ADR-0013). The frontend must work against that backend **without any backend change**. Planned backend changes that the frontend must already tolerate are listed in section 4.5. All paths are absolute paths on the development machine; the repository root is `C:\projects\vibe\ticket-service`.
 
 ## 1. Goal
 
@@ -128,7 +128,7 @@ Recorded in `C:\projects\vibe\ticket-service\TODO.md`; none of them is implement
 
 ### 5.1 Token format and rules
 
-- Header name: `x-user-token`. The services match header names case-insensitively (TODO T-23, fixed), so `X-User-Token` works too; write it in lower case in code and in the proxy anyway, as every example here does.
+- Header name: exactly `x-user-token`, in lower case, sent once (ADR-0013, `C:\projects\vibe\ticket-service\specs\adr\0013-user-token-header-lower-case-one-line.md`). Another case (`X-User-Token`) is treated as a missing token: 401 10050. Two `x-user-token` lines, in any case, answer 401 10051. `fetch` and axios send the name as written; keep it lower case in code and make sure the dev proxy neither renames nor duplicates it.
 - The token is Base64 of `email&userId&deviceHash`. core-api accepts it if the token row exists, the user id in the token equals `userid`, the e-mail and the device belong to the user, and `VALID_TO` is in the future (`C:\projects\vibe\ticket-service\app\core-api\src\main\java\hu\otp\ticket\service\core\api\tokenvalidation\validator\UserTokenBusinessValidator.java`).
 - The frontend cannot create a token; it only uses the seed tokens.
 

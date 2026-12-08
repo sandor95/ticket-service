@@ -44,8 +44,8 @@ Out of scope:
 | Provider | Endpoints | Peculiarities |
 |---|---|---|
 | partner | `GET /getEvents`, `GET /getEvent/{id}`, `POST /hold\|confirm\|cancel/event/{eventId}/seat/{seatCode}` | See the bullets below the table. |
-| core-api | `POST /token/validate/{userId}`, `POST /pay`, `GET /pay/{transactionId}`, `POST /pay/{transactionId}/void`, `POST /pay/{transactionId}/refund` | Headers come in as `@RequestHeader Map` (`x-user-token`; missing means 10050 in code). No Bean Validation; `PaymentController.hasInvalidParameter` answers 10104. Statuses 200, 400, 401, 409, 500 with four body types: `PaymentResponseDTO`, `PaymentStatusDTO`, `TokenValidationResultDTO`, `ErrorMessage`. `currency` is the `Currency` enum (documented as string); an unknown value answers 400 `ErrorMessage`. |
-| ticket-api | `POST /reserve/event/@{eventId}/seat/@{seatCode}?userid&cardid`, `GET /partner/event/all?userid`, `GET /partner/event/{id}?userid` | Headers via `@RequestHeader Map`. A literal `@` in the path. Statuses 200, 202, 400, 401, 404 (20001), 409, 500, 503. The event endpoints return the partner client's generated models. |
+| core-api | `POST /token/validate/{userId}`, `POST /pay`, `GET /pay/{transactionId}`, `POST /pay/{transactionId}/void`, `POST /pay/{transactionId}/refund` | The token is read through `UserTokenHeader.read(HttpServletRequest)` (`x-user-token`, lower case and one line only, ADR-0013; missing or another case means 10050, a repeated header 10051). No Bean Validation; `PaymentController.hasInvalidParameter` answers 10104. Statuses 200, 400, 401, 409, 500 with four body types: `PaymentResponseDTO`, `PaymentStatusDTO`, `TokenValidationResultDTO`, `ErrorMessage`. `currency` is the `Currency` enum (documented as string); an unknown value answers 400 `ErrorMessage`. |
+| ticket-api | `POST /reserve/event/@{eventId}/seat/@{seatCode}?userid&cardid`, `GET /partner/event/all?userid`, `GET /partner/event/{id}?userid` | The token via `UserTokenHeader` (ADR-0013). A literal `@` in the path. Statuses 200, 202, 400, 401, 404 (20001), 409, 500, 503. The event endpoints return the partner client's generated models. |
 | main-api | `GET /events/all?userid`, `GET /events/{id}/details?userid`, `POST /reservation?eventid&seatcode&userid&cardid` | Returns the ticket-api client's models. Passes every ticket-api and core-api error status and body through as a raw string relabelled `application/json` (`MainApiExceptionHandler:47-56`). A transport failure, or a 5xx without `errorCode`, becomes 202 20999 on `/reservation` only (`ReservationController:71-75`); on the event endpoints a transport failure answers 500 `ErrorMessage` (message `Error`), and a ticket-api 500 `{message, id}` is passed through. |
 
 Partner details:
@@ -120,10 +120,9 @@ This plan starts from the current `master` and needs no other TODO first.
 - **T-28 (trace id):**
   - The header is handled by a filter and an interceptor, not by operation signatures, so the specifications do not list it.
   - Both plans touch the `*ClientConfiguration` classes and partner's `ApiKeyFilter` area: a merge-order matter, not a dependency.
-- **T-23 (header case):**
-  - Generated interfaces take single `@RequestHeader` parameters, which ignore case.
-  - Each provider step that replaces a `@RequestHeader Map` (core-api, ticket-api, main-api) adds a contract test with a differently cased `X-User-Token`.
-  - T-23 is closed when all three are migrated, or earlier on its own; either order works.
+- **T-23 (header case):** done on 2026-12-08, revised the same day by ADR-0013 ([strict-header-report.md](../todo-23-header-case/strict-header-report.md)): only one lower-case `x-user-token` line is read; another case answers 10050, a repeated header 10051.
+  - A generated interface that declares the header as `@RequestHeader` would read it case-insensitively and join repeated lines again. Each provider step keeps `UserTokenHeader.read(HttpServletRequest)`: for example the specification documents the header, the generator is told not to put it into the method signature, and the implementation reads the request.
+  - The contract tests `shouldTreatNonLowerCaseTokenHeaderAsMissing*` and `shouldRejectRepeatedTokenHeaderAsInvalid*` (core-api, main-api, ticket-api) and `HeaderCaseSystemIT` stay and must pass against the generated interfaces.
 
 ## 4. Decisions
 
@@ -347,7 +346,7 @@ Done when: the results are written into this plan.
 
 - The success contract files stay unchanged. The error contract files are rewritten to `ProblemDetail` (5.5), each reviewed against the old file: same status, same `errorCode`, same transaction id under its provider's name (5.5); `instance` and `errorId` are compared by pattern, not by value.
 - The existing test classes change only in wiring, imports and the response-validation hook: `@Import` of the mappers (TEST-REST-001), and the fixtures use the application DTOs or JSON.
-- New for core-api, ticket-api and main-api: a request with `X-User-Token` (T-23).
+- The token header cases of ADR-0013 (`shouldTreatNonLowerCaseTokenHeaderAsMissing*`, `shouldRejectRepeatedTokenHeaderAsInvalid*`) stay unchanged and pass against the generated interfaces.
 - New (D25-13): the response validation hook, the manifest `responses.yaml` and its test, the generated negative cases, and the `RANDOM_PORT` real-server test.
 - New contract files for the declared responses no contract file covers today (expected: the framework answers, some passed-through statuses of main-api, partner 401 per operation). They record today's behavior; adding them is not a contract change, but the product owner is informed of the list.
 - Done when: every success contract file of the provider passes unchanged, every rewritten error contract file passes, and the four D25-13 checks are green.
@@ -393,7 +392,7 @@ Done when: the results are written into this plan.
 - `ApiKeyFilterTest:70` stays valid.
 - `docs/frontend/frontend-brief.md`: the descriptor table (section 4.1) points to the static main-api specification instead of `/v3/api-docs` and the removed `swagger.json` files; the error body description (sections 4.2 and 4.3) shows the `ProblemDetail` shape; section 4.5 drops the T-25 row.
 - The Postman error examples and the AsciiDoc error tables show `ProblemDetail` (5.5); the system tests' `Answer` reads the `ProblemDetail` body.
-- `TODO.md`: T-25 done; T-23 closed if all three providers were migrated.
+- `TODO.md`: T-25 done.
 - Done when: the documentation review finds no statement that contradicts the code.
 
 **Step 7: verification.** `ticket-build all` with Docker, the system tests, then Pitest.

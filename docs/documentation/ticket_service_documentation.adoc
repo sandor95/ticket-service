@@ -110,7 +110,7 @@ Az interfész tudatosan tér el a feladatkiírásban vázolttól (indoklás: `sp
 |main-api |`GET /getEvents` |`GET /events/all?userid=…`
 |main-api |`GET /getEvent` (EventId) |`GET /events/{eventId}/details?userid=…`
 |main-api |`POST /pay` (EventId, SeatId, CardId) |`POST /reservation?eventid=…&seatcode=…&userid=…&cardid=…`
-|main-api |`User-Token` header |`x-user-token` header
+|main-api |`User-Token` header |`x-user-token` header, csak kisbetűvel és egyszer (ADR-0013): más írásmód 10050, ismételt header 10051
 |main-api |válasz: `success`, `reservationId` |válasz: `success`, `errorCode`, `transactionId`, `eventName`, `seatCode`, `startTime`, `endTime`
 |partner-api |`GET /getEvent` (EventId) |`GET /getEvent/{eventId}`
 |partner-api |`POST /reserve` (EventId, SeatId) |`POST /hold/event/{eventId}/seat/{seatCode}`, `POST /confirm/event/{eventId}/seat/{seatCode}`, `POST /cancel/event/{eventId}/seat/{seatCode}` (body: `reason`); a `/reserve` megszűnt (FEAT-01)

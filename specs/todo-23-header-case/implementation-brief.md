@@ -1,6 +1,6 @@
 # T-23 header case: implementation brief for a coding agent
 
-- Status: ready for implementation
+- Status: implemented on 2026-12-08 (commits `813f5da`, `4c72d79`, `49f3a40`); record: [implementation-report.md](implementation-report.md)
 - Date: 2026-12-08
 - Source: [TODO.md T-23](../../TODO.md) (minor); extended to ticket-api by the FEAT-01 code review ([code-review.md](../feat-01-reservation/validation/code-review.md), line 263)
 - Branch: `feature/todo-23-27-28-29`; base commit `a4061fa`

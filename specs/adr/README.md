@@ -18,6 +18,7 @@
 | [0010](0010-database-migrations-with-flyway.md) | Database migrations with Flyway | accepted |
 | [0011](0011-cluster-wide-scheduled-jobs-with-shedlock.md) | Cluster-wide scheduled jobs with ShedLock | accepted |
 | [0012](0012-money-amounts-as-decimal.md) | Money amounts as decimal | accepted |
+| [0013](0013-user-token-header-lower-case-one-line.md) | User token header: lower-case name, one line | accepted |
 
 ## 3. Template
 
