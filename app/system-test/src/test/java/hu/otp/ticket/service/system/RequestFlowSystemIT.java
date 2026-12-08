@@ -3,13 +3,14 @@ package hu.otp.ticket.service.system;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
-// NOTE: scenarios answered within the request: S1 to S5, S13, S15, S16, S19, S27
+// NOTE: scenarios answered within the request: S1 to S5, S13, S15, S16, S19, S27, and the T-29 fractional price
 class RequestFlowSystemIT extends SystemTestSupport {
 
     @Test
@@ -23,6 +24,20 @@ class RequestFlowSystemIT extends SystemTestSupport {
         assertEquals(transactionId, DATA.soldTo(Data.E2));
         assertEquals(List.of("HOLD|TICKET-API|" + transactionId, "CONFIRM|TICKET-API|" + transactionId),
                      DATA.seatHistory(Data.E2));
+        invariants.assertAnswers(answer);
+        invariants.assertAll();
+    }
+
+    // NOTE: T-29 step 11 (ADR-0012): once the gate is open, a fractional price is debited exactly
+    @Test
+    void fractionalSeatPriceShouldBeDebitedExactly() {
+        DATA.setPrice(Data.E2, "1999.5");
+
+        Answer answer = api.reserve(User.U2000, Data.E2).assertSuccess();
+
+        assertEquals("PAID", DATA.payment(answer.transactionId()));
+        assertEquals(0, new BigDecimal("1999.5").compareTo(DATA.paidAmount(answer.transactionId())));
+        DATA.assertBalance("C0002", new BigDecimal("0.5"));
         invariants.assertAnswers(answer);
         invariants.assertAll();
     }

@@ -44,7 +44,17 @@ final class Data {
         partner.update(RELEASE_JOB_LOCKS);
         partner.update("UPDATE TICKET SET RESERVATION_ID = NULL, HOLD_CALLER = NULL, HOLD_TX_ID = NULL, HOLD_EXPIRES_AT = NULL, "
                        + "SOLD_CALLER = NULL, SOLD_TX_ID = NULL WHERE SEAT_ID = 1 AND EVENT_ID IN (2, 3)");
+        partner.update("UPDATE TICKET SET PRICE = 2000 WHERE SEAT_ID = 1 AND EVENT_ID = 2");
         journal.update("DELETE FROM JOURNAL");
+    }
+
+    void setPrice(long eventId, String price) {
+        partner.update("UPDATE TICKET SET PRICE = ? WHERE SEAT_ID = 1 AND EVENT_ID = ?", new BigDecimal(price), eventId);
+    }
+
+    BigDecimal paidAmount(String transactionId) {
+        return core.queryForObject("SELECT AMOUNT FROM PAYMENT WHERE PAYMENT_TRANSACTION_ID = ?", BigDecimal.class,
+                                   transactionId);
     }
 
     // NOTE: E4 starts at T0 + 20 min; created by the scenario that uses it, so its start is relative to that T0
@@ -89,8 +99,12 @@ final class Data {
     }
 
     void assertBalance(String cardId, long expected) {
+        assertBalance(cardId, BigDecimal.valueOf(expected));
+    }
+
+    void assertBalance(String cardId, BigDecimal expected) {
         BigDecimal actual = balance(cardId);
-        assertEquals(0, BigDecimal.valueOf(expected).compareTo(actual), "balance of " + cardId + ": " + actual);
+        assertEquals(0, expected.compareTo(actual), "balance of " + cardId + ": " + actual);
     }
 
     Map<String, Object> seat(long eventId) {

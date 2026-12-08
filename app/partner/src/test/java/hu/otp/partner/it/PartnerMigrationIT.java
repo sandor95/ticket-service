@@ -1,7 +1,6 @@
 package hu.otp.partner.it;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -14,11 +13,10 @@ import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-// NOTE: T-29 (ADR-0012): the V3 expand migration on a V2 schema with integer prices
+// NOTE: T-29 (ADR-0012): the V3 expand migration and the V4 gate release on a V2 schema with integer prices
 class PartnerMigrationIT extends PartnerIntegrationTest {
 
     private static final String DATABASE = "PARTNER_MIGRATION_IT";
@@ -55,16 +53,15 @@ class PartnerMigrationIT extends PartnerIntegrationTest {
                              String.valueOf(row.get("COLUMN_COMMENT"))));
     }
 
+    // NOTE: T-29 step 11: V4 drops the gate constraint
     @Test
-    void shouldRejectFractionalPriceWhileTheGateIsClosed() {
-        DataAccessException failure = assertThrows(DataAccessException.class,
-                () -> jdbc.update("UPDATE TICKET SET PRICE = 0.5 WHERE SEAT_ID = 1"));
-        assertEquals(3819, ((SQLException) failure.getMostSpecificCause()).getErrorCode());
-    }
+    void shouldStoreFractionalAndLargePricesOnceTheGateIsOpen() {
+        jdbc.update("INSERT INTO SEAT (ID, SEAT_CODE) VALUES (3, 'S3'), (4, 'S4')");
+        jdbc.update("INSERT INTO TICKET (PRICE, CURRENCY, EVENT_ID, SEAT_ID) "
+                    + "VALUES (1999.5, 'HUF', 1, 3), (9999999999999.5, 'HUF', 1, 4)");
 
-    @Test
-    void shouldRejectPriceAboveTheOldIntegerRangeWhileTheGateIsClosed() {
-        assertThrows(DataAccessException.class, () -> jdbc.update("UPDATE TICKET SET PRICE = PRICE + 1 WHERE SEAT_ID = 2"));
+        assertEquals(0, new BigDecimal("1999.5").compareTo(price(3)));
+        assertEquals(0, new BigDecimal("9999999999999.5").compareTo(price(4)));
     }
 
     private static BigDecimal price(int seatId) {

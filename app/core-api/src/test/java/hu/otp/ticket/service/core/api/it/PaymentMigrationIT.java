@@ -2,7 +2,6 @@ package hu.otp.ticket.service.core.api.it;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -15,12 +14,11 @@ import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-// NOTE: T-29 (ADR-0012): the V3 and V4 expand migrations on a V2 schema with integer rows, and how a service of the previous
-// version reads the DECIMAL column into its Long or Integer field
+// NOTE: T-29 (ADR-0012): the V3 and V4 expand migrations and the V5 and V6 gate release on a V2 schema with integer
+// rows, and how a service of the previous version reads the DECIMAL column into its Long or Integer field
 class PaymentMigrationIT extends IntegrationTestSupport {
 
     private static final String DATABASE = "CORE_MIGRATION_IT";
@@ -54,17 +52,16 @@ class PaymentMigrationIT extends IntegrationTestSupport {
         assertEquals(List.of("decimal(19,4)", "YES", "Amount of the payment"), column("PAYMENT"));
     }
 
+    // NOTE: T-29 step 11: V5 and V6 drop the gate constraints
     @Test
-    void shouldRejectFractionalAmountWhileTheGateIsClosed() {
-        DataAccessException failure = assertThrows(DataAccessException.class,
-                () -> jdbc.update("UPDATE PAYMENT SET AMOUNT = 0.5 WHERE PAYMENT_TRANSACTION_ID = 'tx-paid'"));
-        assertEquals(3819, ((SQLException) failure.getMostSpecificCause()).getErrorCode());
-    }
+    void shouldStoreFractionalAndLargeAmountsOnceTheGateIsOpen() {
+        jdbc.update("INSERT INTO BANK_CARD (USER_ID, CARD_ID, CARD_NUMBER, CVC, NAME, VALID_TO, AMOUNT, CURRENCY) "
+                    + "VALUES (1, 'C2', '5299706965433677', 123, 'Migration User', '2099-12-01', 9999999999999.5, 'HUF')");
+        jdbc.update("INSERT INTO PAYMENT (USER_ID, CARD_ID, AMOUNT, CURRENCY, PAYMENT_TRANSACTION_ID, TRANSACTION_TIME) "
+                    + "VALUES (1, 'C2', 1999.5, 'HUF', 'tx-open-gate', NOW())");
 
-    @Test
-    void shouldRejectAmountAboveTheOldIntegerRangeWhileTheGateIsClosed() {
-        assertThrows(DataAccessException.class,
-                () -> jdbc.update("UPDATE BANK_CARD SET AMOUNT = AMOUNT + 1 WHERE CARD_ID = 'C1'"));
+        assertEquals(0, new BigDecimal("9999999999999.5").compareTo(amount("SELECT AMOUNT FROM BANK_CARD WHERE CARD_ID = 'C2'")));
+        assertEquals(0, new BigDecimal("1999.5").compareTo(amount(paymentAmount("tx-open-gate"))));
     }
 
     @Test

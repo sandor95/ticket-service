@@ -143,7 +143,7 @@ Notes:
   - The tables are small, so the rebuild itself takes milliseconds to seconds. The ADR states the bound: at most about 30 s of wait plus the rebuild.
 - **The seed** (`db/seed/V1_1__seed_data.sql`) stays valid.
 - **A credit or debit that breaks a CHECK** fails in MySQL strict mode (error 3819). Before the gate, a fractional amount is rejected by the database. After the gate, a credit past 15 integer digits fails as out of range. Both are failures, not silent truncation; at 13 accepted integer digits the second cannot happen through the API.
-- **Gate migrations (step 11):** core-api V5, partner V4, ticket-api V5 (`ALTER TABLE ... DROP CHECK ...`), or the next free numbers then.
+- **Gate migrations (step 11):** core-api V5 and V6 (one `ALTER` each), partner V4, ticket-api V5; released on 2026-12-08 (`ALTER TABLE ... DROP CHECK ...`), or the next free numbers then.
 
 ### 5.2 Code
 
@@ -270,7 +270,7 @@ Every build goes through `ticket-build` in a subagent; ITs need Docker.
 - `TODO.md`: T-29 stays open until step 11 is released.
 - Done when: section 8 holds, without the gate item.
 
-**Step 11: open the gate (a later release).**
+**Step 11: open the gate (a later release).** Released on 2026-12-08 by the product owner's decision (no environment keeps data or runs the previous version).
 
 - When every service runs the version of steps 4 to 9 in every environment: the gate migrations drop the CHECK constraints.
 - Then a fractional price may be introduced: one system-test scenario buys a seat with price `1999.5`, and the card is debited exactly.

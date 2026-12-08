@@ -57,7 +57,7 @@ class ReservationMigrationIT extends IntegrationTestSupport {
                     + "(1, 'S2', 1000, 'unpriced-tx', 'CONFIRMED', NULL, NULL)");
 
         // when
-        migrate(dataSource, "latest");
+        migrate(dataSource, "4");
 
         // then
         assertEquals(0, new BigDecimal("2147483647").compareTo(amount(jdbc, "priced-tx")));
@@ -66,6 +66,24 @@ class ReservationMigrationIT extends IntegrationTestSupport {
         DataAccessException failure = assertThrows(DataAccessException.class, () -> jdbc.update(
                 "UPDATE RESERVATION SET AMOUNT = 0.5 WHERE TRANSACTION_ID = 'priced-tx'"));
         assertEquals(3819, ((SQLException) failure.getMostSpecificCause()).getErrorCode());
+    }
+
+    // NOTE: T-29 step 11 (ADR-0012): the V5 gate release opens the column to fractional and large amounts
+    @Test
+    void shouldStoreFractionalAndLargeAmountsOnceTheGateIsOpen() throws SQLException {
+        // given
+        DriverManagerDataSource dataSource = createDatabase(DECIMAL_DATABASE);
+        migrate(dataSource, "latest");
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+
+        // when
+        jdbc.update("INSERT INTO RESERVATION (EVENT_ID, SEAT_CODE, USER_ID, TRANSACTION_ID, STATUS, AMOUNT, CURRENCY) "
+                    + "VALUES (1, 'S1', 1000, 'fraction-tx', 'CONFIRMED', 1999.5, 'HUF'), "
+                    + "(1, 'S2', 1000, 'large-tx', 'CONFIRMED', 9999999999999.5, 'HUF')");
+
+        // then
+        assertEquals(0, new BigDecimal("1999.5").compareTo(amount(jdbc, "fraction-tx")));
+        assertEquals(0, new BigDecimal("9999999999999.5").compareTo(amount(jdbc, "large-tx")));
     }
 
     private static List<String> amountColumn(JdbcTemplate jdbc) {
