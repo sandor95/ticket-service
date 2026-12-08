@@ -253,6 +253,8 @@ Resolution (2026-12-03, FEAT-01 DoD review): every request was run against the c
 
 Found in the FEAT-01 DoD review (2026-12-03); present on master. core-api (`PaymentController`, `TokenValidationController`) and main-api (`EventQueryController`, `ReservationController`) take the headers as `@RequestHeader Map<String, String>` and read `headers.get("x-user-token")`. That map is case-sensitive, while HTTP header names are not (RFC 9110). A client that sends `X-User-Token` (Python `urllib` does) gets 401 10050 (token missing). Fix: `@RequestHeader(X_USER_TOKEN)` or `HttpHeaders`; a contract or controller test with a differently cased header.
 
+ticket-api (`partnerquery/EventQueryController`, `reservation/ReservationController`) has the same defect (FEAT-01 code review). Work order (2026-12-08): [specs/todo-23-header-case/implementation-brief.md](specs/todo-23-header-case/implementation-brief.md), eight methods in three services, `@RequestHeader(name = X_USER_TOKEN, required = false) String`, contract tests and a system-test scenario.
+
 ## T-24 Postman: `Pay` ignores the collection variables; the default seat is sold in the seed
 
 Found in the FEAT-01 DoD review (2026-12-03). The body of core-api `Pay` has `userId` 2000 and `cardId` `C0002` written out instead of `{{userId}}` and `{{cardId}}`. The default `eventId` 2 and `seatCode` `S2` is a seat the seed sells, so with the shipped variables the hold, confirm and reservation requests answer the rejection examples (90010, 20010); a success needs a free seat. Fix: use the variables in the body; default to a free seat and describe in the collection that repeated runs need new transaction ids.
