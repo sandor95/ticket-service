@@ -10,18 +10,18 @@ public class TraceIdListenerAdvice implements MethodInterceptor {
 
     @Override
     public Object invoke(MethodInvocation invocation) throws Throwable {
-        try (TraceIds.Scope scope = TraceIds.open(TraceIds.accept(headerOf(invocation.getArguments())))) {
+        try (TraceIds.Scope scope = TraceIds.open(idOf(invocation.getArguments()))) {
             return invocation.proceed();
         }
     }
 
-    private static String headerOf(Object[] arguments) {
+    private static String idOf(Object[] arguments) {
         for (Object argument : arguments) {
             if (argument instanceof Message message
                     && message.getMessageProperties().getHeader(TraceIds.HEADER) instanceof String id) {
-                return id;
+                return TraceIds.accept(id);
             }
         }
-        return null;
+        return TraceIds.newId();
     }
 }

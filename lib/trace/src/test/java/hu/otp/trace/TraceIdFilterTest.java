@@ -25,6 +25,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 class TraceIdFilterTest {
 
+    private static final long CHAIN_MILLIS = 20;
+
     private final TraceIdFilter filter = new TraceIdFilter();
 
     private final MockHttpServletRequest request = new MockHttpServletRequest("POST", "/reservation");
@@ -88,7 +90,10 @@ class TraceIdFilterTest {
     @Test
     void shouldLogOneDebugSummaryWithStatusAndDuration() throws ServletException, IOException {
         request.addHeader(TraceIds.HEADER, "summary-id");
-        FilterChain answering = (req, res) -> response.setStatus(202);
+        FilterChain answering = (req, res) -> {
+            response.setStatus(202);
+            sleep(CHAIN_MILLIS);
+        };
 
         try (LogCapture capture = new LogCapture(TraceIdFilter.class)) {
             filter.doFilterInternal(request, response, answering);
@@ -100,6 +105,8 @@ class TraceIdFilterTest {
             assertTrue(summary.getFormattedMessage().matches("POST /reservation ended with status 202 in \\d+ ms"),
                        summary.getFormattedMessage());
             assertEquals("summary-id", summary.getMDCPropertyMap().get(TraceIds.MDC_KEY));
+            long millis = (Long) summary.getArgumentArray()[3];
+            assertTrue(millis >= CHAIN_MILLIS && millis < 10_000, "duration " + millis);
         }
     }
 
@@ -155,5 +162,14 @@ class TraceIdFilterTest {
 
         assertNotEquals(foreign, request.getAttribute(TraceIdFilter.ATTRIBUTE));
         assertSame(seen.getFirst(), request.getAttribute(TraceIdFilter.ATTRIBUTE));
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 }

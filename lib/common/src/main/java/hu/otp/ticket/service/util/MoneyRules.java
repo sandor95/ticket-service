@@ -28,7 +28,7 @@ public final class MoneyRules {
             return null;
         }
         BigDecimal stripped = amount.stripTrailingZeros();
-        return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
+        return stripped.setScale(Math.max(stripped.scale(), 0));
     }
 
     private static int fractionDigits(Currency currency) {
