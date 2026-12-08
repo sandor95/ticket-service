@@ -35,7 +35,7 @@ Open findings and decided work. T-01 to T-16 come from the documentation-versus-
 | T-28 | done | major | No trace id across the services; calls cannot be followed in the logs |
 | T-29 | done | major | Money amounts are integers; use `BigDecimal` |
 | T-30 | open | minor | The REST paths are not versioned (`/v1`) |
-| T-31 | open | major | Timing-sensitive system tests fail intermittently on a loaded machine |
+| T-31 | done | major | Timing-sensitive system tests fail intermittently on a loaded machine |
 | T-33 | deferred | minor | core-api void, refund and status endpoints do not authenticate the caller |
 | T-34 | deferred | minor | No readiness and liveness probes or business metrics |
 
@@ -351,7 +351,7 @@ Scope: every inbound HTTP entry point and the RabbitMQ listener fill the MDC and
 
 Plan: [specs/todo-28-trace-id/plan.md](specs/todo-28-trace-id/plan.md) (independent of T-25, T-27 and T-29).
 
-Work order (2026-12-07): [specs/todo-28-trace-id/implementation-brief.md](specs/todo-28-trace-id/implementation-brief.md). Decided by the user on 2026-12-07: `ticket-build all` counts as green when the only failure is one of the known T-31 tests with its evidence recorded (D28-8); the smoke test runs the five services as local JVMs on the compose infrastructure, without deleting data (D28-9).
+Work order (2026-12-07): [specs/todo-28-trace-id/implementation-brief.md](specs/todo-28-trace-id/implementation-brief.md). Decided by the user on 2026-12-07: `ticket-build all` counts as green when the only failure is one of the known T-31 tests with its evidence recorded (D28-8, retired on 2026-12-08 when T-31 closed); the smoke test runs the five services as local JVMs on the compose infrastructure, without deleting data (D28-9).
 
 Delivered on 2026-12-07 (commits `2ed6b60`, `b240a1c`, `9c8bea5`, `c2bab32`, `4886308`, `4db3972`, `3188e06`; record: [specs/todo-28-trace-id/implementation-report.md](specs/todo-28-trace-id/implementation-report.md); rules for new code: [knowledge/engineering/trace-id.md](knowledge/engineering/trace-id.md)): module `lib/trace` with a filter, a REST interceptor, a RabbitMQ post-processor and listener advice and a `@Scheduled` advisor, wired by `@Import`, without AspectJ; `[%X{traceId:--}]` in every log pattern; `x-trace-id` echoed on every answer. `ticket-build all` is green, `TraceSystemIT` follows one purchase through all five services, and the local smoke test found the id in all five logs. No contract file changed and no test lost an assertion. New finding from the scope: T-32 (the raw `x-api-name` in a partner log line; dropped by the user on 2026-12-08, the log line stays as it is). Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`).
 
@@ -389,7 +389,7 @@ Recorded on 2026-12-04; split from T-25 by the user's decision (T-25 plan, Q25-1
 
 Decided by the user on 2026-12-08: T-30 is done inside T-25. There are no consumers and no data to keep while the project is in development, so the T-25 specifications use `/v1` paths from the start, without a transition period; the ADR of T-25 supersedes the path part of ADR-0008. T-30 closes with T-25.
 
-Done when: the ADR is accepted; the versioned paths are served next to the old ones; every client uses them; the old paths are removed after the agreed transition; every contract test passes with the approved files.
+Done when: T-25 is delivered with `/v1` paths in every specification and client, its ADR supersedes the path part of ADR-0008, and every contract test passes with the approved files. No transition period (user decision of 2026-12-08).
 
 ## T-31 Timing-sensitive system tests fail intermittently on a loaded machine
 
@@ -416,7 +416,17 @@ Scope:
 - Give the scenarios that race against a timeout a margin that does not depend on the machine's load, or assert the precondition (for example that the hold still exists at `timeline.at(29)`) so a late step fails as "precondition missed", not as a product defect.
 - No product timeout or job interval changes only to make the tests pass.
 
-Done when: the control runs on `7820e47` are recorded; the setup races are removed; five consecutive `ticket-build all` runs pass the system tests; and the D28-8 rule ("one known T-31 failure counts as green") is retired. Decided by the user on 2026-12-08: D28-8 ends when T-31 closes.
+Done when: the control runs on `7820e47` are recorded; the setup races are removed; two consecutive `ticket-build all` runs pass the system tests (reduced from five by the user on 2026-12-08); and the D28-8 rule ("one known T-31 failure counts as green") is retired. Decided by the user on 2026-12-08: D28-8 ends when T-31 closes.
+
+Fixed on 2026-12-08 (branch `fix/todo-31-timing-tests`), every cause in the tests or their scenario profile, none in product code:
+
+- **More room on a loaded machine (user decision: 1 to 2 s of margin):** the scenario profile read timeouts of ticket-api go from 1.5 s to 3 s and core-api's payment lock TTL from 3 s to 6 s (the production ratio); `Timing.LOST` goes from 4 s to 5 s; the waits that a test step must beat use the new `Timing.SLOWER` (2 s): the payment before the partner cut (`payThenLosePartner`, `OutageSystemIT.s12`) and the event details before the other reseller's sale (`RequestFlowSystemIT.s19`, which failed once with its 0.4 s margin during this work).
+- **`InstanceSystemIT.s25`:** the dead pod's expiry lock is written right after the payment, until 5 s after the hold expiry (computed in the database), and rewritten until it survives one round of partner B.
+- **`AbnormalStateSystemIT.s18`:** the reservation row, which the reconciler picks up, is written last.
+- **`RequestFlowSystemIT.s15`:** the token is expired by a whole minute while the hold is slow, after the stored row shows that the token check passed; no 1 s validity window and no clock step can break it. The clock mix of review p-1 was not a cause: core-api and MySQL both run on the Docker VM clock.
+- **Partner ShedLock ITs:** `SeatHoldScenarioIT.s18ExpiryJobFirst…` and `HoldExpiryTwoInstancesIT.shouldLogEachRoundWithItsOwnTraceId` repeat the direct job call, for up to 5 s, until the round ran.
+
+Three consecutive `ticket-build all` runs were green (`.build-logs/20261208-210751-all.log`, `20261208-212849-all.log` and `20261208-214857-all.log`, 916 tests each, system tests 12:34, 12:13 and 12:51 min). Closed on 2026-12-08 by the user: the control runs on `7820e47` are dropped (the causes found are in the tests and independent of T-27), and D28-8 is retired: from now on only a fully green `ticket-build all` counts as green.
 
 ## T-33 core-api void, refund and status endpoints do not authenticate the caller (deferred)
 
