@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -99,20 +101,40 @@ class HoldExpiryTwoInstancesIT extends PartnerIntegrationTest {
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);
+        List<String> ids;
         try {
-            job.expireHolds();
-            job.expireHolds();
+            ids = runRoundsUntilTwoLogged(job, appender);
         } finally {
             logger.detachAppender(appender);
         }
 
-        List<String> ids = appender.list.stream()
-                                        .filter(event -> Thread.currentThread().getName().equals(event.getThreadName()))
-                                        .map(event -> event.getMDCPropertyMap().get(TraceIds.MDC_KEY))
-                                        .toList();
         assertEquals(2, ids.size());
         assertNotNull(ids.get(0));
         assertNotEquals(ids.get(0), ids.get(1));
+    }
+
+    // NOTE: T-31: ShedLock skips a direct call while a scheduled round holds the lock, or while a clock step of the Docker
+    // VM keeps LOCK_UNTIL in the future; the call is repeated until two rounds ran on this thread
+    private static List<String> runRoundsUntilTwoLogged(HoldExpiryJob job, ListAppender<ILoggingEvent> appender) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        List<String> ids = List.of();
+        while (ids.size() < 2) {
+            assertTrue(System.nanoTime() < deadline, "two expiry rounds did not run within 5 s");
+            job.expireHolds();
+            List<ILoggingEvent> events;
+            // NOTE: the scheduled rounds append on their own thread; AppenderBase.doAppend locks the appender
+            synchronized (appender) {
+                events = new ArrayList<>(appender.list);
+            }
+            ids = events.stream()
+                        .filter(event -> Thread.currentThread().getName().equals(event.getThreadName()))
+                        .map(event -> event.getMDCPropertyMap().get(TraceIds.MDC_KEY))
+                        .toList();
+            if (ids.size() < 2) {
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(100));
+            }
+        }
+        return ids.subList(0, 2);
     }
 
     private void holdExpired(String transactionPrefix) {

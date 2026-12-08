@@ -13,6 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import hu.otp.partner.hold.HoldExpiryJob;
 import org.junit.jupiter.api.Test;
@@ -134,7 +135,7 @@ class SeatHoldScenarioIT extends PartnerIntegrationTest {
         ticketApi.hold(EVENT_IN_14_DAYS, "S1", "s18-expiry-first").assertStatus(200, "HELD");
         expireNow(EVENT_IN_14_DAYS, "S1");
 
-        expiryJob.expireHolds();
+        runExpiryJobUntil(() -> history("s18-expiry-first").size() == 2);
         Answer confirmed = ticketApi.confirm(EVENT_IN_14_DAYS, "S1", "s18-expiry-first");
 
         confirmed.assertStatus(200, "SOLD");
@@ -306,6 +307,18 @@ class SeatHoldScenarioIT extends PartnerIntegrationTest {
     private String soldTx(long eventId, String seatCode) {
         return jdbcTemplate.queryForObject("SELECT SOLD_TX_ID FROM TICKET WHERE ID = ?", String.class,
                                            ticketId(eventId, seatCode));
+    }
+
+    // NOTE: T-31: ShedLock skips a direct call while a scheduled round holds the lock, or while a clock step of the Docker
+    // VM keeps LOCK_UNTIL in the future; the call is repeated until the round ran
+    private void runExpiryJobUntil(BooleanSupplier done) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        expiryJob.expireHolds();
+        while (!done.getAsBoolean()) {
+            assertTrue(System.nanoTime() < deadline, "no expiry round ran within 5 s");
+            Thread.sleep(100);
+            expiryJob.expireHolds();
+        }
     }
 
     private List<String> history(String transactionId) {
