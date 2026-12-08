@@ -29,9 +29,12 @@ final class Api {
                                .POST(HttpRequest.BodyPublishers.noBody()), headers);
     }
 
-    Answer reserveWithTokenHeader(User user, long eventId, String tokenHeader) {
-        return send(HttpRequest.newBuilder(reservationUri(user, eventId)).header(tokenHeader, user.token())
-                               .POST(HttpRequest.BodyPublishers.noBody()));
+    Answer reserveWithTokenHeaders(User user, long eventId, String... tokenHeaders) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(reservationUri(user, eventId));
+        for (String tokenHeader : tokenHeaders) {
+            request.header(tokenHeader, user.token());
+        }
+        return send(request.POST(HttpRequest.BodyPublishers.noBody()));
     }
 
     private static URI reservationUri(User user, long eventId) {
