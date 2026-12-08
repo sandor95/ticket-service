@@ -95,24 +95,26 @@ class ReservationPreCheckTest {
         assertRejected(ReservationError.EVENT_NOT_EXISTS);
     }
 
+    // NOTE: T-17: a 2xx answer without success is no definite rejection
     @Test
-    void shouldRejectWhenThePartnerListsNoEvents() {
+    void shouldAnswerPartnerNotAvailableWhenThePartnerListsNoEvents() {
         // given
         when(partnerGateway.getAllEvents()).thenReturn(Optional.empty());
 
         // when, then
-        assertRejected(ReservationError.EVENT_NOT_EXISTS);
+        assertRejected(ReservationError.PARTNER_NOT_AVAILABLE);
     }
 
+    // NOTE: T-17
     @Test
-    void shouldRejectWhenThePartnerGivesNoEventDetails() {
+    void shouldAnswerPartnerNotAvailableWhenThePartnerGivesNoEventDetails() {
         // given
         when(partnerGateway.getAllEvents()).thenReturn(Optional.of(List.of(event(START, null))));
         when(clock.now()).thenReturn(NOW);
         when(partnerGateway.getEvent(EVENT_ID)).thenReturn(Optional.empty());
 
         // when, then
-        assertRejected(ReservationError.EVENT_NOT_EXISTS);
+        assertRejected(ReservationError.PARTNER_NOT_AVAILABLE);
     }
 
     @Test
@@ -137,8 +139,9 @@ class ReservationPreCheckTest {
         assertRejected(ReservationError.SEAT_NOT_EXISTS);
     }
 
+    // NOTE: m-1 (D29-6): the price is copied in its normalized form
     @Test
-    void shouldPassFractionalSeatPriceUnchanged() throws ReservationException {
+    void shouldCopyTheFractionalSeatPriceNormalized() throws ReservationException {
         // given
         SeatDTO seat = seat(SEAT_CODE, false);
         seat.setPrice(new BigDecimal("1999.50"));
@@ -149,7 +152,7 @@ class ReservationPreCheckTest {
         reservationService.checkSeatAvailable(dto);
 
         // then
-        assertEquals(new BigDecimal("1999.50"), dto.getAmount());
+        assertEquals(new BigDecimal("1999.5"), dto.getAmount());
     }
 
     @ParameterizedTest

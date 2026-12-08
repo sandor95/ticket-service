@@ -68,8 +68,10 @@ public class ReservationServiceImpl implements ReservationService {
         log.debug("Checking {} seat is available for event: {}", dto.getSeatCode(), dto.getEventId());
         try {
             checkEvent(dto);
+            // NOTE: T-17: an answer without success is no definite rejection; the partner's own 404 is
             EventDetailsDTO eventDetails = partnerGateway.getEvent(dto.getEventId())
-                                                         .orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, null));
+                                                         .orElseThrow(() -> new ReservationException(
+                                                                 PARTNER_NOT_AVAILABLE, null));
             readSeatPrice(eventDetails, dto);
         } catch (PartnerRejectedException ex) {
             throw new ReservationException(ex.getError(), null);
@@ -83,7 +85,7 @@ public class ReservationServiceImpl implements ReservationService {
                             .findFirst()
                             .orElseThrow(() -> new ReservationException(SEAT_NOT_EXISTS, null));
         checkSeatPrice(seat);
-        dto.setAmount(seat.getPrice());
+        dto.setAmount(MoneyRules.normalize(seat.getPrice()));
         dto.setCurrency(seat.getCurrency());
     }
 
@@ -97,7 +99,8 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     private void checkEvent(ReservationDTO dto) throws ReservationException {
-        List<EventDTO> events = partnerGateway.getAllEvents().orElseThrow(() -> new ReservationException(EVENT_NOT_EXISTS, null));
+        List<EventDTO> events = partnerGateway.getAllEvents()
+                                              .orElseThrow(() -> new ReservationException(PARTNER_NOT_AVAILABLE, null));
         EventDTO eventDTO = events.stream()
                                   .filter(event -> Objects.equals(event.getEventId(), dto.getEventId()))
                                   .findFirst()
