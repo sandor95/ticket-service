@@ -27,7 +27,7 @@ Findings of the documentation-versus-behavior review of 2026-12-02. Every item i
 | T-20 | open | minor | A failed release of the purchase lock replaces the decided answer |
 | T-21 | open | nit | A voided payment is recorded as `payment rejected 10107` |
 | T-22 | done | minor | The Postman collection is not verified against the running services |
-| T-23 | open | minor | Header names of `x-user-token` are matched case-sensitively |
+| T-23 | done | minor | Header names of `x-user-token` are matched case-sensitively |
 | T-24 | open | nit | Postman: `Pay` ignores the collection variables; the default seat is sold in the seed |
 | T-25 | open | critical | The REST APIs are code-first; migrate them to OpenAPI contract-first |
 | T-26 | open | minor | core-api: a parallel `/pay` with the same transaction id can answer 10110 for a debited payment |
@@ -255,6 +255,8 @@ Found in the FEAT-01 DoD review (2026-12-03); present on master. core-api (`Paym
 
 ticket-api (`partnerquery/EventQueryController`, `reservation/ReservationController`) has the same defect (FEAT-01 code review). Work order (2026-12-08): [specs/todo-23-header-case/implementation-brief.md](specs/todo-23-header-case/implementation-brief.md), eight methods in three services, `@RequestHeader(name = X_USER_TOKEN, required = false) String`, contract tests and a system-test scenario.
 
+Delivered on 2026-12-08 (commits `813f5da`, `4c72d79`; record: [specs/todo-23-header-case/implementation-report.md](specs/todo-23-header-case/implementation-report.md)): the eight methods in core-api, main-api and ticket-api read the token through `@RequestHeader(name = X_USER_TOKEN, required = false) String`, which matches the name case-insensitively; a missing token still answers 401 10050. Contract tests send `X-User-Token` and `X-USER-TOKEN`, and `HeaderCaseSystemIT` buys a seat through main-api on a real Tomcat with `X-User-Token`; every new test failed on the old code first. The springdoc output keeps one `x-user-token` parameter per operation, now with an explicit `required: false`. No contract file changed and no test lost an assertion. Still open: the Pitest run.
+
 ## T-24 Postman: `Pay` ignores the collection variables; the default seat is sold in the seed
 
 Found in the FEAT-01 DoD review (2026-12-03). The body of core-api `Pay` has `userId` 2000 and `cardId` `C0002` written out instead of `{{userId}}` and `{{cardId}}`. The default `eventId` 2 and `seatCode` `S2` is a seat the seed sells, so with the shipped variables the hold, confirm and reservation requests answer the rejection examples (90010, 20010); a success needs a free seat. Fix: use the variables in the body; default to a free seat and describe in the collection that repeated runs need new transaction ids.
@@ -383,6 +385,8 @@ Recorded on 2026-12-07 during the T-27 validation. Three `ticket-build all` runs
 None of the failures is in mapping code. The FEAT-01 code review already named the flake risk of these timings (`specs/feat-01-reservation/validation/code-review.md`, R8 to R11, R40, R45). Whether T-27 plays any part is not measured yet: the control is two or three `ticket-build all` runs on `7820e47`, the commit before T-27.
 
 Observed since: the T-28 `ticket-build all` run of 2026-12-07 16:18 (`.build-logs/20261207-161813-all.log`, after T-27 and T-28) was green, with `InstanceSystemIT.s22`, `s25` and `AbnormalStateSystemIT.s18` passing and no rerun; the system-test module took 11:58 min. One green run does not show that the races are gone.
+
+The T-23 `ticket-build all` run of 2026-12-08 13:21 (`.build-logs/20261208-132145-all.log`) failed `InstanceSystemIT.s22` alone, with the known signature: core-api received the payment at 13:39:31.392 and stored it as `PAID` at 13:39:32.859 (1.47 s, 1.41 s of it after the payment lock was taken), and ticket-api answered 202 / 20999 at 13:39:32.905, after its 1500 ms scenario read timeout. `s25` and `s18` passed; no rerun.
 
 Scope:
 
