@@ -96,6 +96,25 @@ class CommonServiceImplTest {
     }
 
     @Test
+    void shouldJournalRepeatedTokenHeaderAsInvalidTokenWithoutCallingCore() {
+        TokenValidationResultDTO invalidAnswer = new TokenValidationResultDTO();
+        invalidAnswer.setResult(FAILURE_RESULT);
+        invalidAnswer.setErrorCode(10051);
+        ZonedDateTime sysdate = ZonedDateTime.now();
+
+        try (MockedStatic<Util> utilities = mockStatic(Util.class)) {
+            utilities.when(Util::sysdate).thenReturn(sysdate);
+
+            InvalidUserException exception = assertThrows(InvalidUserException.class,
+                    () -> commonService.rejectRepeatedToken(USER_ID));
+            assertEquals(ReservationError.TOKEN_INVALID, exception.getError());
+        }
+
+        verify(journalService).save(eq(buildJournal(invalidAnswer, sysdate)));
+        verifyNoInteractions(coreApiClient);
+    }
+
+    @Test
     void shouldNotWriteTheTokenToTheJournalWhenTokenValidationFails() {
         TokenValidationResultDTO validationResult = new TokenValidationResultDTO();
         validationResult.setResult(FAILURE_RESULT);

@@ -25,6 +25,8 @@ public class CommonServiceImpl implements CommonService {
 
     private static final String TOKEN_VALID_RESULT = "SUCCESS";
 
+    private static final String TOKEN_INVALID_RESULT = "FAILURE";
+
     private static final Set<Integer> TOKEN_ERROR_CODES = Set.of(10050, 10051);
 
     private final CoreApiClient coreApiClient;
@@ -62,6 +64,17 @@ public class CommonServiceImpl implements CommonService {
             log.warn("Token check of user {} answered {}", userId, result);
             throw new CoreUnavailableException();
         }
+    }
+
+    // NOTE: ADR-0013 (D23R-4): a repeated token header is rejected without asking core-api; the journal entry is the
+    // one of an invalid token, with the answer core-api gives for it
+    @Override
+    public void rejectRepeatedToken(Long userId) {
+        TokenValidationResultDTO invalidAnswer = new TokenValidationResultDTO();
+        invalidAnswer.setResult(TOKEN_INVALID_RESULT);
+        invalidAnswer.setErrorCode(ReservationError.TOKEN_INVALID.errorCode);
+        saveJournal(userId, invalidAnswer);
+        throw new InvalidUserException(ReservationError.TOKEN_INVALID);
     }
 
     private static boolean isRejectedToken(TokenValidationResultDTO result) {

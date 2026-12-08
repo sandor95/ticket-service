@@ -9,9 +9,7 @@ import hu.otp.ticket.service.journal.JournalService;
 import hu.otp.ticket.service.journal.model.Journal;
 import hu.otp.ticket.service.journal.model.JournalType;
 import hu.otp.ticket.service.ticket.api.common.CommonService;
-import hu.otp.ticket.service.ticket.api.exception.InvalidUserException;
 import hu.otp.ticket.service.ticket.api.model.Reservation;
-import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationError;
 import hu.otp.ticket.service.ticket.api.reservation.exception.ReservationException;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationDTO;
 import hu.otp.ticket.service.ticket.api.reservation.model.ReservationResponseDTO;
@@ -72,7 +70,7 @@ public class ReservationController {
         String transactionId = Util.randomUuid();
         log.info("Seat reservation requested for seat {} at event {} for userId {}. Transaction started with Id: {}",
                 seatCode, eventId, userId, transactionId);
-        String token = UserTokenHeader.read(request).tokenOr(() -> new InvalidUserException(ReservationError.TOKEN_INVALID));
+        String token = tokenOf(request, userId);
         commonService.validatePurchaseToken(userId, token);
         ReservationDTO reservationDTO = ReservationDTO.builder()
                                                       .userId(userId).cardId(cardId)
@@ -85,6 +83,14 @@ public class ReservationController {
         ReservationResponseDTO response = reservationMapper.toResponse(reservation);
         saveJournal(reservationDTO);
         return response;
+    }
+
+    private String tokenOf(HttpServletRequest request, Long userId) {
+        UserTokenHeader header = UserTokenHeader.read(request);
+        if (header.isDuplicate()) {
+            commonService.rejectRepeatedToken(userId);
+        }
+        return header.token();
     }
 
     private void saveJournal(ReservationDTO reservationDTO) {

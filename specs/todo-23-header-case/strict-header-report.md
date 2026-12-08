@@ -17,7 +17,7 @@ Record of the execution of [strict-header-brief.md](strict-header-brief.md) on b
 |---|---|---|---|---|
 | one `x-user-token` line | unchanged | unchanged | unchanged | unchanged |
 | one line in another case | the service validates a `null` token: 200 `FAILURE` 10050 | 401 `pay-token-missing.json` | 401 `token-missing.json` | 401 10050 (`unauthorized-10050.json`, `reserve-unauthorized-10050.json`) |
-| two or more lines, any case | 200 `token-invalid.json`, journaled, no validation | 401 `pay-token-invalid.json`, no validation, no payment | 401 `token-rejected.json`, journaled as `TOKEN_VALIDATION`, no call to core-api or ticket-api | 401 10051 (`unauthorized-10051.json`, `reserve-unauthorized-10051.json`), no call to core-api |
+| two or more lines, any case | 200 `token-invalid.json`, journaled, no validation | 401 `pay-token-invalid.json`, no validation, no payment | 401 `token-rejected.json`, journaled as `TOKEN_VALIDATION`, no call to core-api or ticket-api | 401 10051 (`unauthorized-10051.json`, `reserve-unauthorized-10051.json`), journaled as `TOKEN_VALIDATION` (`FAILURE`, 10051; added 2026-12-08, merge review M-2), no call to core-api |
 
 The contract tests compare each body with the existing contract file; core-api's 10050 body of `/token/validate` has no contract file and is compared with an inline JSON.
 

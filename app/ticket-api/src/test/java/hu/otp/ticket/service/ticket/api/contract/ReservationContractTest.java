@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -285,12 +286,16 @@ class ReservationContractTest {
     @ParameterizedTest
     @ValueSource(strings = {"x-user-token", "X-User-Token"})
     void shouldRejectRepeatedTokenHeaderAsInvalid(String secondHeader) throws Exception {
+        doThrow(new InvalidUserException(ReservationError.TOKEN_INVALID)).when(commonService).rejectRepeatedToken(USER_ID);
+
         MockHttpServletResponse response = performReservation(USER_TOKEN_HEADER, secondHeader);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
         ContractJson.assertMatches(ContractJson.read("reserve-unauthorized-10051.json"),
                                    response.getContentAsString(StandardCharsets.UTF_8));
-        verifyNoInteractions(commonService, reservationService, journalService);
+        verify(commonService).rejectRepeatedToken(USER_ID);
+        verifyNoMoreInteractions(commonService);
+        verifyNoInteractions(reservationService, journalService);
     }
 
     private MockHttpServletResponse performReservation() throws Exception {

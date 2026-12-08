@@ -131,6 +131,7 @@ The judge wrote `status-report.md`; the tribunal contradicts or extends it on th
 | 5. D28-8 after T-31 | Asked for a short explanation first. | Open. |
 | 6. Probes and metrics for the multi-pod rollout | Not yet. | J2-2 is deferred. |
 | 7. M-1 and M-3 | Go-ahead. | Run on 2026-12-08 (section 9). |
+| Status report: M-2 (journal on a repeated token header in ticket-api) | Fix (option 1). | Fixed on the assessment branch: the repeated header now writes the invalid-token journal entry without calling core-api. |
 
 ## 9. Measurements run on 2026-12-08
 

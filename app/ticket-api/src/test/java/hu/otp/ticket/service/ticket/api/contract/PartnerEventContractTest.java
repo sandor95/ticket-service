@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -216,6 +217,8 @@ class PartnerEventContractTest {
     @CsvSource({"/partner/event/all, x-user-token", "/partner/event/all, X-User-Token",
                 "/partner/event/1, x-user-token", "/partner/event/1, X-User-Token"})
     void shouldRejectRepeatedTokenHeaderAsInvalid(String path, String secondHeader) throws Exception {
+        doThrow(new InvalidUserException(ReservationError.TOKEN_INVALID)).when(commonService).rejectRepeatedToken(USER_ID);
+
         MockHttpServletResponse response = mockMvc.perform(get(path)
                                                                .header(USER_TOKEN_HEADER, USER_TOKEN)
                                                                .header(secondHeader, USER_TOKEN)
@@ -225,7 +228,9 @@ class PartnerEventContractTest {
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatus());
         ContractJson.assertMatches(ContractJson.read("unauthorized-10051.json"),
                                    response.getContentAsString(StandardCharsets.UTF_8));
-        verifyNoInteractions(commonService, eventQueryService);
+        verify(commonService).rejectRepeatedToken(USER_ID);
+        verifyNoMoreInteractions(commonService);
+        verifyNoInteractions(eventQueryService);
     }
 
     private static EventDataDTO newYearsEveEvents() {
