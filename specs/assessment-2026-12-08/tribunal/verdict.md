@@ -128,8 +128,10 @@ The judge wrote `status-report.md`; the tribunal contradicts or extends it on th
 | 2. V3 on a database that must keep its data | No. | The V3 split is allowed. The project is in development, so the existing local database is no constraint either (answer 3). |
 | 3. Q25-8, consumers and existing databases | No consumer and no existing database to protect while the project is in development. | Q25-8 stands (`ProblemDetail` inside T-25). The "two breaking waves" risk of P-12 is void for now. |
 | 4. Consumers of main-api | None yet. | J1-1 is closed for now. |
-| 5. D28-8 after T-31 | Asked for a short explanation first. | Open. |
+| 5. D28-8 after T-31 | Retire it when T-31 closes. | Recorded in the T-31 "Done when" of `TODO.md`. |
 | 6. Probes and metrics for the multi-pod rollout | Not yet. | J2-2 is deferred. |
+| T-29 gate release (step 11) | Go-ahead; other currencies are planned. | Released on the assessment branch: core-api V5 and V6, partner V4, ticket-api V5. |
+| T-30 (`/v1`) | Done inside T-25, `/v1` from the start, no transition. | Recorded in `TODO.md` T-30 and the T-25 plan (Q25-1, pending version 7). |
 | 7. M-1 and M-3 | Go-ahead. | Run on 2026-12-08 (section 9). |
 | Status report: M-2 (journal on a repeated token header in ticket-api) | Fix (option 1). | Fixed on the assessment branch: the repeated header now writes the invalid-token journal entry without calling core-api. |
 

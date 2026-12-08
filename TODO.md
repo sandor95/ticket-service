@@ -374,6 +374,8 @@ Done when: the ADR and the contract changes are approved; no money amount is an 
 
 Recorded on 2026-12-04; split from T-25 by the user's decision (T-25 plan, Q25-1). The knowledge base expects versioned paths (`/v1/...`, RES-OPENAPI-002), while ADR-0008 keeps the implemented, unversioned paths. Introducing `/v1` breaks every caller, the Postman collection and the client contract tests, so it needs a new ADR that supersedes the path part of ADR-0008 and a transition period in which the old and the versioned paths are served side by side. Severity set provisionally to minor; to be confirmed by the user.
 
+Decided by the user on 2026-12-08: T-30 is done inside T-25. There are no consumers and no data to keep while the project is in development, so the T-25 specifications use `/v1` paths from the start, without a transition period; the ADR of T-25 supersedes the path part of ADR-0008. T-30 closes with T-25.
+
 Done when: the ADR is accepted; the versioned paths are served next to the old ones; every client uses them; the old paths are removed after the agreed transition; every contract test passes with the approved files.
 
 ## T-31 Timing-sensitive system tests fail intermittently on a loaded machine
@@ -396,7 +398,7 @@ Scope:
 - Give the scenarios that race against a timeout a margin that does not depend on the machine's load, or assert the precondition (for example that the hold still exists at `timeline.at(29)`) so a late step fails as "precondition missed", not as a product defect.
 - No product timeout or job interval changes only to make the tests pass.
 
-Done when: the control runs on `7820e47` are recorded; the setup races are removed; and five consecutive `ticket-build all` runs pass the system tests.
+Done when: the control runs on `7820e47` are recorded; the setup races are removed; five consecutive `ticket-build all` runs pass the system tests; and the D28-8 rule ("one known T-31 failure counts as green") is retired. Decided by the user on 2026-12-08: D28-8 ends when T-31 closes.
 
 ## T-32 partner logs the raw `x-api-name` header of a rejected call (log injection)
 

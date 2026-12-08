@@ -8,6 +8,7 @@
   - Version 4.1 (2026-12-07): Q25-5 (unify on `ProblemDetail`) and Q25-6 decided by the user (4.3); draft design 5.5; new open question Q25-8.
   - Version 5 (2026-12-07): Q25-8 decided (a), inside T-25. Changed: D25-1 (success answers only), D25-4 error bodies, 5.1 pass-through, framework and `produces` rows, Q25-7, 5.5, steps 1, 4.d, 6, §7, §8. Not validated.
   - Version 6 (2026-12-07): fixes the gaps V5-G1 to V5-G15 of [validation.md](validation.md) (validation of version 5).
+  - Pending for version 7 (2026-12-08): Q25-1 revised by the user: T-30 (`/v1` paths) is done inside T-25. There are no consumers and no data to keep yet, so the specifications use `/v1` paths from the start, with no transition period and no old paths served in parallel; an ADR supersedes the path part of ADR-0008. Not yet built into the sections below.
 - Date: 2026-12-04
 - Source: [TODO.md T-25](../../TODO.md) (critical)
 - Door:
@@ -175,7 +176,7 @@ D25-4 in detail:
 
 | ID | Question | Decision |
 |---|---|---|
-| Q25-1 | Path versioning (`/v1`) | Not in this TODO; recorded as T-30. The paths stay (ADR-0008); the version is in the file name and `info.version`. |
+| Q25-1 | Path versioning (`/v1`) | Decided 2026-12-04: not in this TODO; recorded as T-30. The paths stay (ADR-0008); the version is in the file name and `info.version`. **Revised 2026-12-08 by the user: T-30 is done inside T-25 (`/v1` paths from the start, no transition); to be built into version 7.** |
 | Q25-2 | How a client library gets its provider's specification | The client's `inputSpec` reads the provider's file by relative path (`../../app/<svc>/src/main/resources/openapi/<svc>/<svc>-api-v1.yaml`). Single source, no copy, no drift; the deviation from MAVEN-GENERATION-001 is recorded in the ADR. |
 | Q25-3 | Migration granularity | One commit per provider, including its client library and the consumer adaptations, in the order partner, core-api, ticket-api, main-api. |
 | Q25-4 | Bean Validation in the generated interfaces | `useBeanValidation=false`; the business checks stay in code and answer with today's error codes. |
