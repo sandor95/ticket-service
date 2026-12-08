@@ -1,6 +1,6 @@
 # 0012. Money amounts as decimal
 
-- Status: accepted (product owner, 2026-12-07); erratum to point 9 on 2026-12-08, approved by the product owner
+- Status: accepted (product owner, 2026-12-07); errata to point 9 and to the behavior table on 2026-12-08, approved by the product owner
 - Date: 2026-12-07
 - Door: one-way (column types and API types change; once fractional amounts exist, no way back is lossless)
 
@@ -34,6 +34,7 @@ Design and validation: [specs/todo-29-money-bigdecimal/plan.md](../todo-29-money
 | Change | Before | After |
 |---|---|---|
 | `/pay` with an amount between 0 and 1 (for example `0.50`) | 400 10104 | accepted, once the gate is open; before that the database rejects it (500) |
+| `/pay` with a whole amount above 2 147 483 647 (10 to 13 integer digits); erratum of 2026-12-08 | 500: the `INT(10)` insert fails out of range (inferred from the schema, not tested) | **until the gate 500**: `MoneyRules` accepts it, the debit changes no row, and storing the rejected payment breaks `CK_PAYMENT_AMOUNT_WHOLE` (error 3819). After the gate the debit decides: paid, or 400 10101 if the balance does not cover it |
 | `/pay` with more than 2 fraction digits (HUF) or more than 13 integer digits | a fractional amount is silently truncated by Jackson (spike c) and processed; a large whole amount fails only at the debit condition | 400 10104 |
 | partner seat price missing or invalid | ticket-api 500 (an uncaught exception) | ticket-api 503 20404, before the lock and the hold |
 | schema type of an amount | `integer` (`int64` or `int32`) | `number` (`BigDecimal` in the generated clients); whole values look the same on the wire |
