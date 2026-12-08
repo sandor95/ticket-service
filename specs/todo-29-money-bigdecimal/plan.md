@@ -139,7 +139,7 @@ Notes:
 - **Locking:**
   - A column type change uses `ALGORITHM=COPY`: the table is rebuilt and concurrent DML is blocked.
   - Before that, the `ALTER` waits for the metadata lock behind open transactions; core-api's payments run up to 30 s. New DML queues behind the waiting `ALTER`.
-  - `lock_wait_timeout = 30` bounds that wait. A timeout fails the migration and the pod's start, and a restart retries it.
+  - `lock_wait_timeout = 30` bounds that wait. A timeout fails the migration and the pod's start. A restart does not retry it: MySQL has no transactional DDL, so Flyway records the failure (`success = 0`) and stops every later start at validation; recovery is manual ([knowledge/engineering/flyway-failed-migration.md](../../knowledge/engineering/flyway-failed-migration.md); ADR-0012 erratum of 2026-12-08). core-api's V3 holds two `ALTER` statements and can be left half applied.
   - The tables are small, so the rebuild itself takes milliseconds to seconds. The ADR states the bound: at most about 30 s of wait plus the rebuild.
 - **The seed** (`db/seed/V1_1__seed_data.sql`) stays valid.
 - **A credit or debit that breaks a CHECK** fails in MySQL strict mode (error 3819). Before the gate, a fractional amount is rejected by the database. After the gate, a credit past 15 integer digits fails as out of range. Both are failures, not silent truncation; at 13 accepted integer digits the second cannot happen through the API.

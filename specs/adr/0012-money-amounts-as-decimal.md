@@ -1,6 +1,6 @@
 # 0012. Money amounts as decimal
 
-- Status: accepted (product owner, 2026-12-07)
+- Status: accepted (product owner, 2026-12-07); erratum to point 9 on 2026-12-08, approved by the product owner
 - Date: 2026-12-07
 - Door: one-way (column types and API types change; once fractional amounts exist, no way back is lossless)
 
@@ -26,7 +26,8 @@ Design and validation: [specs/todo-29-money-bigdecimal/plan.md](../todo-29-money
    - core-api `/pay` answers 10104 for an amount `MoneyRules` rejects; every other parameter check stays as it is.
    - ticket-api checks the partner seat price and currency before it takes the purchase lock; a missing or invalid price or an unknown currency answers 503 20404.
 8. **The gate (expand, then contract; ADR-0010):** the migrations of this decision add an integer-only CHECK constraint to every converted column, `CHECK (AMOUNT = TRUNCATE(AMOUNT, 0) AND AMOUNT <= 2147483647)` (`PRICE` for partner). Until a later, separate release drops these constraints, every stored amount is whole and inside the old integer range, so the database rejects a fractional value (error 3819) instead of letting an old pod truncate it. The gate release is made only after every service runs the new version in every environment; it is the one-way point.
-9. **Migration locking:** a column type change rebuilds the table (`ALGORITHM=COPY`) and blocks concurrent writes. Each migration sets `lock_wait_timeout = 30`, so the wait for the metadata lock behind running transactions is bounded; a timeout fails the migration and the pod's start, and a restart retries it. The tables are small; the rebuild takes milliseconds to seconds.
+9. **Migration locking:** a column type change rebuilds the table (`ALGORITHM=COPY`) and blocks concurrent writes. Each migration sets `lock_wait_timeout = 30`, so the wait for the metadata lock behind running transactions is bounded; a timeout fails the migration and the pod's start. The tables are small; the rebuild takes milliseconds to seconds.
+   - **Erratum (2026-12-08):** the original text said "a restart retries it"; that is wrong. MySQL has no transactional DDL, so Flyway records a failed migration in its history (`success = 0`), and every later start stops at validation until the row is removed. core-api's V3 holds two `ALTER` statements, so a failure of the second leaves the first applied; partner's V3 and ticket-api's V4 hold one each and are atomic. Recovery is manual: [knowledge/engineering/flyway-failed-migration.md](../../knowledge/engineering/flyway-failed-migration.md). The decision itself is unchanged.
 
 ## Behavior changes (product owner approval)
 

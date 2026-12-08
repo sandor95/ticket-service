@@ -10,6 +10,7 @@ Project knowledge that is neither documentation of the product nor code: environ
 | [engineering/maven-isolated-build.md](engineering/maven-isolated-build.md) | project-local Maven settings, wrapper, Enforcer, pitfalls |
 | [engineering/mapstruct-mappers.md](engineering/mapstruct-mappers.md) | MapStruct mappers: shared config, no logic in generated code, naming against the gate patterns, test wiring |
 | [engineering/trace-id.md](engineering/trace-id.md) | trace id: entry points and scopes, MDC copy for new threads, `@Import` wiring, the infrastructure-role advisor, test pitfalls |
+| [engineering/flyway-failed-migration.md](engineering/flyway-failed-migration.md) | a failed Flyway migration on MySQL: why a restart does not retry it, how to recover (core-api V3 as the worked case) |
 | [engineering/request-headers.md](engineering/request-headers.md) | reading request headers: the user token only through `UserTokenHeader` (ADR-0013); Spring and Tomcat header matching; MockMvc fidelity |
 | [lessons/2026-11-27-boot-4-1-java-25-upgrade.md](lessons/2026-11-27-boot-4-1-java-25-upgrade.md) | behavior changes found by the regression net, environment traps, misleading configuration, working method |
 | [upgrade/boot-4.1-java-25/runbook.md](upgrade/boot-4.1-java-25/runbook.md) | step-by-step agent runbook: upgrade to Spring Boot 4.1, Java 25, newest plugins and images, regression safety net |
