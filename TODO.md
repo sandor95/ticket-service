@@ -38,6 +38,7 @@ Open findings and decided work. T-01 to T-16 come from the documentation-versus-
 | T-31 | done | major | Timing-sensitive system tests fail intermittently on a loaded machine |
 | T-33 | deferred | minor | core-api void, refund and status endpoints do not authenticate the caller |
 | T-34 | deferred | minor | No readiness and liveness probes or business metrics |
+| T-35 | open | blocker | No read-only query of a purchase's outcome; asking again after a 202 can start a new purchase |
 
 ## T-01 main-api: wrong environment variable for the ticket-api URL
 
@@ -439,3 +440,21 @@ Done when: the deployment exposes core-api beyond the service network, or a deci
 Recorded on 2026-12-08 (assessment, tribunal J2-2). `spring-boot-starter-actuator` is on the classpath (`app/pom.xml`), but no `application.yml` has a `management` setting: readiness and liveness probes are not configured, and the purchase flow publishes no metric (pending answers, reconciler rounds, expired holds). In the multi-pod target an orchestrator cannot tell a starting or stuck pod from a healthy one. Deferred by the user (2026-12-08) until the multi-pod rollout.
 
 Done when: every service answers readiness and liveness probes that check its database and broker, and the purchase flow publishes counters for 202 answers, reconciler outcomes and expired holds.
+
+## T-35 No read-only query of a purchase's outcome; asking again after a 202 can start a new purchase
+
+Recorded on 2026-12-09 (documentation review, D-1); severity blocker by the user's decision. main-api offers only `GET /events/all`, `GET /events/{id}/details` and `POST /reservation`; ticket-api has no status endpoint either, and core-api's `GET /pay/{transactionId}` is internal, returns only the payment state and is not exposed (T-33). After a 202 the only way to learn the outcome is to send the same `POST /reservation` again:
+
+- `RepeatedRequestAnswer` answers it from the earlier purchase's row only while that row exists: 200 (confirmed), 202 (held or paid), 409 20012 (pending or cancelling), 400 20010 (refund pending).
+- A purchase that ended `FAILED`, `CANCELLED` or `REFUNDED` has its row deleted, so the same request starts a new purchase: new transaction id, new hold, new debit.
+- A 202 from main-api without an answer of ticket-api carries no `transactionId`, so the client has nothing to ask about.
+
+The client must therefore choose between not knowing the outcome and risking an unintended second purchase. The documentation states this since `cfec0e8`; the behavior is unchanged.
+
+Scope (one-way door: public API of main-api and ticket-api; ADR required):
+
+- A read-only, idempotent outcome query, for example `GET /reservations/{transactionId}` in main-api and ticket-api, authenticated with the user's token and answering only the user's own purchases, including the settled ones (`FAILED`, `CANCELLED`, `REFUNDED` from `RESERVATION_HISTORY` or a kept outcome).
+- A client-generated idempotency key on `POST /reservation`, so that a repeated request never starts a new purchase and a request without an answer can still be queried; the key's uniqueness scope, retention and conflict answer are decided in the ADR.
+- Designed inside T-25 (contract-first, `/v1`), or before it if the frontend needs it first.
+
+Done when: the ADR is accepted; a client can learn the final outcome of every purchase it sent, with or without a `transactionId`, without starting a new purchase; a repeated `POST /reservation` with the same idempotency key never creates a second hold or debit; contract and system tests cover a lost answer, a settled failure and a repeat; the frontend brief and the AsciiDoc describe the query instead of the repeat.
