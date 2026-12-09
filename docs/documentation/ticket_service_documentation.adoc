@@ -60,7 +60,7 @@ A hibakódok a hívási láncon végig eljutnak a kliensig: a partner hibakódj�
 |Esemény |HTTP státusz |Hibakód
 
 |Sikeres foglalás (az eladás véglegesítve) |200 |-
-|Az eredmény még nem ismert (például elveszett fizetési vagy confirm válasz); a reconciler rendezi, a kliens ugyanazzal a kéréssel kérdezheti le |202 |20999
+|Az eredmény még nem ismert (például elveszett fizetési vagy confirm válasz); a reconciler rendezi. Külön lekérdezés nincs; ugyanaz a kérés csak addig a korábbi foglalás szerint válaszol, amíg annak sora létezik (lásd lent) |202 |20999
 |A main-api nem kap választ a ticket-api-tól (kapcsolódási hiba, timeout, 5xx a fenti body nélkül) |202 |20999, `transactionId` nélkül
 |Hiányzó felhasználói token |401 |10050
 |Lejárt vagy értelmezhetetlen token (a fizetésnél is) |401 |10051
@@ -72,7 +72,8 @@ A hibakódok a hívási láncon végig eljutnak a kliensig: a partner hibakódj�
 |Ugyanennek a felhasználónak ugyanerre az eseményre már fut egy kérése (például dupla kattintás), vagy a korábbi kísérlet felszabadítása még tart |409 |20012
 |Ugyanazzal a kártyával egy másik fizetés fut |409 |10110
 |Partner nem elérhető (kapcsolódási hiba, timeout, 5xx válasz), váratlan választ ad (értelmezhetetlen body, ismert hibakód nélküli 4xx, sikertelen 2xx), vagy a szék ára hiányzik, érvénytelen, illetve ismeretlen a pénzneme (ez a zárolás előtt derül ki); zárolás után ismeretlen kimenetel esetén a reconciler felszabadítja a széket |503 |20404
-|A core-api nem elérhető a token ellenőrzésekor |503 |20999
+|A core-api nem érhető el a main-api token-ellenőrzésekor (minden végponton); a ticket-api nem érhető el a `GET /events/...` hívásokban. A body `{message, id}`, hibakód nélkül |500 |-
+|A core-api a main-api és a ticket-api token-ellenőrzése között esik ki (ritka; a ticket-api saját válasza) |503 |20999
 |Partner azonosítás hibás (konfigurációs hiba) |500 |20999
 |Váratlan hiba |500 |-
 |===
@@ -140,7 +141,7 @@ a pontos szabályok: `specs/feat-01-reservation/plan.md`.
 
 . Token ellenőrzés a core-api-nál, majd előellenőrzés a partnernél: az esemény és a szék létezik, az esemény nem kezdődött el; a szék árát és pénznemét innen veszi.
 . Kérészár (`RESERVATION_LOCK`) a felhasználó és az esemény párra: egy felhasználónak egy eseményre egyszerre egy kérése futhat (409 20012). A zár a kérés végén felszabadul; ha ez adatbázishiba miatt nem sikerül, a kérés válasza nem változik, a zárat a reconciler törli, amikor régebbi a `RECONCILER_MIN_AGE`-nél (alapból 3 perc). Addig ugyanennek a felhasználónak a vásárlásai ennél az eseménynél 409 20012-t kapnak.
-. Foglalási sor (`RESERVATION`) `PENDING` állapotban, új tranzakció ID-val. Ha a székre már van sor, a ticket-api a meglévő sor szerint válaszol: ugyanannak a felhasználónak a véglegesített foglalása 200, a függő 202, másé 400 20010. Így egy 202 után a kliens ugyanazzal a kéréssel ismeri meg a kimenetelt.
+. Foglalási sor (`RESERVATION`) `PENDING` állapotban, új tranzakció ID-val. Ha a székre már van sor, a ticket-api a meglévő sor szerint válaszol (`RepeatedRequestAnswer`): másé 400 20010; ugyanannak a felhasználónak a véglegesített foglalása 200, a `HELD` vagy `PAID` 202, a `PENDING` vagy `CANCELLING` 409 20012, a `REFUND_PENDING` 400 20010. Ha a korábbi foglalás már sikertelenül zárult (`FAILED`, `CANCELLED`, `REFUNDED`), a sora törlődött, ezért ugyanaz a kérés *új vásárlást* indít (új tranzakció ID, új hold, új terhelés). Egy 202 után tehát az ismételt kérés nem tiszta lekérdezés: a kliens csak a felhasználó kifejezett szándékára küldje újra.
 . Hold a partnernél: siker esetén `HELD`; végleges elutasításnál a sor törlődik (`FAILED`), a válasz 400; ismeretlen kimenetelnél a sor `PENDING` marad, a válasz 503 20404, a reconciler felszabadítja a széket.
 . Fizetés a core-api-nál a tranzakció ID-val (idempotens): siker esetén `PAID`; végleges elutasításnál `CANCELLING`, a ticket-api felszabadítja a széket (cancel), a válasz a fizetés hibakódja; ismeretlen kimenetelnél a válasz 202.
 . Confirm a partnernél: siker esetén `CONFIRMED`, a válasz 200; végleges elutasításnál (a szék közben másé lett vagy az esemény elkezdődött) `REFUND_PENDING`, a ticket-api visszatéríti a fizetést, a válasz 400; ismeretlen kimenetelnél a válasz 202.

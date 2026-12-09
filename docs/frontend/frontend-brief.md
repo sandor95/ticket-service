@@ -9,7 +9,7 @@ A web client in which a user can:
 1. choose who they are (user id and token), see whether the token works;
 2. list the events;
 3. open an event and see its seats (price, free or taken);
-4. buy a seat with a card id, and see the outcome, including a pending outcome that has to be asked again.
+4. buy a seat with a card id, and see the outcome, including a pending outcome that the user may ask again (asking again can start a new purchase, section 4.3).
 
 ## 2. Decisions already made
 
@@ -91,12 +91,12 @@ Every main-api answer, errors and 202 included, carries the response header `x-t
 | Status | `errorCode` | Meaning | UI behavior | Contract file |
 |---|---|---|---|---|
 | 200 | null | sale confirmed | success view with the transaction id, event name, seat, times | `reservation-success.json` |
-| 202 | 20999 | outcome pending (lost answer, or no answer from ticket-api) | "a vásárlás eredménye még nem ismert" with a button to ask again; asking again means sending **the same request with the same parameters**; it returns the stored outcome (200, a rejection, or 202 again). Never send a different seat or card while pending. | `reservation-pending.json`, `reservation-no-answer.json` |
+| 202 | 20999 | outcome pending (lost answer, or no answer from ticket-api) | "a vásárlás eredménye még nem ismert" with a button to ask again; asking again means sending **the same request with the same parameters**. There is no read-only status query: asking again is a new purchase request, answered by the earlier purchase only while its row exists (see the note below the table). Never send a different seat or card while pending, and never ask again automatically. | `reservation-pending.json`, `reservation-no-answer.json` |
 | 400 | 10100 | card is not the user's or does not exist | card error | ticket-api `reserve-rejected-card-not-owned.json` |
 | 400 | 10101 | insufficient funds | card error | |
 | 400 | 10102 | card expired | card error | |
 | 400 | 20001, 20002 | event or seat does not exist | refresh the event | |
-| 400 | 20010 | seat sold or held by another purchase | refresh the seats | `reservation-rejected.json` |
+| 400 | 20010 | seat sold or held by another purchase, or the user's own earlier purchase of this seat is being refunded | refresh the seats | `reservation-rejected.json` |
 | 400 | 20011 | event already started | sale closed | |
 | 400 | 20999 | other payment rejection | generic rejection | |
 | 401 | 10050 | token missing | go to the user and token panel | `token-missing.json` |
@@ -105,10 +105,23 @@ Every main-api answer, errors and 202 included, carries the response header `x-t
 | 409 | 20012 | a purchase of this user for this event is still running (double click) | wait and show the earlier purchase; do not send again at once | ticket-api `reserve-purchase-in-progress.json` |
 | 409 | 10110 | another payment with this card is running | try again later | ticket-api `reserve-card-payment-in-progress.json` |
 | 503 | 20404 | partner unavailable | try again later | `partner-unavailable.json`, `reservation-partner-unavailable.json` |
-| 503 | 20999 | core-api unavailable at token check | try again later | ticket-api `reserve-core-unavailable.json` |
-| 500 | 20999 or none | configuration or unexpected error | generic error with `id` if present | `unexpected-error.json` |
+| 503 | 20999 | core-api became unavailable between main-api's and ticket-api's token checks (rare; ticket-api's own answer) | try again later | ticket-api `reserve-core-unavailable.json` |
+| 500 | 20999 or none | core-api unreachable at main-api's token check (every endpoint), ticket-api unreachable on `GET /events/...`, a configuration error, or an unexpected error; the body is `{message, id}` without `errorCode` | generic error with `id` if present; "the service is not available" is the usual cause locally | `unexpected-error.json` |
 
 The 202 answer is the important one: the purchase may still end confirmed or cancelled; the backend's reconciler settles it within minutes. Show it as pending, never as failed.
+
+Asking again after a 202 is answered from the earlier purchase's row, which exists only while that purchase is open or confirmed (`RepeatedRequestAnswer`):
+
+| Earlier purchase | Answer to the same request |
+|---|---|
+| confirmed | 200 with the earlier transaction id |
+| seat held or paid, outcome not settled | 202 20999 again |
+| just accepted, or being cancelled | 409 20012 |
+| payment being refunded (the seat was sold to someone else meanwhile) | 400 20010 |
+| failed, cancelled or refunded: the row is deleted | **a new purchase starts**: new transaction id, new hold, new payment |
+| never reached ticket-api (no answer, no transaction id) | a new purchase starts |
+
+So once the earlier attempt has been settled as failed (its payment rejected, voided or refunded), asking again is a new purchase that holds the seat and debits the card again; the user may not expect that. The UI asks again only on the user's explicit action, after a confirmation that says so, and treats 409 20012 and 400 20010 after a 202 as "the earlier attempt is still being settled".
 
 ### 4.4 Timing
 

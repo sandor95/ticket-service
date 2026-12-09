@@ -1,6 +1,6 @@
 # 0008. Keep the implemented API instead of the task description's
 
-- Status: accepted (product owner, 2026-12-02)
+- Status: accepted (product owner, 2026-12-02); partner part superseded by [0009](0009-reserve-a-seat-with-hold-pay-confirm.md): `POST /reserve/...` is replaced by `/hold`, `/confirm` and `/cancel`
 - Date: 2026-12-02
 - Door: one-way (public API of main-api, the partner contract used by ticket-api)
 

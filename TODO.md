@@ -1,6 +1,6 @@
 # TODO
 
-Open findings and decided work. T-01 to T-16 come from the documentation-versus-behavior review of 2026-12-02; later items from the FEAT-01 reviews, the merge review and the project status assessment of 2026-12-08 ([specs/assessment-2026-12-08/](specs/assessment-2026-12-08/), tribunal verdict in `tribunal/verdict.md`). Status `done` means fixed and verified by `ticket-build all`; the item says when its Pitest run is still open. State on 2026-12-08: `ticket-build all` is green at `a60874a` (896 tests, 34 of them system tests). Pitest is not bound to a step: it runs as an extra goal with the `all` or `it` step, never with `unit` (see `CLAUDE.md`).
+Open findings and decided work. T-01 to T-16 come from the documentation-versus-behavior review of 2026-12-02; later items from the FEAT-01 reviews, the merge review and the project status assessment of 2026-12-08 ([specs/assessment-2026-12-08/](specs/assessment-2026-12-08/), tribunal verdict in `tribunal/verdict.md`). Status `done` means fixed and verified by `ticket-build all`; the item says when its Pitest run is still open. State on 2026-12-08: `ticket-build all` is green on the code of `e876ca9` (three consecutive runs, 916 tests each, 34 of them system tests; `.build-logs/20261208-214857-all.log`), without Pitest. The last Pitest run is at `1092cc6` (`.build-logs/20261208-164616-all.log`); every ticket-api change after it (`4538c8c`, `2fb38dc`, `9731e96`, `e3eeed0`) still needs one, and the items say so. Pitest is not bound to a step: it runs as an extra goal with the `all` or `it` step, never with `unit` (see `CLAUDE.md`).
 
 | ID | Status | Severity | Item |
 |---|---|---|---|
@@ -216,7 +216,7 @@ Found in FEAT-01 phase P3b (review F1, 2026-12-03). `PartnerErrorMapper` turns a
 
 Done when: every pre-check partner answer that is not a definite rejection ends as 503 20404 without `transactionId` (plan 4 step 1), and a test per answer kind covers it.
 
-Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `PartnerGateway` answers every `RestClientException` that is not a known partner rejection (an unreadable body, a 4xx without a known code) as 20404, and a 2xx without `success` (no event list, no event details) is 20404 instead of 20001; the partner's own 404 90001 stays 20001. `PartnerGatewayTest` and `ReservationPreCheckTest` cover each kind. The event query endpoints (`partnerquery`) keep their behavior.
+Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `PartnerGateway` answers every `RestClientException` that is not a known partner rejection (an unreadable body, a 4xx without a known code) as 20404, and a 2xx without `success` (no event list, no event details) is 20404 instead of 20001; the partner's own 404 90001 stays 20001. `PartnerGatewayTest` and `ReservationPreCheckTest` cover each kind. The event query endpoints (`partnerquery`) keep their behavior. Still open: a Pitest run of ticket-api after `e3eeed0`.
 
 ## T-18 Every integrity violation of the `PENDING` insert is read as a repeated request
 
@@ -226,7 +226,7 @@ Same pattern (assessment 2026-12-08): `takeLock` reads every `DataIntegrityViola
 
 Done when: only the seat key violation leads to the repeated-request answer, and only the lock key violation to "lock held"; any other violation is a server error that is logged with its cause, and a test covers each.
 
-Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `UniqueKeys.isViolated` reads the key name from Hibernate's `ConstraintViolationException` (MySQL reports `TABLE.KEY`); `purchase` and `takeLock` act only on `UQ_EVENT_SEAT` and `UQ_EVENT_USER`, and rethrow any other violation after an error log. `ReservationLockIT` and `ReservationTransitionIT` prove the key names on MySQL, including a too-long seat code that is not read as a repeat.
+Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `UniqueKeys.isViolated` reads the key name from Hibernate's `ConstraintViolationException` (MySQL reports `TABLE.KEY`); `purchase` and `takeLock` act only on `UQ_EVENT_SEAT` and `UQ_EVENT_USER`, and rethrow any other violation after an error log. `ReservationLockIT` and `ReservationTransitionIT` prove the key names on MySQL, including a too-long seat code that is not read as a repeat. Still open: a Pitest run of ticket-api after `e3eeed0`.
 
 ## T-19 The `SERIALIZABLE` purchase lock insert may deadlock under parallel requests
 
@@ -244,7 +244,7 @@ Consequence to state in the fix (tribunal J2-1, 2026-12-08): while the stale loc
 
 Done when: a failed unlock is logged as an error and never changes the request's answer, and a test covers a successful purchase and a released seat with a failing unlock.
 
-Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `reserve` releases the lock through `release`, which logs a failed unlock as an error and keeps the answer; `ReservationServiceImplTest` covers a confirmed sale and a payment rejection (seat released) with a failing unlock. The J2-1 consequence (409 20012 until the reconciler removes the stale lock) is in the AsciiDoc; `ReservationLockIT` already pins the refusal and the release of a stale lock.
+Fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): `reserve` releases the lock through `release`, which logs a failed unlock as an error and keeps the answer; `ReservationServiceImplTest` covers a confirmed sale and a payment rejection (seat released) with a failing unlock. The J2-1 consequence (409 20012 until the reconciler removes the stale lock) is in the AsciiDoc; `ReservationLockIT` already pins the refusal and the release of a stale lock. Still open: a Pitest run of ticket-api after `e3eeed0`.
 
 ## T-21 A voided payment is recorded as `payment rejected 10107`
 
@@ -270,7 +270,7 @@ Delivered on 2026-12-08 (commits `813f5da`, `4c72d79`; record: [specs/todo-23-he
 
 Revised on 2026-12-08 by the user's decision after the T-23 validation ([ADR-0013](specs/adr/0013-user-token-header-lower-case-one-line.md); commits `9817956`, `1f2d4f6`, `f839916`; record: [specs/todo-23-header-case/strict-header-report.md](specs/todo-23-header-case/strict-header-report.md)): only one header line named exactly `x-user-token` is read, through `UserTokenHeader` (`lib/common`). Another case is treated as a missing token (10050); two or more lines in any case answer the endpoint's invalid-token answer (10051) without a call to core-api. The contract tests and `HeaderCaseSystemIT` now assert these answers; the OpenAPI output is back to its pre-T-23 form. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`).
 
-Follow-up of the assessment (tribunal M-2, commit `4538c8c`): ticket-api journals a repeated header as an invalid token (`CommonService.rejectRepeatedToken`), still without a call to core-api. Still open: a Pitest run of ticket-api after `4538c8c`.
+Follow-up of the assessment (tribunal M-2, commit `4538c8c`): ticket-api journals a repeated header as an invalid token (`CommonService.rejectRepeatedToken`), still without a call to core-api. Still open: a Pitest run of ticket-api after `4538c8c` (one run after `e3eeed0` covers it).
 
 ## T-24 Postman: `Pay` ignores the collection variables; the default seat is sold in the seed
 
@@ -295,13 +295,13 @@ Scope (refined by the user on 2026-12-07):
 
 Decisions before implementation (one-way door, ADR in `specs/adr/`):
 
-- Path versioning (`/v1/...`, RES-OPENAPI-002) breaks every caller and contradicts ADR-0008; decide whether to introduce it now, later as a new major path, or not at all.
+- Path versioning (`/v1/...`, RES-OPENAPI-002): decided by the user on 2026-12-08 (T-30): `/v1` paths from the start inside T-25, no transition period; the ADR of T-25 supersedes the path part of ADR-0008.
 - The migration order (for example partner, core-api, ticket-api, main-api) and whether a service can switch on its own while the others stay code-first.
 - How the client libraries obtain the provider specification (Maven artifact of the provider, or a copy that keeps the provider's version in its file name and is never edited locally).
 
 Plan: [specs/todo-25-contract-first/plan.md](specs/todo-25-contract-first/plan.md) (independent of T-27, T-28 and T-29).
 
-Done when: the ADR is accepted; every REST service compiles its controllers against generated interfaces from a versioned specification; every REST service, main-api included, has a client library generated from its specification; every error answer is a `ProblemDetail`; every specification declares every possible response code with its body, with no `default` response, enforced by the response validation and the coverage test; no hand-written transport DTO or `swagger.json` is left; every contract test passes; and `ticket-build all` with Pitest is green.
+Done when: the ADR is accepted and supersedes the path part of ADR-0008; every REST service compiles its controllers against generated interfaces from a versioned specification whose paths start with `/v1` (T-30); every REST service, main-api included, has a client library generated from its specification; every error answer is a `ProblemDetail`; every specification declares every possible response code with its body, with no `default` response, enforced by the response validation and the coverage test; no hand-written transport DTO or `swagger.json` is left; every contract test passes; and `ticket-build all` with Pitest is green.
 
 ## T-26 core-api: a parallel `/pay` with the same transaction id can answer 10110 for a debited payment
 
@@ -379,13 +379,13 @@ Scope:
 
 Plan: [specs/todo-29-money-bigdecimal/plan.md](specs/todo-29-money-bigdecimal/plan.md). Correction (2026-12-04): the reservation answers carry no amount; the changed contracts are core-api `/pay` and the event-details answers of partner, ticket-api and main-api.
 
-Delivered on 2026-12-07 (ADR-0012, plan steps 1 to 10): `BigDecimal` and `DECIMAL(19,4)` everywhere, `MoneyRules` validation and normalization, the expand migrations with the integer-only CHECK gate, and `number` amounts in the client specifications. Step 11, the gate release, was made on 2026-12-08 by the user's decision (no environment keeps data or runs the previous version): core-api V5 and V6, partner V4 and ticket-api V5 drop the CHECK constraints, and a system-test scenario buys a seat priced `1999.5` and the card is debited exactly. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`), before the gate release; the release changed only migrations and tests. Still open: a Pitest run after the release, to close the item formally. Review finding m-1 fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): ticket-api copies the partner seat price normalized (`MoneyRules.normalize`, D29-6).
+Delivered on 2026-12-07 (ADR-0012, plan steps 1 to 10): `BigDecimal` and `DECIMAL(19,4)` everywhere, `MoneyRules` validation and normalization, the expand migrations with the integer-only CHECK gate, and `number` amounts in the client specifications. Step 11, the gate release, was made on 2026-12-08 by the user's decision (no environment keeps data or runs the previous version): core-api V5 and V6, partner V4 and ticket-api V5 drop the CHECK constraints, and a system-test scenario buys a seat priced `1999.5` and the card is debited exactly. Pitest was green on 2026-12-08 at `1092cc6` (`.build-logs/20261208-164616-all.log`), before the gate release; the release changed only migrations and tests. Review finding m-1 fixed on 2026-12-08 (branch `fix/small-fixes-2026-12-08`): ticket-api copies the partner seat price normalized (`MoneyRules.normalize`, D29-6). Still open: a Pitest run after the release and after `e3eeed0` (m-1).
 
 Done when: the ADR and the contract changes are approved; no money amount is an integer or floating-point type in code, schema or specification; migrations convert the existing data losslessly and are tested on a database at the previous version; every contract test passes with the approved files; and `ticket-build all` with Pitest is green.
 
 ## T-30 The REST paths are not versioned (`/v1`)
 
-Recorded on 2026-12-04; split from T-25 by the user's decision (T-25 plan, Q25-1). The knowledge base expects versioned paths (`/v1/...`, RES-OPENAPI-002), while ADR-0008 keeps the implemented, unversioned paths. Introducing `/v1` breaks every caller, the Postman collection and the client contract tests, so it needs a new ADR that supersedes the path part of ADR-0008 and a transition period in which the old and the versioned paths are served side by side. Severity set provisionally to minor; to be confirmed by the user.
+Recorded on 2026-12-04; split from T-25 by the user's decision (T-25 plan, Q25-1). The knowledge base expects versioned paths (`/v1/...`, RES-OPENAPI-002), while ADR-0008 keeps the implemented, unversioned paths. Introducing `/v1` breaks every caller, the Postman collection and the client contract tests, so it needs a new ADR that supersedes the path part of ADR-0008. The transition period first planned here was dropped by the decision below.
 
 Decided by the user on 2026-12-08: T-30 is done inside T-25. There are no consumers and no data to keep while the project is in development, so the T-25 specifications use `/v1` paths from the start, without a transition period; the ADR of T-25 supersedes the path part of ADR-0008. T-30 closes with T-25.
 

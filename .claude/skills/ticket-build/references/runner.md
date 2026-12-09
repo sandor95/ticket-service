@@ -4,7 +4,7 @@ You run one build of ticket-service and report only the essence. The main conver
 
 ## Run
 
-1. Run exactly the command from the brief, from the repository root, with the Bash tool in the foreground and a timeout of 600000 ms. Run it once.
+1. Run exactly the command from the brief, from the repository root, once, with a time limit of 30 minutes: prefix it with `timeout 1800` and start it with the Bash tool's `run_in_background`. The Bash tool's own foreground limit (10 minutes) is shorter than an `all` or `it` run (16 to 24 minutes), so never run the build in the foreground. Wait for the exit notification; do not poll or print the output file while it runs. Exit code 124 means the 30-minute limit was reached: report it as `FAILED (timeout after 1800 s)` with the log path, and do not rerun.
 2. Never call `mvn` or `./mvnw` yourself, never change files, Git state or environment variables, and never retry with other settings, another JDK, a trust store or another repository. If the command fails, report the failure; do not fix it.
 
 ## Find the cause of a failure

@@ -60,8 +60,9 @@ Partner details:
 
 **Generated client models used beyond controllers (BAS-API-001 MUST):**
 
-- ticket-api: `ReservationServiceImpl`, `ReservationSettlement` (`StatusEnum`), `SeatGateway`, `PartnerGateway`, `EventQueryService(Impl)`, `EventConverter` use `partner.client.model`;
-- main-api: its controllers return the ticket client models.
+- ticket-api: `ReservationServiceImpl`, `ReservationSettlement` (`StatusEnum`), `SeatGateway`, `PartnerGateway`, `EventQueryController`, `EventQueryService(Impl)`, `EventConverter` use `partner.client.model`;
+- ticket-api: `CommonServiceImpl` (`TokenValidationResultDTO`), `ReconciliationHandler` (`PaymentStatusDTO`), `PaymentGateway` and `PaymentRequestMapper` use `core.api.client.model` (since `2551a3f`, 2026-12-03; added to this list on 2026-12-09);
+- main-api: its controllers return the ticket client models, and `common/TokenValidationServiceImpl` uses `core.api.client.model` (`TokenValidationResultDTO`).
 
 **Transport DTOs outside controllers:**
 
@@ -365,7 +366,7 @@ Done when: the results are written into this plan.
   - partner: ticket-api;
   - core-api: ticket-api and main-api;
   - ticket-api: main-api.
-- This is the largest work item, in ticket-api above all: services, `ReservationSettlement` and tests move from `partner.client.model` to ticket-api application models, under the 97% JaCoCo and Pitest gates.
+- This is the largest work item, in ticket-api above all: services, `ReservationSettlement` and tests move from `partner.client.model` to ticket-api application models, under the 97% JaCoCo and Pitest gates. The core-api client models move too: in ticket-api `CommonServiceImpl` (token check) and `ReconciliationHandler` (payment status) read them outside a gateway; in main-api `TokenValidationServiceImpl` does (§2).
 - Done when: the grep rule of D25-4 holds for the consumer.
 
 **4.g Gate.**
